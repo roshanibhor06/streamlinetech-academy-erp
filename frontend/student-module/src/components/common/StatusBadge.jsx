@@ -1,0 +1,34 @@
+// Turns a status word into a colored pill. Add new words to the map as needed.
+
+const VARIANTS = {
+  present: "success",
+  approved: "success",
+  completed: "success",
+  submitted: "success",
+  graded: "success",
+  verified: "success",
+  active: "success",
+  passed: "success",
+  pending: "warning",
+  "in progress": "warning",
+  upcoming: "warning",
+  "under review": "warning",
+  open: "warning",
+  absent: "danger",
+  rejected: "danger",
+  overdue: "danger",
+  late: "danger",
+  failed: "danger",
+  leave: "primary",
+  "on leave": "primary",
+  answered: "primary",
+  draft: "neutral",
+  "not started": "neutral",
+  closed: "neutral",
+};
+
+export default function StatusBadge({ status, variant }) {
+  const key = String(status).toLowerCase();
+  const type = variant || VARIANTS[key] || "primary";
+  return <span className={`status-badge ${type}`}>{status}</span>;
+}
