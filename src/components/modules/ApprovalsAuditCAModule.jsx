@@ -1,0 +1,465 @@
+import React, { useState } from 'react';
+import {
+  CheckCircle2,
+  XCircle,
+  ShieldAlert,
+  Mail,
+  Send,
+  RefreshCw,
+  FileCheck2,
+  Eye,
+  Clock,
+  Paperclip,
+} from 'lucide-react';
+import { formatCurrency, formatDate } from '../../utils/formatters';
+import StatusBadge from '../common/StatusBadge';
+import Modal from '../common/Modal';
+
+export default function ApprovalsAuditCAModule({
+  approvals,
+  auditLogs,
+  caData,
+  selectedBranch,
+  onApprovalAction,
+  onToggleChecklist,
+  onSendCAEmail,
+  onUpdateCAStatus,
+}) {
+  const [activeTab, setActiveTab] = useState('approvals'); // 'approvals' | 'audit' | 'ca'
+  const [showCAPreviewModal, setShowCAPreviewModal] = useState(false);
+  const [selectedAuditInvoice, setSelectedAuditInvoice] = useState(null);
+
+  const matchesBranch = (branch) =>
+    selectedBranch === 'All Branches' ||
+    branch === 'All Branches' ||
+    branch === selectedBranch;
+
+  const filteredApprovals = approvals.filter((a) => matchesBranch(a.branch));
+  const pendingApprovals = filteredApprovals.filter((a) => a.status === 'Pending');
+  const historyApprovals = filteredApprovals.filter((a) => a.status !== 'Pending');
+
+  const filteredAuditLogs = auditLogs.filter((l) => matchesBranch(l.branch));
+
+  const allChecklistReady = caData.checklist.every((item) => item.ready);
+
+  return (
+    <div className="space-y-6">
+      {/* Three Clean Sub-Tabs */}
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white p-2.5 shadow-sm border border-slate-200/80">
+        {[
+          { id: 'approvals', label: `Approvals Queue (${pendingApprovals.length})` },
+          { id: 'audit', label: 'Internal Audit Logs' },
+          { id: 'ca', label: 'Monthly CA Report Submission' },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={`rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-colors ${
+              activeTab === tab.id
+                ? 'bg-[#3478C8] text-white shadow-sm'
+                : 'text-[#142B4A] hover:bg-[#8EC5F5]/25'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Sub-Tab 1: Approvals Queue */}
+      {activeTab === 'approvals' && (
+        <div className="space-y-6">
+          <div className="rounded-2xl bg-white p-5 shadow-sm border border-slate-200/80">
+            <h3 className="text-base font-bold text-[#142B4A] mb-1">
+              Pending Approval Requests ({pendingApprovals.length})
+            </h3>
+            <p className="text-xs text-slate-500 mb-4">
+              Review Branch Expenses, Salary Runs, Student Refunds, and Budget Revisions
+            </p>
+
+            <div className="space-y-3">
+              {pendingApprovals.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-[#F3F6FB] p-4"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-lg bg-[#8EC5F5]/40 px-2.5 py-0.5 text-xs font-bold text-[#142B4A]">
+                        {item.type}
+                      </span>
+                      <span className="text-xs font-semibold text-slate-500">
+                        {item.id} • {item.branch} • {formatDate(item.date)}
+                      </span>
+                    </div>
+                    <p className="text-sm font-bold text-[#142B4A]">{item.title}</p>
+                    <p className="text-xs text-slate-600">
+                      Requested by: <strong>{item.requestedBy}</strong> — {item.details}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <span className="text-base font-bold text-[#3478C8]">
+                      {formatCurrency(item.amount)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onApprovalAction(item.id, 'Approved')}
+                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onApprovalAction(item.id, 'Rejected')}
+                      className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+                    >
+                      <XCircle className="h-4 w-4" />
+                      Reject
+                    </button>
+                  </div>
+                </div>
+              ))}
+
+              {pendingApprovals.length === 0 && (
+                <p className="py-8 text-center text-sm text-slate-500">
+                  No pending approvals for the selected branch.
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* History Log */}
+          <div className="rounded-2xl bg-white p-5 shadow-sm border border-slate-200/80">
+            <h3 className="text-base font-bold text-[#142B4A] mb-3">
+              Approvals Decision History
+            </h3>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-[#F3F6FB] text-xs font-semibold uppercase text-[#142B4A]">
+                    <th className="px-4 py-2.5">ID</th>
+                    <th className="px-4 py-2.5">Category</th>
+                    <th className="px-4 py-2.5">Request</th>
+                    <th className="px-4 py-2.5">Branch</th>
+                    <th className="px-4 py-2.5">Amount</th>
+                    <th className="px-4 py-2.5">Decision</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {historyApprovals.map((item) => (
+                    <tr key={item.id}>
+                      <td className="px-4 py-3 font-semibold text-[#142B4A]">{item.id}</td>
+                      <td className="px-4 py-3 text-xs">{item.type}</td>
+                      <td className="px-4 py-3">{item.title}</td>
+                      <td className="px-4 py-3 text-xs text-slate-600">{item.branch}</td>
+                      <td className="px-4 py-3 font-semibold">
+                        {formatCurrency(item.amount)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusBadge status={item.status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sub-Tab 2: Internal Audit Logs */}
+      {activeTab === 'audit' && (
+        <div className="rounded-2xl bg-white p-5 shadow-sm border border-slate-200/80">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="text-base font-bold text-[#142B4A] flex items-center gap-2">
+                <ShieldAlert className="h-5 w-5 text-[#3478C8]" />
+                Internal Financial Audit Trail
+              </h3>
+              <p className="text-xs text-slate-500">
+                Tracks record creation/edits, duplicate/missing entry flags, and attached invoices
+              </p>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-[#F3F6FB] text-xs font-semibold uppercase text-[#142B4A]">
+                  <th className="px-4 py-3">Log ID & Time</th>
+                  <th className="px-4 py-3">User / Actor</th>
+                  <th className="px-4 py-3">Action</th>
+                  <th className="px-4 py-3">Target Record</th>
+                  <th className="px-4 py-3">Audit Flag</th>
+                  <th className="px-4 py-3">Invoice</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredAuditLogs.map((log) => (
+                  <tr key={log.id} className="hover:bg-[#8EC5F5]/10">
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-[#142B4A]">{log.id}</p>
+                      <p className="text-xs text-slate-500">{log.timestamp}</p>
+                    </td>
+                    <td className="px-4 py-3 text-xs font-semibold text-slate-800">
+                      {log.actor}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-700">{log.action}</td>
+                    <td className="px-4 py-3 text-xs font-medium text-[#142B4A]">
+                      {log.target}
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusBadge status={log.flag} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedAuditInvoice(log)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#3478C8] hover:underline"
+                      >
+                        <Paperclip className="h-3.5 w-3.5" />
+                        {log.invoiceLink}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Sub-Tab 3: Monthly CA Report Submission */}
+      {activeTab === 'ca' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            {/* CA Profile Card */}
+            <div className="rounded-2xl bg-white p-5 shadow-sm border border-slate-200/80 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#142B4A] text-[#8EC5F5]">
+                  <FileCheck2 className="h-6 w-6" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-[#142B4A]">
+                    {caData.profile.name}
+                  </h3>
+                  <p className="text-xs text-slate-500">{caData.profile.firmRegNo}</p>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[#F3F6FB] p-3.5 text-xs space-y-2">
+                <div className="flex items-center gap-2 text-slate-700">
+                  <Mail className="h-4 w-4 text-[#3478C8]" />
+                  <span>{caData.profile.email}</span>
+                </div>
+                <div className="flex items-center gap-2 text-slate-700">
+                  <Clock className="h-4 w-4 text-[#3478C8]" />
+                  <span>Auto-Schedule: {caData.profile.autoSchedule}</span>
+                </div>
+                <p className="text-slate-600">
+                  <strong>Contact:</strong> {caData.profile.contact}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-[#8EC5F5] bg-[#8EC5F5]/15 p-3.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#142B4A]">
+                    {caData.currentPeriod} Status:
+                  </span>
+                  <StatusBadge status={caData.deliveryStatus} />
+                </div>
+              </div>
+
+              {/* Delivery Simulation Buttons */}
+              <div className="space-y-2">
+                {caData.deliveryStatus === 'Failed' ? (
+                  <button
+                    type="button"
+                    onClick={() => onSendCAEmail(true)}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-rose-700"
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                    Delivery Failed — Resend to CA
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!allChecklistReady}
+                    onClick={() => onSendCAEmail(false)}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#3478C8] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#142B4A] disabled:opacity-50"
+                  >
+                    <Send className="h-4 w-4" />
+                    Send to CA via Email
+                  </button>
+                )}
+
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => onUpdateCAStatus('Failed')}
+                    className="rounded-lg border border-slate-200 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
+                  >
+                    Simulate Failure
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateCAStatus('CA Acknowledged')}
+                    className="rounded-lg border border-slate-200 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
+                  >
+                    Mark CA Acknowledged
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Branch Statements Checklist */}
+            <div className="lg:col-span-2 rounded-2xl bg-white p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between">
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <div>
+                    <h3 className="text-base font-bold text-[#142B4A]">
+                      Monthly CA Statement Package Checklist ({caData.currentPeriod})
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Verify all branch statements before dispatching email package
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowCAPreviewModal(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#3478C8] px-3.5 py-2 text-xs font-semibold text-[#3478C8] hover:bg-[#8EC5F5]/20"
+                  >
+                    <Eye className="h-4 w-4" />
+                    Preview & Verify Package
+                  </button>
+                </div>
+
+                <div className="space-y-2.5">
+                  {caData.checklist.map((chk) => (
+                    <label
+                      key={chk.id}
+                      className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-[#F3F6FB] px-4 py-3 hover:border-[#8EC5F5]"
+                    >
+                      <div className="flex items-center gap-3">
+                        <input
+                          type="checkbox"
+                          checked={chk.ready}
+                          onChange={() => onToggleChecklist(chk.id)}
+                          className="h-4 w-4 accent-[#3478C8]"
+                        />
+                        <div>
+                          <p className="text-sm font-semibold text-[#142B4A]">
+                            {chk.item}
+                          </p>
+                          <p className="text-xs text-slate-500">Branch: {chk.branch}</p>
+                        </div>
+                      </div>
+                      <StatusBadge status={chk.ready ? 'Completed' : 'Pending'} />
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Past CA Submissions History */}
+          <div className="rounded-2xl bg-white p-5 shadow-sm border border-slate-200/80">
+            <h3 className="text-base font-bold text-[#142B4A] mb-3">
+              Past Monthly CA Submissions
+            </h3>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-[#F3F6FB] text-xs font-semibold uppercase text-[#142B4A]">
+                    <th className="px-4 py-2.5">Submission ID</th>
+                    <th className="px-4 py-2.5">Month</th>
+                    <th className="px-4 py-2.5">Sent On</th>
+                    <th className="px-4 py-2.5">Dispatched By</th>
+                    <th className="px-4 py-2.5">Status</th>
+                    <th className="px-4 py-2.5">CA Remarks</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {caData.pastSubmissions.map((sub) => (
+                    <tr key={sub.id}>
+                      <td className="px-4 py-3 font-semibold text-[#142B4A]">{sub.id}</td>
+                      <td className="px-4 py-3 font-medium">{sub.month}</td>
+                      <td className="px-4 py-3 text-xs text-slate-600">{sub.sentOn}</td>
+                      <td className="px-4 py-3 text-xs text-slate-700">{sub.sentBy}</td>
+                      <td className="px-4 py-3">
+                        <StatusBadge status={sub.status} />
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-600">{sub.remarks}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Preview & Verify CA Package Modal */}
+      <Modal
+        isOpen={showCAPreviewModal}
+        onClose={() => setShowCAPreviewModal(false)}
+        title={`CA Filing Package Preview — ${caData.currentPeriod}`}
+        subtitle={`Recipient: ${caData.profile.name} (${caData.profile.email})`}
+      >
+        <div className="space-y-3 text-xs">
+          <div className="rounded-xl bg-[#F3F6FB] p-4 border border-slate-200 space-y-2">
+            <p className="font-bold text-[#142B4A] text-sm">
+              Included Financial Schedules:
+            </p>
+            {caData.checklist.map((c) => (
+              <div key={c.id} className="flex justify-between">
+                <span>
+                  • {c.item} ({c.branch})
+                </span>
+                <span className={c.ready ? 'text-emerald-700 font-bold' : 'text-amber-700'}>
+                  {c.ready ? 'Verified' : 'Incomplete'}
+                </span>
+              </div>
+            ))}
+          </div>
+          <p className="text-slate-500">
+            Format: Consolidated ZIP containing Excel Ledgers, PDF Vouchers, and GST B2C Summary.
+          </p>
+        </div>
+      </Modal>
+
+      {/* Audit Invoice Attachment Preview Modal */}
+      <Modal
+        isOpen={Boolean(selectedAuditInvoice)}
+        onClose={() => setSelectedAuditInvoice(null)}
+        title="Audit Trail Attachment Preview"
+        subtitle={
+          selectedAuditInvoice
+            ? `${selectedAuditInvoice.id} • ${selectedAuditInvoice.invoiceLink}`
+            : ''
+        }
+        maxWidth="max-w-md"
+      >
+        {selectedAuditInvoice && (
+          <div className="rounded-xl bg-[#F3F6FB] p-4 border border-slate-200 text-xs space-y-2">
+            <p>
+              <strong>Record:</strong> {selectedAuditInvoice.target}
+            </p>
+            <p>
+              <strong>Action:</strong> {selectedAuditInvoice.action} by{' '}
+              {selectedAuditInvoice.actor}
+            </p>
+            <p>
+              <strong>Timestamp:</strong> {selectedAuditInvoice.timestamp}
+            </p>
+            <p>
+              <strong>Attachment:</strong> {selectedAuditInvoice.invoiceLink} (Verified PDF/Scan)
+            </p>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}
