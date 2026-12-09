@@ -1,0 +1,121 @@
+/* ---------- Skill rows ---------- */
+.skill-row {
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.skill-row:first-child {
+  padding-top: 0;
+}
+.skill-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.skill-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.45rem;
+}
+
+.skill-name {
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.focus-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0;
+  font-size: 0.85rem;
+}
+
+/* ---------- Skill passport ---------- */
+.passport-card {
+  height: 100%;
+}
+.passport-card.verified {
+  border-left: 4px solid var(--success);
+}
+.passport-card.pending {
+  border-left: 4px solid var(--warning);
+}
+
+.passport-badge {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: rgba(224, 160, 48, 0.15);
+  color: var(--warning);
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+  flex-shrink: 0;
+}
+
+.passport-card.verified .passport-badge {
+  background: rgba(46, 158, 107, 0.14);
+  color: var(--success);
+}
+
+/* ---------- Timeline ---------- */
+.timeline {
+  position: relative;
+  padding-left: 2rem;
+}
+
+.timeline::before {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--border);
+}
+
+.tl-item {
+  position: relative;
+  padding-bottom: 1.4rem;
+}
+
+.tl-item:last-child {
+  padding-bottom: 0;
+}
+
+.tl-dot {
+  position: absolute;
+  left: -2rem;
+  top: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--white);
+  border: 2px solid var(--primary);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  font-size: 0.9rem;
+}
+
+.tl-item.custom .tl-dot {
+  border-color: var(--ice);
+  color: var(--navy);
+}
+
+.tl-date {
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.tl-title {
+  font-weight: 600;
+  color: var(--navy);
+}

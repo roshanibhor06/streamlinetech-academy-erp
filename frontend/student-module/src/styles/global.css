@@ -1,0 +1,135 @@
+/* ---------- Streamline Tech theme tokens ---------- */
+:root {
+  --navy: #142b4a;
+  --navy-light: #1d3a63;
+  --primary: #3478c8;
+  --primary-dark: #2a63a8;
+  --ice: #8ec5f5;
+  --bg: #f3f6fb;
+  --white: #ffffff;
+  --text: #334155;
+  --muted: #64748b;
+  --border: #e2e8f0;
+
+  --success: #2e9e6b;
+  --warning: #e0a030;
+  --danger: #d9534f;
+
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow-sm: 0 1px 2px rgba(20, 43, 74, 0.06);
+  --shadow: 0 2px 8px rgba(20, 43, 74, 0.08);
+
+  /* Bootstrap overrides */
+  --bs-primary: #3478c8;
+  --bs-primary-rgb: 52, 120, 200;
+  --bs-body-font-family:
+    "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bs-body-color: #334155;
+  --bs-body-bg: #f3f6fb;
+  --bs-border-color: #e2e8f0;
+  --bs-border-radius: 8px;
+  --bs-link-color: #3478c8;
+  --bs-link-hover-color: #2a63a8;
+}
+
+body {
+  font-family: var(--bs-body-font-family);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.925rem;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  color: var(--navy);
+  font-weight: 600;
+}
+
+.text-muted,
+.text-secondary {
+  color: var(--muted) !important;
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  font-weight: 500;
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 1rem;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--primary);
+  --bs-btn-border-color: var(--primary);
+  --bs-btn-hover-bg: var(--primary-dark);
+  --bs-btn-hover-border-color: var(--primary-dark);
+  --bs-btn-active-bg: var(--primary-dark);
+  --bs-btn-active-border-color: var(--primary-dark);
+  --bs-btn-disabled-bg: var(--primary);
+  --bs-btn-disabled-border-color: var(--primary);
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--primary);
+  --bs-btn-border-color: var(--primary);
+  --bs-btn-hover-bg: var(--primary);
+  --bs-btn-hover-border-color: var(--primary);
+  --bs-btn-active-bg: var(--primary);
+  --bs-btn-active-border-color: var(--primary);
+}
+
+/* ---------- Forms ---------- */
+.form-control,
+.form-select {
+  border-color: var(--border);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(52, 120, 200, 0.15);
+}
+
+.form-label {
+  font-weight: 500;
+  color: var(--navy);
+  font-size: 0.85rem;
+  margin-bottom: 0.35rem;
+}
+
+/* ---------- Cards ---------- */
+.card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  background: var(--white);
+}
+
+.card-header {
+  background: transparent;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+  color: var(--navy);
+  padding: 1rem 1.25rem;
+}
+
+.card-body {
+  padding: 1.25rem;
+}
+
+/* ---------- Scrollbar ---------- */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 8px;
+}
