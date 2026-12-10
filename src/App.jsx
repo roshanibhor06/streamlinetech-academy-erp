@@ -29,6 +29,7 @@ import Topbar from './components/layout/Topbar';
 import Footer from './components/layout/Footer';
 import Toast from './components/common/Toast';
 import AuthPage from './components/auth/AuthPage';
+import SuperAdminApp from './modules/super-admin/SuperAdminApp';
 
 import DashboardOverview from './components/modules/DashboardOverview';
 import StudentFeeModule from './components/modules/StudentFeeModule';
@@ -729,6 +730,9 @@ export default function App() {
         onGoogleLoginSuccess={handleGoogleLoginSuccess}
       />
     );
+  }
+    if (loggedInUser.role === 'Super Admin') {
+    return <SuperAdminApp user={loggedInUser} onLogout={handleLogout} />;
   }
 
   const pendingApprovalsCount = approvals.filter((a) => a.status === 'Pending').length;
