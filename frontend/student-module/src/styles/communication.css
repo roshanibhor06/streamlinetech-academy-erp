@@ -1,0 +1,61 @@
+.notif-row {
+  display: flex;
+  gap: 0.85rem;
+  align-items: flex-start;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.notif-row:first-child {
+  padding-top: 0;
+}
+.notif-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.notif-row.unread .notif-title {
+  font-weight: 700;
+}
+
+.unread-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+  margin-right: 0.4rem;
+}
+
+.ann-card {
+  border-left: 4px solid var(--border);
+}
+.ann-card.pinned {
+  border-left-color: var(--primary);
+}
+
+.cert-card {
+  height: 100%;
+}
+.cert-card.issued {
+  border-top: 4px solid var(--success);
+}
+.cert-card.pending {
+  border-top: 4px solid var(--warning);
+}
+
+.cert-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: rgba(46, 158, 107, 0.14);
+  color: var(--success);
+  display: grid;
+  place-items: center;
+  font-size: 1.6rem;
+  flex-shrink: 0;
+}
+
+.cert-card.pending .cert-icon {
+  background: rgba(224, 160, 48, 0.16);
+  color: var(--warning);
+}
