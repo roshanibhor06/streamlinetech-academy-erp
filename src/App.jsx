@@ -20,7 +20,6 @@ import {
 
 import Sidebar, {
   ADMIN_NAV_ITEMS,
-  BRANCH_OWNER_NAV_IDS,
   STUDENT_NAV_ITEMS,
   TRAINER_NAV_ITEMS,
   INDUSTRY_NAV_ITEMS,
@@ -217,48 +216,6 @@ export default function App() {
   const isReadOnly = currentRole === "Branch Owner";
   const effectiveBranch =
     currentRole === "Branch Owner" ? "Pune Main" : selectedBranch;
-
-  // Handle RBAC Role Switcher transitions
-  const handleRoleChange = (nextRole) => {
-    setCurrentRole(nextRole);
-
-    if (nextRole === "Student") {
-      setActiveModule("student-installments");
-      showToast("Switched to Student Self-Service Portal", "info");
-      return;
-    }
-
-    if (nextRole === "Trainer / Mentor") {
-      setActiveModule("trainer-payroll");
-      showToast("Switched to Trainer / Mentor Portal", "info");
-      return;
-    }
-
-    if (nextRole === "Industry / Company") {
-      setActiveModule("industry-invoices");
-      showToast("Switched to Industry / Company Partner Portal", "info");
-      return;
-    }
-
-    if (nextRole === "Branch Owner") {
-      setSelectedBranch("Pune Main");
-      if (!BRANCH_OWNER_NAV_IDS.includes(activeModule)) {
-        setActiveModule("dashboard");
-      }
-      showToast("Branch Owner mode: Read-only view for Pune Main", "info");
-      return;
-    }
-
-    // Super Admin or Accountant
-    const isPortalSpecificTab =
-      activeModule.startsWith("student-") ||
-      activeModule.startsWith("trainer-") ||
-      activeModule.startsWith("industry-");
-    if (isPortalSpecificTab) {
-      setActiveModule("dashboard");
-    }
-    showToast(`Switched role to ${nextRole} (Full Access)`, "info");
-  };
 
   // Helper: Append Audit Log entry
   const addAuditLog = (
@@ -819,9 +776,6 @@ export default function App() {
         <Topbar
           pageTitle={pageTitle}
           currentRole={currentRole}
-          onRoleChange={handleRoleChange}
-          selectedBranch={effectiveBranch}
-          onBranchChange={setSelectedBranch}
           loggedInUser={loggedInUser}
           onUpdateTwoFactor={handleUpdateTwoFactor}
           onLogout={handleLogout}
