@@ -42,6 +42,7 @@ import ApprovalsAuditCAModule from './components/modules/ApprovalsAuditCAModule'
 import StudentPortalView from './components/modules/StudentPortalView';
 import TrainerPortalView from './components/modules/TrainerPortalView';
 import IndustryPortalView from './components/modules/IndustryPortalView';
+import TrainerDashboard from './trainer/pages/Dashboard';
 
 function getDefaultModuleForRole(role) {
   if (role === 'Student') return 'student-installments';
@@ -746,6 +747,10 @@ export default function App() {
               activeStudentTab={activeModule}
             />
           ) : currentRole === 'Trainer / Mentor' ? (
+                        activeModule === 'trainer-dashboard' ? (
+              <TrainerDashboard />
+            ) : (
+            
             <TrainerPortalView
               employee={employees[0]}
               trainerBatches={INITIAL_TRAINER_BATCHES}
@@ -754,6 +759,7 @@ export default function App() {
               loggedInUser={loggedInUser}
               onSubmitClaim={handleSubmitTrainerClaim}
             />
+                        )
           ) : currentRole === 'Industry / Company' ? (
             <IndustryPortalView
               corporateInvoices={corporateInvoices}
