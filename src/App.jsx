@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState } from "react";
 import {
   INITIAL_STUDENTS,
   INITIAL_REMINDER_RULES,
@@ -16,41 +16,41 @@ import {
   INITIAL_TRAINER_CLAIMS,
   INITIAL_CORPORATE_INVOICES,
   INITIAL_PLACEMENT_DRIVES,
-} from './data/mockData';
+} from "./data/mockData";
 
 import Sidebar, {
   ADMIN_NAV_ITEMS,
-  BRANCH_OWNER_NAV_IDS,
   STUDENT_NAV_ITEMS,
   TRAINER_NAV_ITEMS,
   INDUSTRY_NAV_ITEMS,
-} from './components/layout/Sidebar';
-import Topbar from './components/layout/Topbar';
-import Footer from './components/layout/Footer';
-import Toast from './components/common/Toast';
-import AuthPage from './components/auth/AuthPage';
+} from "./components/layout/Sidebar";
+import Topbar from "./components/layout/Topbar";
+import Footer from "./components/layout/Footer";
+import Toast from "./components/common/Toast";
+import AuthPage from "./components/auth/AuthPage";
+import SuperAdminApp from "./modules/super-admin/SuperAdminApp";
 
-import DashboardOverview from './components/modules/DashboardOverview';
-import StudentFeeModule from './components/modules/StudentFeeModule';
-import AiReminderModule from './components/modules/AiReminderModule';
-import PayrollModule from './components/modules/PayrollModule';
-import ExpenseModule from './components/modules/ExpenseModule';
-import BudgetModule from './components/modules/BudgetModule';
-import TransactionModule from './components/modules/TransactionModule';
-import ReportsModule from './components/modules/ReportsModule';
-import ApprovalsAuditCAModule from './components/modules/ApprovalsAuditCAModule';
-import StudentPortalView from './components/modules/StudentPortalView';
-import TrainerPortalView from './components/modules/TrainerPortalView';
-import IndustryPortalView from './components/modules/IndustryPortalView';
+import DashboardOverview from "./components/modules/DashboardOverview";
+import StudentFeeModule from "./components/modules/StudentFeeModule";
+import AiReminderModule from "./components/modules/AiReminderModule";
+import PayrollModule from "./components/modules/PayrollModule";
+import ExpenseModule from "./components/modules/ExpenseModule";
+import BudgetModule from "./components/modules/BudgetModule";
+import TransactionModule from "./components/modules/TransactionModule";
+import ReportsModule from "./components/modules/ReportsModule";
+import ApprovalsAuditCAModule from "./components/modules/ApprovalsAuditCAModule";
+import StudentPortalView from "./components/modules/StudentPortalView";
+import TrainerPortalView from "./components/modules/TrainerPortalView";
+import IndustryPortalView from "./components/modules/IndustryPortalView";
 
 function getDefaultModuleForRole(role) {
-  if (role === 'Student') return 'student-installments';
-  if (role === 'Trainer / Mentor') return 'trainer-payroll';
-  if (role === 'Industry / Company') return 'industry-invoices';
-  return 'dashboard';
+  if (role === "Student") return "student-installments";
+  if (role === "Trainer / Mentor") return "trainer-payroll";
+  if (role === "Industry / Company") return "industry-invoices";
+  return "dashboard";
 }
 
-const USERS_STORAGE_KEY = 'erp_registered_users_v1';
+const USERS_STORAGE_KEY = "erp_registered_users_v1";
 
 function loadInitialUsers() {
   try {
@@ -60,11 +60,13 @@ function loadInitialUsers() {
     if (!Array.isArray(saved)) return INITIAL_USERS;
     const merged = [...INITIAL_USERS];
     for (const user of saved) {
-      if (!merged.some((m) => m.email.toLowerCase() === user.email.toLowerCase())) {
+      if (
+        !merged.some((m) => m.email.toLowerCase() === user.email.toLowerCase())
+      ) {
         merged.push(user);
       } else {
         const idx = merged.findIndex(
-          (m) => m.email.toLowerCase() === user.email.toLowerCase()
+          (m) => m.email.toLowerCase() === user.email.toLowerCase(),
         );
         merged[idx] = { ...merged[idx], ...user };
       }
@@ -81,9 +83,9 @@ export default function App() {
   const [loggedInUser, setLoggedInUser] = useState(null);
 
   // RBAC & Global Filter State (Module 11)
-  const [currentRole, setCurrentRole] = useState('Super Admin');
-  const [selectedBranch, setSelectedBranch] = useState('All Branches');
-  const [activeModule, setActiveModule] = useState('dashboard');
+  const [currentRole, setCurrentRole] = useState("Super Admin");
+  const [selectedBranch, setSelectedBranch] = useState("All Branches");
+  const [activeModule, setActiveModule] = useState("dashboard");
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   // Core ERP Module States (React useState + Mock JSON)
@@ -101,13 +103,17 @@ export default function App() {
 
   // New Role States: Trainer / Mentor & Industry / Company
   const [trainerClaims, setTrainerClaims] = useState(INITIAL_TRAINER_CLAIMS);
-  const [corporateInvoices, setCorporateInvoices] = useState(INITIAL_CORPORATE_INVOICES);
-  const [placementDrives, setPlacementDrives] = useState(INITIAL_PLACEMENT_DRIVES);
+  const [corporateInvoices, setCorporateInvoices] = useState(
+    INITIAL_CORPORATE_INVOICES,
+  );
+  const [placementDrives, setPlacementDrives] = useState(
+    INITIAL_PLACEMENT_DRIVES,
+  );
 
   // Toast feedback state
   const [toast, setToast] = useState(null);
 
-  const showToast = (message, type = 'success') => {
+  const showToast = (message, type = "success") => {
     setToast({ message, type });
     setTimeout(() => {
       setToast((prev) => (prev?.message === message ? null : prev));
@@ -134,20 +140,25 @@ export default function App() {
   const applyAuthenticatedSession = (userObj, isGoogle = false) => {
     // Enforce 2FA verification whenever 2FA is enabled for the user
     if (userObj.twoFactorEnabled !== false && !userObj.twoFactorVerified) {
-      showToast('Two-Factor Authentication verification is required.', 'warning');
+      showToast(
+        "Two-Factor Authentication verification is required.",
+        "warning",
+      );
       return;
     }
 
     setLoggedInUser(userObj);
     setCurrentRole(userObj.role);
     setSelectedBranch(
-      userObj.role === 'Branch Owner' ? 'Pune Main' : userObj.branch || 'All Branches'
+      userObj.role === "Branch Owner"
+        ? "Pune Main"
+        : userObj.branch || "All Branches",
     );
     setActiveModule(getDefaultModuleForRole(userObj.role));
     showToast(
       isGoogle
         ? `Signed in with Google (${userObj.email}) as ${userObj.role}`
-        : `Welcome back, ${userObj.name} (${userObj.role})`
+        : `Welcome back, ${userObj.name} (${userObj.role})`,
     );
   };
 
@@ -158,13 +169,13 @@ export default function App() {
   const handleGoogleLoginSuccess = (googleUser) => {
     setRegisteredUsers((prev) => {
       const exists = prev.some(
-        (u) => u.email.toLowerCase() === googleUser.email.toLowerCase()
+        (u) => u.email.toLowerCase() === googleUser.email.toLowerCase(),
       );
       const next = exists
         ? prev.map((u) =>
             u.email.toLowerCase() === googleUser.email.toLowerCase()
               ? { ...u, ...googleUser }
-              : u
+              : u,
           )
         : [...prev, googleUser];
       persistUsers(next);
@@ -189,7 +200,7 @@ export default function App() {
       const next = prev.map((u) =>
         u.email.toLowerCase() === loggedInUser.email.toLowerCase()
           ? { ...u, twoFactorEnabled, twoFactorMethod }
-          : u
+          : u,
       );
       persistUsers(next);
       return next;
@@ -197,68 +208,26 @@ export default function App() {
     showToast(
       twoFactorEnabled
         ? `Two-Factor Authentication enabled (${twoFactorMethod}).`
-        : 'Two-Factor Authentication disabled for your account.'
+        : "Two-Factor Authentication disabled for your account.",
     );
   };
 
   // Derived RBAC flags
-  const isReadOnly = currentRole === 'Branch Owner';
+  const isReadOnly = currentRole === "Branch Owner";
   const effectiveBranch =
-    currentRole === 'Branch Owner' ? 'Pune Main' : selectedBranch;
-
-  // Handle RBAC Role Switcher transitions
-  const handleRoleChange = (nextRole) => {
-    setCurrentRole(nextRole);
-
-    if (nextRole === 'Student') {
-      setActiveModule('student-installments');
-      showToast('Switched to Student Self-Service Portal', 'info');
-      return;
-    }
-
-    if (nextRole === 'Trainer / Mentor') {
-      setActiveModule('trainer-payroll');
-      showToast('Switched to Trainer / Mentor Portal', 'info');
-      return;
-    }
-
-    if (nextRole === 'Industry / Company') {
-      setActiveModule('industry-invoices');
-      showToast('Switched to Industry / Company Partner Portal', 'info');
-      return;
-    }
-
-    if (nextRole === 'Branch Owner') {
-      setSelectedBranch('Pune Main');
-      if (!BRANCH_OWNER_NAV_IDS.includes(activeModule)) {
-        setActiveModule('dashboard');
-      }
-      showToast('Branch Owner mode: Read-only view for Pune Main', 'info');
-      return;
-    }
-
-    // Super Admin or Accountant
-    const isPortalSpecificTab =
-      activeModule.startsWith('student-') ||
-      activeModule.startsWith('trainer-') ||
-      activeModule.startsWith('industry-');
-    if (isPortalSpecificTab) {
-      setActiveModule('dashboard');
-    }
-    showToast(`Switched role to ${nextRole} (Full Access)`, 'info');
-  };
+    currentRole === "Branch Owner" ? "Pune Main" : selectedBranch;
 
   // Helper: Append Audit Log entry
   const addAuditLog = (
     action,
     target,
     branch,
-    flag = 'Normal',
-    invoiceLink = 'SYSTEM-REC.pdf'
+    flag = "Normal",
+    invoiceLink = "SYSTEM-REC.pdf",
   ) => {
     const newLog = {
       id: `AUD-${405 + auditLogs.length}`,
-      timestamp: '2026-12-03 Just Now',
+      timestamp: "2026-12-03 Just Now",
       actor: `${loggedInUser?.name || currentRole} (${currentRole})`,
       action,
       target,
@@ -278,11 +247,11 @@ export default function App() {
     mode,
     note,
   }) => {
-    const isRefund = paymentType === 'Refund';
+    const isRefund = paymentType === "Refund";
     const targetStudent = students.find((s) => s.id === studentId);
     if (!targetStudent) return;
 
-    const todayStr = '2026-12-03';
+    const todayStr = "2026-12-03";
     const receiptNo = `RCP-${1250 + transactions.length}`;
 
     setStudents((prev) =>
@@ -297,11 +266,11 @@ export default function App() {
 
         let remainingToApply = isRefund ? 0 : amount;
         const updatedInstallments = student.installments.map((inst) => {
-          if (!isRefund && inst.status !== 'Paid' && remainingToApply > 0) {
+          if (!isRefund && inst.status !== "Paid" && remainingToApply > 0) {
             remainingToApply -= inst.amount;
             return {
               ...inst,
-              status: 'Paid',
+              status: "Paid",
               paidDate: todayStr,
               receiptNo,
               mode,
@@ -310,11 +279,13 @@ export default function App() {
           return inst;
         });
 
-        let nextStatus = 'Pending';
-        if (nextPaid >= netPayable) nextStatus = 'Paid';
-        else if (nextPaid > 0) nextStatus = 'Partial';
+        let nextStatus = "Pending";
+        if (nextPaid >= netPayable) nextStatus = "Paid";
+        else if (nextPaid > 0) nextStatus = "Partial";
 
-        const nextDueInst = updatedInstallments.find((i) => i.status !== 'Paid');
+        const nextDueInst = updatedInstallments.find(
+          (i) => i.status !== "Paid",
+        );
 
         return {
           ...student,
@@ -324,52 +295,54 @@ export default function App() {
           nextDueDate: nextDueInst ? nextDueInst.dueDate : null,
           installments: updatedInstallments,
         };
-      })
+      }),
     );
 
     if (amount > 0) {
       const newTx = {
         id: `TXN-${9010 + transactions.length}`,
         date: todayStr,
-        type: isRefund ? 'Expense' : 'Fee',
-        party: `${targetStudent.name} (${targetStudent.id})${isRefund ? ' - Refund' : ''}`,
+        type: isRefund ? "Expense" : "Fee",
+        party: `${targetStudent.name} (${targetStudent.id})${isRefund ? " - Refund" : ""}`,
         branch: targetStudent.branch,
         amount,
         mode,
-        refId: `${mode.toUpperCase().replace(/\s+/g, '')}-${Date.now().toString().slice(-6)}`,
-        status: 'Completed',
+        refId: `${mode.toUpperCase().replace(/\s+/g, "")}-${Date.now().toString().slice(-6)}`,
+        status: "Completed",
       };
       setTransactions((prev) => [newTx, ...prev]);
     }
 
     addAuditLog(
-      isRefund ? 'Processed Fee Refund' : 'Recorded Fee Payment',
+      isRefund ? "Processed Fee Refund" : "Recorded Fee Payment",
       `${targetStudent.name} (${note || paymentType})`,
       targetStudent.branch,
-      'Normal',
-      `${receiptNo}.pdf`
+      "Normal",
+      `${receiptNo}.pdf`,
     );
 
     showToast(
       isRefund
         ? `Refund of ₹${amount} recorded for ${targetStudent.name}`
-        : `Payment of ₹${amount} recorded for ${targetStudent.name}`
+        : `Payment of ₹${amount} recorded for ${targetStudent.name}`,
     );
   };
 
   // Module 3 Handlers: AI Reminders
   const handleToggleRule = (ruleId) => {
     setReminderRules((prev) =>
-      prev.map((r) => (r.id === ruleId ? { ...r, enabled: !r.enabled } : r))
+      prev.map((r) => (r.id === ruleId ? { ...r, enabled: !r.enabled } : r)),
     );
-    showToast('AI Reminder automation rule updated.');
+    showToast("AI Reminder automation rule updated.");
   };
 
   const handleResolveCallback = (callbackId) => {
     setCallbacks((prev) =>
-      prev.map((cb) => (cb.id === callbackId ? { ...cb, status: 'Resolved' } : cb))
+      prev.map((cb) =>
+        cb.id === callbackId ? { ...cb, status: "Resolved" } : cb,
+      ),
     );
-    showToast('Callback request marked as Resolved.');
+    showToast("Callback request marked as Resolved.");
   };
 
   const handleToggleConsent = (studentId, channel) => {
@@ -377,36 +350,94 @@ export default function App() {
       prev.map((s) =>
         s.id === studentId
           ? { ...s, consent: { ...s.consent, [channel]: !s.consent[channel] } }
-          : s
-      )
+          : s,
+      ),
     );
-    showToast('Student communication consent preference updated.');
+    showToast("Student communication consent preference updated.");
   };
 
   const handleTriggerTestReminder = () => {
-    const target = students.find((s) => s.status === 'Overdue') || students[0];
+    const target = students.find((s) => s.status === "Overdue") || students[0];
     const newLog = {
       id: `LOG-${510 + reminderLogs.length}`,
       studentId: target.id,
       studentName: target.name,
       branch: target.branch,
-      channel: 'AI Voice Call',
-      rule: 'After due date -> Overdue Alert',
-      timestamp: '2026-12-03 Just Now',
-      status: 'Delivered',
+      channel: "AI Voice Call",
+      rule: "After due date -> Overdue Alert",
+      timestamp: "2026-12-03 Just Now",
+      status: "Delivered",
     };
     setReminderLogs((prev) => [newLog, ...prev]);
     showToast(`AI Follow-up executed for ${target.name} (${target.branch}).`);
   };
 
+  const handlePlaceLiveCall = async ({
+    phone,
+    studentName,
+    amount,
+    dueDate,
+  }) => {
+    try {
+      const response = await fetch("/api/reminders/test-call", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone,
+          studentName,
+          amount,
+          dueDate,
+          forceLive: true,
+        }),
+      });
+      const data = await response.json();
+
+      const newLog = {
+        id: `LOG-${510 + reminderLogs.length}`,
+        studentId: "TEST-CALL",
+        studentName: `${studentName} (${data.phone || phone})`,
+        branch:
+          effectiveBranch === "All Branches" ? "Pune Main" : effectiveBranch,
+        channel: "AI Voice Call",
+        rule: "Bland AI Live Call Test",
+        timestamp: new Date().toLocaleString("en-IN"),
+        status: data.ok ? "Queued" : "Failed",
+      };
+      setReminderLogs((prev) => [newLog, ...prev]);
+
+      if (!data.ok) {
+        showToast(
+          data.errorMessage || data.error || "Bland AI call failed.",
+          "warning",
+        );
+        return { ok: false, ...data };
+      }
+
+      showToast(`Bland AI call queued to ${data.phone}.`);
+      return { ok: true, ...data };
+    } catch (err) {
+      showToast(
+        `Failed to reach backend server: ${err?.message || "Network error"}`,
+        "warning",
+      );
+      return { ok: false, error: err?.message || "Network error" };
+    }
+  };
+
   // Module 4 Handlers: Payroll
   const handleUpdateSalary = (empId, updatedFields) => {
     setEmployees((prev) =>
-      prev.map((emp) => (emp.id === empId ? { ...emp, ...updatedFields } : emp))
+      prev.map((emp) =>
+        emp.id === empId ? { ...emp, ...updatedFields } : emp,
+      ),
     );
     const emp = employees.find((e) => e.id === empId);
-    addAuditLog('Updated Salary Breakdown', `${emp?.name || empId}`, emp?.branch || 'All Branches');
-    showToast('Employee salary breakdown recalculated and saved.');
+    addAuditLog(
+      "Updated Salary Breakdown",
+      `${emp?.name || empId}`,
+      emp?.branch || "All Branches",
+    );
+    showToast("Employee salary breakdown recalculated and saved.");
   };
 
   const handleMarkSalaryPaid = (empId) => {
@@ -422,24 +453,24 @@ export default function App() {
 
     setEmployees((prev) =>
       prev.map((e) =>
-        e.id === empId ? { ...e, status: 'Paid', paidDate: '2026-12-03' } : e
-      )
+        e.id === empId ? { ...e, status: "Paid", paidDate: "2026-12-03" } : e,
+      ),
     );
     setTransactions((prev) => [
       {
         id: `TXN-${9010 + prev.length}`,
-        date: '2026-12-03',
-        type: 'Salary',
+        date: "2026-12-03",
+        type: "Salary",
         party: emp.name,
         branch: emp.branch,
         amount: net,
-        mode: 'Bank Transfer',
+        mode: "Bank Transfer",
         refId: `NEFT-SAL-${Date.now().toString().slice(-5)}`,
-        status: 'Completed',
+        status: "Completed",
       },
       ...prev,
     ]);
-    addAuditLog('Disbursed Employee Salary', emp.name, emp.branch);
+    addAuditLog("Disbursed Employee Salary", emp.name, emp.branch);
     showToast(`Salary marked Paid for ${emp.name}.`);
   };
 
@@ -448,31 +479,35 @@ export default function App() {
     if (expensePayload.id) {
       setExpenses((prev) =>
         prev.map((ex) =>
-          ex.id === expensePayload.id ? { ...ex, ...expensePayload } : ex
-        )
+          ex.id === expensePayload.id ? { ...ex, ...expensePayload } : ex,
+        ),
       );
-      addAuditLog('Edited Branch Expense', expensePayload.id, expensePayload.branch);
+      addAuditLog(
+        "Edited Branch Expense",
+        expensePayload.id,
+        expensePayload.branch,
+      );
       showToast(`Expense ${expensePayload.id} updated.`);
     } else {
       const newId = `EXP-${308 + expenses.length}`;
       const newExpense = {
         ...expensePayload,
         id: newId,
-        status: 'Pending',
+        status: "Pending",
       };
       setExpenses((prev) => [newExpense, ...prev]);
 
       setApprovals((prev) => [
         {
           id: `APR-${705 + prev.length}`,
-          type: 'Branch Expense',
+          type: "Branch Expense",
           title: expensePayload.description,
           branch: expensePayload.branch,
           requestedBy: loggedInUser?.name || currentRole,
           amount: expensePayload.amount,
           date: expensePayload.date,
           details: `Expense ID ${newId} | Receipt ${expensePayload.receiptName}`,
-          status: 'Pending',
+          status: "Pending",
           linkedExpenseId: newId,
         },
         ...prev,
@@ -482,23 +517,23 @@ export default function App() {
         {
           id: `TXN-${9010 + prev.length}`,
           date: expensePayload.date,
-          type: 'Expense',
+          type: "Expense",
           party: `${expensePayload.vendor} (${expensePayload.category})`,
           branch: expensePayload.branch,
           amount: expensePayload.amount,
           mode: expensePayload.paymentMode,
           refId: `VCH-${newId}`,
-          status: 'Pending',
+          status: "Pending",
         },
         ...prev,
       ]);
 
       addAuditLog(
-        'Created Expense Voucher',
+        "Created Expense Voucher",
         `${newId} (${expensePayload.category})`,
         expensePayload.branch,
-        'Normal',
-        expensePayload.receiptName
+        "Normal",
+        expensePayload.receiptName,
       );
       showToast(`Expense ${newId} submitted for approval.`);
     }
@@ -513,36 +548,36 @@ export default function App() {
   }) => {
     const newApr = {
       id: `APR-${705 + approvals.length}`,
-      type: 'Budget Revision',
-      title: `Increase ${category} Cap (+₹${requestedIncrease.toLocaleString('en-IN')})`,
+      type: "Budget Revision",
+      title: `Increase ${category} Cap (+₹${requestedIncrease.toLocaleString("en-IN")})`,
       branch,
       requestedBy: loggedInUser?.name || currentRole,
       amount: requestedIncrease,
-      date: '2026-12-03',
+      date: "2026-12-03",
       details: reason,
-      status: 'Pending',
+      status: "Pending",
     };
     setApprovals((prev) => [newApr, ...prev]);
-    addAuditLog('Requested Budget Revision', `${branch} - ${category}`, branch);
-    showToast('Budget revision request sent to Approvals Queue.');
+    addAuditLog("Requested Budget Revision", `${branch} - ${category}`, branch);
+    showToast("Budget revision request sent to Approvals Queue.");
   };
 
   // Module 9 Handlers: Approvals, Audit & CA Reporting
   const handleApprovalAction = (approvalId, decision) => {
     const target = approvals.find((a) => a.id === approvalId);
     setApprovals((prev) =>
-      prev.map((a) => (a.id === approvalId ? { ...a, status: decision } : a))
+      prev.map((a) => (a.id === approvalId ? { ...a, status: decision } : a)),
     );
 
     if (target?.linkedExpenseId) {
       setExpenses((prev) =>
         prev.map((ex) =>
-          ex.id === target.linkedExpenseId ? { ...ex, status: decision } : ex
-        )
+          ex.id === target.linkedExpenseId ? { ...ex, status: decision } : ex,
+        ),
       );
     }
 
-    if (decision === 'Approved' && target?.type === 'Budget Revision') {
+    if (decision === "Approved" && target?.type === "Budget Revision") {
       setBudgets((prev) =>
         prev.map((b) =>
           b.branch === target.branch
@@ -551,15 +586,15 @@ export default function App() {
                 monthlyBudget: b.monthlyBudget + target.amount,
                 yearlyBudget: b.yearlyBudget + target.amount * 12,
               }
-            : b
-        )
+            : b,
+        ),
       );
     }
 
     addAuditLog(
       `${decision} Request`,
-      `${approvalId} (${target?.title || ''})`,
-      target?.branch || 'All Branches'
+      `${approvalId} (${target?.title || ""})`,
+      target?.branch || "All Branches",
     );
     showToast(`Request ${approvalId} marked as ${decision}.`);
   };
@@ -568,7 +603,7 @@ export default function App() {
     setCaData((prev) => ({
       ...prev,
       checklist: prev.checklist.map((c) =>
-        c.id === chkId ? { ...c, ready: !c.ready } : c
+        c.id === chkId ? { ...c, ready: !c.ready } : c,
       ),
     }));
   };
@@ -576,26 +611,30 @@ export default function App() {
   const handleSendCAEmail = (isResend) => {
     setCaData((prev) => ({
       ...prev,
-      deliveryStatus: 'Sent',
+      deliveryStatus: "Sent",
       pastSubmissions: [
         {
           id: `CA-SUB-${11 + prev.pastSubmissions.length}`,
           month: prev.currentPeriod,
-          sentOn: '2026-12-03 Just Now',
+          sentOn: "2026-12-03 Just Now",
           sentBy: loggedInUser?.name || currentRole,
-          status: 'Sent',
+          status: "Sent",
           remarks: isResend
-            ? 'Resent consolidated package via email'
-            : 'Dispatched monthly statements package',
+            ? "Resent consolidated package via email"
+            : "Dispatched monthly statements package",
         },
         ...prev.pastSubmissions.filter((p) => p.month !== prev.currentPeriod),
       ],
     }));
-    addAuditLog('Dispatched Monthly CA Package', caData.currentPeriod, 'All Branches');
+    addAuditLog(
+      "Dispatched Monthly CA Package",
+      caData.currentPeriod,
+      "All Branches",
+    );
     showToast(
       isResend
         ? `CA Report resent to ${caData.profile.email}!`
-        : `Monthly CA Report sent to ${caData.profile.email}!`
+        : `Monthly CA Report sent to ${caData.profile.email}!`,
     );
   };
 
@@ -606,7 +645,7 @@ export default function App() {
     }));
     showToast(
       `CA delivery status updated to "${nextStatus}".`,
-      nextStatus === 'Failed' ? 'warning' : 'success'
+      nextStatus === "Failed" ? "warning" : "success",
     );
   };
 
@@ -614,24 +653,24 @@ export default function App() {
   const handleSubmitTrainerClaim = ({ title, batch, amount }) => {
     const newClaim = {
       id: `CLM-${403 + trainerClaims.length}`,
-      date: '2026-12-03',
+      date: "2026-12-03",
       title,
       batch,
       amount,
-      status: 'Pending',
+      status: "Pending",
     };
     setTrainerClaims((prev) => [newClaim, ...prev]);
     setApprovals((prev) => [
       {
         id: `APR-${705 + prev.length}`,
-        type: 'Trainer Claim',
+        type: "Trainer Claim",
         title,
-        branch: 'Pune Main',
-        requestedBy: loggedInUser?.name || 'Prof. Siddharth Gokhale',
+        branch: "Pune Main",
+        requestedBy: loggedInUser?.name || "Prof. Siddharth Gokhale",
         amount,
-        date: '2026-12-03',
+        date: "2026-12-03",
         details: `Batch: ${batch} | Claim ID ${newClaim.id}`,
-        status: 'Pending',
+        status: "Pending",
       },
       ...prev,
     ]);
@@ -644,27 +683,36 @@ export default function App() {
     if (!inv) return;
 
     setCorporateInvoices((prev) =>
-      prev.map((i) => (i.id === invoiceId ? { ...i, status: 'Paid' } : i))
+      prev.map((i) => (i.id === invoiceId ? { ...i, status: "Paid" } : i)),
     );
     setTransactions((prev) => [
       {
         id: `TXN-${9010 + prev.length}`,
-        date: '2026-12-03',
-        type: 'Fee',
+        date: "2026-12-03",
+        type: "Fee",
         party: `${inv.company} (${inv.id})`,
         branch: inv.branch,
         amount: inv.amount,
-        mode: 'Bank Transfer',
+        mode: "Bank Transfer",
         refId: `CORP-${Date.now().toString().slice(-6)}`,
-        status: 'Completed',
+        status: "Completed",
       },
       ...prev,
     ]);
-    addAuditLog('Settled Corporate Invoice', `${inv.id} (${inv.company})`, inv.branch);
+    addAuditLog(
+      "Settled Corporate Invoice",
+      `${inv.id} (${inv.company})`,
+      inv.branch,
+    );
     showToast(`Corporate invoice ${inv.id} settled successfully.`);
   };
 
-  const handleAddPlacementDrive = ({ roleTitle, branch, driveDate, ctcPackage }) => {
+  const handleAddPlacementDrive = ({
+    roleTitle,
+    branch,
+    driveDate,
+    ctcPackage,
+  }) => {
     const newDrive = {
       id: `DRV-${303 + placementDrives.length}`,
       roleTitle,
@@ -673,7 +721,7 @@ export default function App() {
       shortlisted: 0,
       selected: 0,
       ctcPackage,
-      status: 'Open',
+      status: "Open",
     };
     setPlacementDrives((prev) => [newDrive, ...prev]);
     showToast(`Placement drive "${roleTitle}" published for ${branch}.`);
@@ -690,8 +738,13 @@ export default function App() {
       />
     );
   }
+  if (loggedInUser.role === "Super Admin") {
+    return <SuperAdminApp user={loggedInUser} onLogout={handleLogout} />;
+  }
 
-  const pendingApprovalsCount = approvals.filter((a) => a.status === 'Pending').length;
+  const pendingApprovalsCount = approvals.filter(
+    (a) => a.status === "Pending",
+  ).length;
 
   const allNavItems = [
     ...ADMIN_NAV_ITEMS,
@@ -700,7 +753,9 @@ export default function App() {
     ...INDUSTRY_NAV_ITEMS,
   ];
   const activeNavMeta = allNavItems.find((n) => n.id === activeModule);
-  const pageTitle = activeNavMeta ? activeNavMeta.label : 'Dashboard & Overview';
+  const pageTitle = activeNavMeta
+    ? activeNavMeta.label
+    : "Dashboard & Overview";
 
   return (
     <div className="flex min-h-screen bg-[#F3F6FB] text-[#142B4A]">
@@ -721,9 +776,6 @@ export default function App() {
         <Topbar
           pageTitle={pageTitle}
           currentRole={currentRole}
-          onRoleChange={handleRoleChange}
-          selectedBranch={effectiveBranch}
-          onBranchChange={setSelectedBranch}
           loggedInUser={loggedInUser}
           onUpdateTwoFactor={handleUpdateTwoFactor}
           onLogout={handleLogout}
@@ -733,19 +785,20 @@ export default function App() {
         {/* Read-Only Banner for Branch Owner */}
         {isReadOnly && (
           <div className="bg-[#8EC5F5]/30 border-b border-[#8EC5F5] px-6 py-2 text-xs font-semibold text-[#142B4A]">
-            Read-Only Branch Owner Mode — Showing financial data filtered to{' '}
-            <span className="underline">Pune Main</span>. Editing & approval actions are hidden.
+            Read-Only Branch Owner Mode — Showing financial data filtered to{" "}
+            <span className="underline">Pune Main</span>. Editing & approval
+            actions are hidden.
           </div>
         )}
 
         {/* Main Workspace Canvas */}
         <main className="flex-1 p-4 sm:p-6">
-          {currentRole === 'Student' ? (
+          {currentRole === "Student" ? (
             <StudentPortalView
               student={students[0]}
               activeStudentTab={activeModule}
             />
-          ) : currentRole === 'Trainer / Mentor' ? (
+          ) : currentRole === "Trainer / Mentor" ? (
             <TrainerPortalView
               employee={employees[0]}
               trainerBatches={INITIAL_TRAINER_BATCHES}
@@ -754,7 +807,7 @@ export default function App() {
               loggedInUser={loggedInUser}
               onSubmitClaim={handleSubmitTrainerClaim}
             />
-          ) : currentRole === 'Industry / Company' ? (
+          ) : currentRole === "Industry / Company" ? (
             <IndustryPortalView
               corporateInvoices={corporateInvoices}
               placementDrives={placementDrives}
@@ -765,7 +818,7 @@ export default function App() {
             />
           ) : (
             <>
-              {activeModule === 'dashboard' && (
+              {activeModule === "dashboard" && (
                 <DashboardOverview
                   students={students}
                   employees={employees}
@@ -779,7 +832,7 @@ export default function App() {
                 />
               )}
 
-              {activeModule === 'student-fees' && (
+              {activeModule === "student-fees" && (
                 <StudentFeeModule
                   students={students}
                   selectedBranch={effectiveBranch}
@@ -788,7 +841,7 @@ export default function App() {
                 />
               )}
 
-              {activeModule === 'ai-reminders' && !isReadOnly && (
+              {activeModule === "ai-reminders" && !isReadOnly && (
                 <AiReminderModule
                   rules={reminderRules}
                   logs={reminderLogs}
@@ -799,10 +852,11 @@ export default function App() {
                   onResolveCallback={handleResolveCallback}
                   onToggleConsent={handleToggleConsent}
                   onTriggerTestReminder={handleTriggerTestReminder}
+                  onPlaceLiveCall={handlePlaceLiveCall}
                 />
               )}
 
-              {activeModule === 'payroll' && (
+              {activeModule === "payroll" && (
                 <PayrollModule
                   employees={employees}
                   selectedBranch={effectiveBranch}
@@ -812,7 +866,7 @@ export default function App() {
                 />
               )}
 
-              {activeModule === 'expenses' && (
+              {activeModule === "expenses" && (
                 <ExpenseModule
                   expenses={expenses}
                   selectedBranch={effectiveBranch}
@@ -821,7 +875,7 @@ export default function App() {
                 />
               )}
 
-              {activeModule === 'budgets' && (
+              {activeModule === "budgets" && (
                 <BudgetModule
                   budgets={budgets}
                   selectedBranch={effectiveBranch}
@@ -830,7 +884,7 @@ export default function App() {
                 />
               )}
 
-              {activeModule === 'transactions' && (
+              {activeModule === "transactions" && (
                 <TransactionModule
                   transactions={transactions}
                   selectedBranch={effectiveBranch}
@@ -839,7 +893,7 @@ export default function App() {
                 />
               )}
 
-              {activeModule === 'reports' && (
+              {activeModule === "reports" && (
                 <ReportsModule
                   students={students}
                   employees={employees}
@@ -851,7 +905,7 @@ export default function App() {
                 />
               )}
 
-              {activeModule === 'approvals-ca' && !isReadOnly && (
+              {activeModule === "approvals-ca" && !isReadOnly && (
                 <ApprovalsAuditCAModule
                   approvals={approvals}
                   auditLogs={auditLogs}
@@ -875,3 +929,5 @@ export default function App() {
     </div>
   );
 }
+
+// create an array of 5 stud display all stud name using a loop add one new student at the end remove the first stud display the updated array

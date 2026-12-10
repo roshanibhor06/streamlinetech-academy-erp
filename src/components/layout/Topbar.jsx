@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import QRCode from 'qrcode';
-import { Menu, MapPin, LogOut, ShieldCheck } from 'lucide-react';
-import { BRANCHES, ROLES } from '../../data/mockData';
+import { Menu, LogOut, ShieldCheck } from 'lucide-react';
 import Modal from '../common/Modal';
 import {
   getOrCreateTotpSecret,
@@ -12,9 +11,6 @@ import {
 export default function Topbar({
   pageTitle,
   currentRole,
-  onRoleChange,
-  selectedBranch,
-  onBranchChange,
   loggedInUser,
   onUpdateTwoFactor,
   onLogout,
@@ -24,9 +20,6 @@ export default function Topbar({
   const [qrUrl, setQrUrl] = useState('');
   const [totpSecret, setTotpSecret] = useState('');
 
-  const isBranchOwner = currentRole === 'Branch Owner';
-  const isStudent = currentRole === 'Student';
-  const isTrainer = currentRole === 'Trainer / Mentor';
   const twoFactorEnabled = loggedInUser?.twoFactorEnabled !== false;
   const twoFactorMethod = loggedInUser?.twoFactorMethod || 'Authenticator App';
 
@@ -68,45 +61,6 @@ export default function Topbar({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Branch Filter */}
-          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-[#F3F6FB] px-3 py-1.5">
-            <MapPin className="h-4 w-4 text-[#3478C8]" />
-            {isStudent || isTrainer ? (
-              <span className="text-xs font-semibold text-[#142B4A]">Pune Main</span>
-            ) : (
-              <select
-                id="branch-filter"
-                aria-label="Filter by Branch"
-                value={isBranchOwner ? 'Pune Main' : selectedBranch}
-                disabled={isBranchOwner}
-                onChange={(e) => onBranchChange(e.target.value)}
-                className="bg-transparent text-xs font-semibold text-[#142B4A] focus:outline-none disabled:cursor-not-allowed disabled:opacity-80"
-              >
-                {BRANCHES.map((branch) => (
-                  <option key={branch} value={branch}>
-                    {branch}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-
-          {/* Role Switcher */}
-          <div className="flex items-center gap-1.5 rounded-xl bg-[#142B4A] px-3 py-1.5 text-white">
-            <select
-              aria-label="Switch User Role"
-              value={currentRole}
-              onChange={(e) => onRoleChange(e.target.value)}
-              className="bg-[#142B4A] text-xs font-semibold text-white focus:outline-none cursor-pointer"
-            >
-              {ROLES.map((role) => (
-                <option key={role} value={role} className="bg-[#142B4A] text-white">
-                  {role}
-                </option>
-              ))}
-            </select>
-          </div>
-
           {/* 2FA Security Settings Trigger */}
           <button
             type="button"
