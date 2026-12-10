@@ -1,0 +1,11 @@
+/* Loads every style file. Order matters - keep theme.css first. */
+@import "./theme.css";
+@import "./base.css";
+@import "./layout.css";
+@import "./buttons.css";
+@import "./cards.css";
+@import "./tables.css";
+@import "./forms-dialogs.css";
+@import "./datepicker.css";
+@import "./charts.css";
+@import "./print.css";

@@ -1,0 +1,75 @@
+/* BASE  -  page-wide defaults (font, headings, small helpers) */
+
+/* Everything below is automatically limited to the Branch Owner area (.bo-app),
+   so it can never change how the other roles' pages look. */
+.bo-app {
+
+& , & * { box-sizing: border-box; }
+
+& {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+button { font: inherit; cursor: pointer; }
+svg { display: block; flex: none; }
+
+h1 { font-size: 1.45rem; margin: 0 0 4px; letter-spacing: -0.3px; }
+h3 { margin: 0; font-size: 16px; }
+
+.sub { color: var(--muted); margin: 0; }
+.muted { color: var(--muted); }
+[hidden] { display: none !important; }
+
+kbd {
+  font: 11px inherit;
+  background: var(--bg);
+  border-radius: 6px;
+  padding: 3px 7px;
+  color: var(--muted);
+}
+
+/* keyboard focus ring */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+select {
+  height: 42px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0 12px;
+  background: var(--white);
+  color: var(--text);
+  font: inherit;
+}
+
+/* loading spinner */
+.spin {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  margin-right: 10px;
+  vertical-align: -3px;
+}
+
+
+/* visually hidden (for screen readers) */
+.sr-only {
+  position: absolute;
+  width: 1px !important;
+  height: 1px !important;
+  opacity: 0;
+  overflow: hidden;
+}
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
