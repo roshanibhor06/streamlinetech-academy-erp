@@ -20,8 +20,55 @@ export default function AiReminderModule({
   onResolveCallback,
   onToggleConsent,
   onTriggerTestReminder,
+  onPlaceLiveCall,
 }) {
   const [logStatusFilter, setLogStatusFilter] = useState('All');
+  const [testPhone, setTestPhone] = useState('');
+  const [testStudentName, setTestStudentName] = useState(students[0]?.name || 'Aarav Kulkarni');
+  const [testAmount, setTestAmount] = useState('25000');
+  const [testDueDate, setTestDueDate] = useState('2026-12-10');
+  const [isCalling, setIsCalling] = useState(false);
+  const [lastCallResult, setLastCallResult] = useState(null);
+  const [checkingStatus, setCheckingStatus] = useState(false);
+
+  const handlePlaceCallSubmit = async (e) => {
+    e.preventDefault();
+    if (!testPhone.trim() || !onPlaceLiveCall) return;
+    setIsCalling(true);
+    try {
+      const result = await onPlaceLiveCall({
+        phone: testPhone.trim(),
+        studentName: testStudentName.trim() || 'Student',
+        amount: Number(testAmount) || 25000,
+        dueDate: testDueDate || '2026-12-10',
+      });
+      setLastCallResult(result);
+    } finally {
+      setIsCalling(false);
+    }
+  };
+
+  const handleRefreshCallStatus = async () => {
+    if (!lastCallResult?.providerRef) return;
+    setCheckingStatus(true);
+    try {
+      const res = await fetch(
+        `/api/reminders/call-status/${encodeURIComponent(lastCallResult.providerRef)}`
+      );
+      const data = await res.json();
+      setLastCallResult((prev) => ({
+        ...prev,
+        liveStatus: data,
+      }));
+    } catch (err) {
+      setLastCallResult((prev) => ({
+        ...prev,
+        liveStatus: { ok: false, error: err?.message || 'Status lookup failed' },
+      }));
+    } finally {
+      setCheckingStatus(false);
+    }
+  };
 
   const matchesBranch = (branch) =>
     selectedBranch === 'All Branches' || branch === selectedBranch;
@@ -61,6 +108,133 @@ export default function AiReminderModule({
             Simulate AI Follow-up Run
           </button>
         </div>
+
+        {/* Live Bland AI Test Call Console */}
+        <form
+          onSubmit={handlePlaceCallSubmit}
+          className="mb-5 rounded-xl border border-slate-200 bg-[#F3F6FB] p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wide text-[#142B4A]">
+                Bland AI Live Call Verification
+              </p>
+              <p className="text-xs text-slate-500">
+                Enter your phone number in E.164 format (e.g. +9198XXXXXXXX) to test a live Bland AI voice call
+              </p>
+            </div>
+            {lastCallResult?.providerRef && (
+              <button
+                type="button"
+                onClick={handleRefreshCallStatus}
+                disabled={checkingStatus}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#142B4A] hover:bg-slate-50 disabled:opacity-60"
+              >
+                {checkingStatus ? 'Checking...' : 'Refresh Call Status'}
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div>
+              <label className="block text-[11px] font-semibold text-[#142B4A] mb-1">
+                Destination Phone Number
+              </label>
+              <input
+                type="tel"
+                required
+                value={testPhone}
+                onChange={(e) => setTestPhone(e.target.value)}
+                placeholder="+9198XXXXXXXX"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-[#142B4A] mb-1">
+                Student Name
+              </label>
+              <input
+                type="text"
+                value={testStudentName}
+                onChange={(e) => setTestStudentName(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-[#142B4A] mb-1">
+                Pending Fee (INR)
+              </label>
+              <input
+                type="number"
+                min="1"
+                value={testAmount}
+                onChange={(e) => setTestAmount(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-[#142B4A] mb-1">
+                Due Date
+              </label>
+              <input
+                type="date"
+                value={testDueDate}
+                onChange={(e) => setTestDueDate(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
+              />
+            </div>
+            <div className="flex items-end">
+              <button
+                type="submit"
+                disabled={isCalling}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#142B4A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#3478C8] disabled:opacity-60 transition-colors"
+              >
+                <PhoneCall className="h-3.5 w-3.5" />
+                <span>{isCalling ? 'Dialing...' : 'Place Bland AI Call'}</span>
+              </button>
+            </div>
+          </div>
+
+          {lastCallResult && (
+            <div
+              className={`mt-3 rounded-lg border px-3.5 py-2.5 text-xs ${
+                lastCallResult.ok
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                  : 'border-rose-200 bg-rose-50 text-rose-900'
+              }`}
+            >
+              {lastCallResult.ok ? (
+                <div className="space-y-1">
+                  <p className="font-semibold">
+                    Call dispatched via Bland AI to {lastCallResult.phone} (Call ID:{' '}
+                    <span className="font-mono">{lastCallResult.providerRef}</span>)
+                  </p>
+                  {lastCallResult.liveStatus?.ok && (
+                    <p>
+                      Live Status: <strong>{lastCallResult.liveStatus.blandStatus}</strong>
+                      {lastCallResult.liveStatus.answeredBy
+                        ? ` • Answered by: ${lastCallResult.liveStatus.answeredBy}`
+                        : ''}
+                      {lastCallResult.liveStatus.callLength != null
+                        ? ` • Duration: ${lastCallResult.liveStatus.callLength}m`
+                        : ''}
+                      {lastCallResult.liveStatus.summary
+                        ? ` • Summary: ${lastCallResult.liveStatus.summary}`
+                        : ''}
+                    </p>
+                  )}
+                  {lastCallResult.liveStatus && !lastCallResult.liveStatus.ok && (
+                    <p className="text-rose-700">{lastCallResult.liveStatus.error}</p>
+                  )}
+                </div>
+              ) : (
+                <p className="font-semibold">
+                  Call failed: {lastCallResult.errorMessage || lastCallResult.error}
+                </p>
+              )}
+            </div>
+          )}
+        </form>
 
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-5">
           {rules.map((rule, idx) => {

@@ -399,6 +399,46 @@ export default function App() {
     showToast(`AI Follow-up executed for ${target.name} (${target.branch}).`);
   };
 
+  const handlePlaceLiveCall = async ({ phone, studentName, amount, dueDate }) => {
+    try {
+      const response = await fetch('/api/reminders/test-call', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone,
+          studentName,
+          amount,
+          dueDate,
+          forceLive: true,
+        }),
+      });
+      const data = await response.json();
+
+      const newLog = {
+        id: `LOG-${510 + reminderLogs.length}`,
+        studentId: 'TEST-CALL',
+        studentName: `${studentName} (${data.phone || phone})`,
+        branch: effectiveBranch === 'All Branches' ? 'Pune Main' : effectiveBranch,
+        channel: 'AI Voice Call',
+        rule: 'Bland AI Live Call Test',
+        timestamp: new Date().toLocaleString('en-IN'),
+        status: data.ok ? 'Queued' : 'Failed',
+      };
+      setReminderLogs((prev) => [newLog, ...prev]);
+
+      if (!data.ok) {
+        showToast(data.errorMessage || data.error || 'Bland AI call failed.', 'warning');
+        return { ok: false, ...data };
+      }
+
+      showToast(`Bland AI call queued to ${data.phone}.`);
+      return { ok: true, ...data };
+    } catch (err) {
+      showToast(`Failed to reach backend server: ${err?.message || 'Network error'}`, 'warning');
+      return { ok: false, error: err?.message || 'Network error' };
+    }
+  };
+
   // Module 4 Handlers: Payroll
   const handleUpdateSalary = (empId, updatedFields) => {
     setEmployees((prev) =>
@@ -799,6 +839,7 @@ export default function App() {
                   onResolveCallback={handleResolveCallback}
                   onToggleConsent={handleToggleConsent}
                   onTriggerTestReminder={handleTriggerTestReminder}
+                  onPlaceLiveCall={handlePlaceLiveCall}
                 />
               )}
 

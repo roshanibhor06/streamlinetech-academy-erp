@@ -3,6 +3,13 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
+import {
+  dispatchReminderChannel,
+  getBlandCallStatus,
+  isBlandConfigured,
+  normalizePhoneE164,
+  renderTemplate,
+} from './services/reminderDispatchService.js';
 
 dotenv.config();
 
@@ -47,7 +54,64 @@ app.get('/api/health', (_req, res) => {
   const configured = Boolean(
     (process.env.SMTP_USER || '').trim() && (process.env.SMTP_PASS || '').trim()
   );
-  res.json({ ok: true, emailConfigured: configured });
+  res.json({
+    ok: true,
+    emailConfigured: configured,
+    blandConfigured: isBlandConfigured(),
+  });
+});
+
+app.post('/api/reminders/test-call', async (req, res) => {
+  dotenv.config({ override: true });
+  const phone = normalizePhoneE164(req.body?.phone);
+  const studentName = String(req.body?.studentName || 'Student').trim();
+  const amount = Number(req.body?.amount || 25000);
+  const dueDate = String(req.body?.dueDate || '2026-12-10').trim();
+  const customMessage = String(req.body?.message || '').trim();
+  const forceLive = req.body?.forceLive !== false;
+
+  if (!phone) {
+    return res.status(400).json({ ok: false, error: 'Phone number is required.' });
+  }
+
+  const messageContent =
+    customMessage ||
+    renderTemplate(
+      'Dear {{student_name}}, this is a fee reminder from Streamline Tech Academy for {{amount}} due on {{due_date}}.',
+      { studentName, amount, dueDate }
+    );
+
+  const result = await dispatchReminderChannel({
+    channel: 'AI Voice Call',
+    recipient: phone,
+    studentName,
+    messageContent,
+    firstSentence: `Hello ${studentName}, this is a fee reminder call from Streamline Tech Academy regarding your pending installment of ${Math.round(amount)} rupees due on ${dueDate}.`,
+    forceLive,
+  });
+
+  if (result.status === 'Failed') {
+    return res.status(400).json({
+      ok: false,
+      phone,
+      ...result,
+    });
+  }
+
+  return res.json({
+    ok: true,
+    phone,
+    messageContent,
+    ...result,
+  });
+});
+
+app.get('/api/reminders/call-status/:callId', async (req, res) => {
+  const result = await getBlandCallStatus(req.params.callId);
+  if (!result.ok) {
+    return res.status(400).json(result);
+  }
+  return res.json(result);
 });
 
 app.post('/api/2fa/send-email-otp', async (req, res) => {
