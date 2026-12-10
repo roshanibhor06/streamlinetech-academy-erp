@@ -29,6 +29,7 @@ import Footer from "./components/layout/Footer";
 import Toast from "./components/common/Toast";
 import AuthPage from "./components/auth/AuthPage";
 import SuperAdminApp from "./modules/super-admin/SuperAdminApp";
+import BranchOwnerApp from "./modules/branch-owner/BranchOwnerApp";
 
 import DashboardOverview from "./components/modules/DashboardOverview";
 import StudentFeeModule from "./components/modules/StudentFeeModule";
@@ -87,6 +88,8 @@ export default function App() {
   const [selectedBranch, setSelectedBranch] = useState("All Branches");
   const [activeModule, setActiveModule] = useState("dashboard");
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  // Branch Owner only: false = Branch Owner screens, true = Finance / Accounts screens.
+  const [ownerInFinance, setOwnerInFinance] = useState(false);
 
   // Core ERP Module States (React useState + Mock JSON)
   const [students, setStudents] = useState(INITIAL_STUDENTS);
@@ -186,6 +189,7 @@ export default function App() {
 
   const handleLogout = () => {
     setLoggedInUser(null);
+    setOwnerInFinance(false);
     setToast(null);
   };
 
@@ -741,6 +745,24 @@ export default function App() {
   if (loggedInUser.role === "Super Admin") {
     return <SuperAdminApp user={loggedInUser} onLogout={handleLogout} />;
   }
+  // Branch Owner opens the Branch Owner module first. Its "Finance & Fees" and "Accounts"
+  // menu items switch to the Finance screens below (ownerInFinance = true).
+  if (loggedInUser.role === "Branch Owner" && !ownerInFinance) {
+    return (
+      <BranchOwnerApp
+        user={loggedInUser}
+        onLogout={handleLogout}
+        onOpenFinance={() => {
+          setActiveModule("dashboard");
+          setOwnerInFinance(true);
+        }}
+        onOpenAccounts={() => {
+          setActiveModule("transactions");
+          setOwnerInFinance(true);
+        }}
+      />
+    );
+  }
 
   const pendingApprovalsCount = approvals.filter(
     (a) => a.status === "Pending",
@@ -766,6 +788,11 @@ export default function App() {
         currentRole={currentRole}
         loggedInUser={loggedInUser}
         onLogout={handleLogout}
+        onBackToOwner={
+          currentRole === "Branch Owner"
+            ? () => setOwnerInFinance(false)
+            : undefined
+        }
         pendingApprovalsCount={pendingApprovalsCount}
         mobileOpen={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}

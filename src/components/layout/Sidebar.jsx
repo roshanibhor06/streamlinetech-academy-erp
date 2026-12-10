@@ -16,6 +16,7 @@ import {
   BookOpen,
   FileText,
   LogOut,
+  ArrowLeft,
   X,
 } from 'lucide-react';
 
@@ -62,6 +63,7 @@ export default function Sidebar({
   currentRole,
   loggedInUser,
   onLogout,
+  onBackToOwner,
   pendingApprovalsCount,
   mobileOpen,
   onCloseMobile,
@@ -112,6 +114,20 @@ export default function Sidebar({
             <X className="h-5 w-5" />
           </button>
         </div>
+
+        {/* Branch Owner only: go back to the Branch Owner module */}
+        {onBackToOwner && (
+          <div className="px-3 pt-4">
+            <button
+              type="button"
+              onClick={onBackToOwner}
+              className="flex w-full items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-left text-sm font-semibold text-white hover:bg-[#8EC5F5]/20 transition-colors"
+            >
+              <ArrowLeft className="h-4 w-4 shrink-0 text-[#8EC5F5]" />
+              <span className="truncate">Back to Branch Owner</span>
+            </button>
+          </div>
+        )}
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
           {navItems.map((item) => {

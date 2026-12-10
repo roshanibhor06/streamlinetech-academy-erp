@@ -1,0 +1,72 @@
+/* DATE PICKER & TIME INPUT  -  used by components/DatePicker.jsx */
+
+/* Everything below is automatically limited to the Branch Owner area (.bo-app),
+   so it can never change how the other roles' pages look. */
+.bo-app {
+
+.dp { position: relative; display: flex; width: 100%; }
+.dp-input,
+.time-input {
+  width: 100%;
+  height: 42px;
+  padding: 0 42px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  color: var(--text);
+  background: var(--white);
+}
+.time-input { padding-right: 12px; }
+.dp-input:focus,
+.time-input:focus { border-color: var(--primary); outline: 0; }
+.dp.disabled .dp-input { background: var(--disabled-bg); }
+
+.dp-btn {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+}
+.dp-btn:hover { background: var(--bg); color: var(--primary); }
+
+/* calendar popup */
+.dp-pop {
+  position: fixed;
+  z-index: 1000;
+  width: 300px;
+  padding: 12px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-lg);
+  color: var(--text);
+}
+.dp-head { display: grid; grid-template-columns: 32px 1fr 84px 32px; gap: 6px; margin-bottom: 8px; align-items: center; }
+.dp-head select { height: 34px; padding: 0 6px; font-size: 13px; width: 100%; }
+.dp-nav { height: 34px; border: 0; border-radius: 8px; background: var(--bg); font-size: 20px; line-height: 1; color: var(--navy); }
+.dp-nav:hover:not(:disabled) { background: var(--ice); }
+.dp-nav:disabled { opacity: 0.35; cursor: default; }
+
+.dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.dp-week span { text-align: center; font-size: 11px; font-weight: 600; color: var(--muted); padding: 6px 0; }
+.dp-day { height: 36px; border: 0; border-radius: 8px; background: none; color: var(--text); font-size: 13px; }
+.dp-day:hover:not(:disabled) { background: var(--primary-soft); }
+.dp-day.other { color: var(--placeholder); }
+.dp-day.today { box-shadow: inset 0 0 0 1.5px var(--primary); font-weight: 700; }
+.dp-day.sel { background: var(--primary); color: var(--white); font-weight: 700; }
+.dp-day:disabled { color: var(--disabled-text); text-decoration: line-through; cursor: not-allowed; background: none; }
+
+.dp-foot { display: flex; justify-content: space-between; margin-top: 8px; padding: 6px 4px 0; border-top: 1px solid var(--border); }
+.dp-foot .link:disabled { color: var(--placeholder); cursor: not-allowed; }
+
+@media (max-width: 600px) {
+  .dp-pop { width: min(300px, calc(100vw - 16px)); }
+}
+}
