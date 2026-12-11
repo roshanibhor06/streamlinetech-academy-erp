@@ -43,6 +43,7 @@ import StudentPortalView from './components/modules/StudentPortalView';
 import TrainerPortalView from './components/modules/TrainerPortalView';
 import IndustryPortalView from './components/modules/IndustryPortalView';
 import TrainerDashboard from './trainer/pages/Dashboard';
+import TrainerStudents from './trainer/pages/Students';
 
 function getDefaultModuleForRole(role) {
   if (role === 'Student') return 'student-installments';
@@ -749,6 +750,8 @@ export default function App() {
           ) : currentRole === 'Trainer / Mentor' ? (
                         activeModule === 'trainer-dashboard' ? (
               <TrainerDashboard />
+                          ) : activeModule === 'trainer-students' ? (
+              <TrainerStudents />
             ) : (
             
             <TrainerPortalView
