@@ -1,3 +1,4 @@
+import StudentModule from "./modules/student/StudentModule";
 import React, { useState } from "react";
 import {
   INITIAL_STUDENTS,
@@ -31,23 +32,23 @@ import AuthPage from "./components/auth/AuthPage";
 import SuperAdminApp from "./modules/super-admin/SuperAdminApp";
 import BranchOwnerApp from "./modules/branch-owner/BranchOwnerApp";
 
-import DashboardOverview from './components/modules/DashboardOverview';
-import StudentFeeModule from './components/modules/StudentFeeModule';
-import AiReminderModule from './components/modules/AiReminderModule';
-import PayrollModule from './components/modules/PayrollModule';
-import ExpenseModule from './components/modules/ExpenseModule';
-import BudgetModule from './components/modules/BudgetModule';
-import TransactionModule from './components/modules/TransactionModule';
-import ReportsModule from './components/modules/ReportsModule';
-import ApprovalsAuditCAModule from './components/modules/ApprovalsAuditCAModule';
-import StudentPortalView from './components/modules/StudentPortalView';
-import TrainerPortalView from './components/modules/TrainerPortalView';
-import IndustryPortalView from './components/modules/IndustryPortalView';
-import TrainerDashboard from './trainer/pages/Dashboard';
-import TrainerStudents from './trainer/pages/Students';
+import DashboardOverview from "./components/modules/DashboardOverview";
+import StudentFeeModule from "./components/modules/StudentFeeModule";
+import AiReminderModule from "./components/modules/AiReminderModule";
+import PayrollModule from "./components/modules/PayrollModule";
+import ExpenseModule from "./components/modules/ExpenseModule";
+import BudgetModule from "./components/modules/BudgetModule";
+import TransactionModule from "./components/modules/TransactionModule";
+import ReportsModule from "./components/modules/ReportsModule";
+import ApprovalsAuditCAModule from "./components/modules/ApprovalsAuditCAModule";
+import StudentPortalView from "./components/modules/StudentPortalView";
+import TrainerPortalView from "./components/modules/TrainerPortalView";
+import IndustryPortalView from "./components/modules/IndustryPortalView";
+import TrainerDashboard from "./trainer/pages/Dashboard";
+import TrainerStudents from "./trainer/pages/Students";
 
 function getDefaultModuleForRole(role) {
-  if (role === "Student") return "student-installments";
+  if (role === "Student") return "student-dashboard";
   if (role === "Trainer / Mentor") return "trainer-payroll";
   if (role === "Industry / Company") return "industry-invoices";
   return "dashboard";
@@ -823,27 +824,23 @@ export default function App() {
         {/* Main Workspace Canvas */}
         <main className="flex-1 p-4 sm:p-6">
           {currentRole === "Student" ? (
-            <StudentPortalView
-              student={students[0]}
-              activeStudentTab={activeModule}
-            />
-          ) : currentRole === 'Trainer / Mentor' ? (
-                        activeModule === 'trainer-dashboard' ? (
+            <StudentModule activeModule={activeModule} />
+          ) : currentRole === "Trainer / Mentor" ? (
+            activeModule === "trainer-dashboard" ? (
               <TrainerDashboard />
-                          ) : activeModule === 'trainer-students' ? (
+            ) : activeModule === "trainer-students" ? (
               <TrainerStudents />
             ) : (
-            
-            <TrainerPortalView
-              employee={employees[0]}
-              trainerBatches={INITIAL_TRAINER_BATCHES}
-              trainerClaims={trainerClaims}
-              activeTrainerTab={activeModule}
-              loggedInUser={loggedInUser}
-              onSubmitClaim={handleSubmitTrainerClaim}
-            />
-                        )
-          ) : currentRole === 'Industry / Company' ? (
+              <TrainerPortalView
+                employee={employees[0]}
+                trainerBatches={INITIAL_TRAINER_BATCHES}
+                trainerClaims={trainerClaims}
+                activeTrainerTab={activeModule}
+                loggedInUser={loggedInUser}
+                onSubmitClaim={handleSubmitTrainerClaim}
+              />
+            )
+          ) : currentRole === "Industry / Company" ? (
             <IndustryPortalView
               corporateInvoices={corporateInvoices}
               placementDrives={placementDrives}

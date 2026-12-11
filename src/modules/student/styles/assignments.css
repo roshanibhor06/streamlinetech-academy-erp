@@ -1,0 +1,157 @@
+/* ---------- Quiz taker ---------- */
+.quiz-option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--border);
+  background: var(--white);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.6rem;
+  color: var(--text);
+}
+
+.quiz-option:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: #f9fbfe;
+}
+
+.quiz-option.selected {
+  border-color: var(--primary);
+  background: #f1f7fe;
+}
+
+.quiz-option.correct {
+  border-color: var(--success);
+  background: rgba(46, 158, 107, 0.1);
+}
+
+.quiz-option.wrong {
+  border-color: var(--danger);
+  background: rgba(217, 83, 79, 0.08);
+}
+
+.quiz-letter {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #eef2f7;
+  color: var(--navy);
+  font-weight: 600;
+  font-size: 0.8rem;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.quiz-option.selected .quiz-letter {
+  background: var(--primary);
+  color: var(--white);
+}
+
+.quiz-question {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--navy);
+  margin-bottom: 1rem;
+}
+
+.quiz-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.quiz-dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--white);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.quiz-dot.answered {
+  background: rgba(52, 120, 200, 0.14);
+  border-color: var(--primary);
+  color: var(--primary-dark);
+}
+
+.quiz-dot.current {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--white);
+}
+
+.quiz-result {
+  text-align: center;
+  padding: 1rem 0 1.5rem;
+}
+
+.review-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.85rem 1rem;
+  margin-bottom: 0.7rem;
+}
+
+.review-item.ok {
+  border-left: 4px solid var(--success);
+}
+.review-item.bad {
+  border-left: 4px solid var(--danger);
+}
+
+/* ---------- Test cards ---------- */
+.test-card {
+  height: 100%;
+}
+
+.test-countdown {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--primary-dark);
+  background: rgba(52, 120, 200, 0.12);
+  border-radius: 20px;
+  padding: 0.2rem 0.65rem;
+  white-space: nowrap;
+}
+
+.test-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.test-facts i {
+  color: var(--primary);
+  margin-right: 0.3rem;
+}
+
+.rule-list {
+  padding-left: 1.1rem;
+  margin: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+/* ---------- Submission history ---------- */
+.sub-item {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.sub-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.sub-item:first-child {
+  padding-top: 0;
+}
