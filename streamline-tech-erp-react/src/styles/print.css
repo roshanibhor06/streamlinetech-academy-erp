@@ -1,0 +1,17 @@
+/* PRINT  -  what "Print / Save as PDF" on the Reports page looks like */
+
+.print-title { display: none; }
+
+@media print {
+  .sidebar,
+  .topbar,
+  .no-print,
+  .scrim,
+  .toast { display: none !important; }
+  .app { display: block; }
+  .content { padding: 0; }
+  .card { border: 1px solid #ccc; break-inside: avoid; }
+  .print-title { display: block; margin-bottom: 12px; }
+  .print-title h2 { margin: 0; }
+  .print-title p { margin: 2px 0 0; color: #555; }
+}
