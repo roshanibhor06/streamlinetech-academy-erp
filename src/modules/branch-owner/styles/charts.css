@@ -1,0 +1,28 @@
+/* CHARTS  -  legend, donut, horizontal bars  (components/Charts.jsx)
+   Chart COLORS come from src/styles/colors.js */
+
+/* Everything below is automatically limited to the Branch Owner area (.bo-app),
+   so it can never change how the other roles' pages look. */
+.bo-app {
+
+.legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin: 10px 0 0; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+
+.chart-empty { padding: 40px 0; text-align: center; }
+
+.donut { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; justify-content: center; }
+.dlegend { list-style: none; margin: 0; padding: 0; font-size: 13px; display: grid; gap: 8px; }
+.dlegend li { display: flex; align-items: center; gap: 8px; }
+.dlegend i { width: 10px; height: 10px; border-radius: 3px; }
+.dlegend b { margin-left: auto; padding-left: 14px; }
+
+.hbars { display: grid; gap: 12px; margin-top: 10px; }
+.hb { display: grid; grid-template-columns: minmax(80px, 38%) 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
+.hb-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb-t { background: var(--bg); border-radius: 999px; height: 10px; overflow: hidden; }
+.hb-t span { display: block; height: 100%; border-radius: 999px; }
+
+@media (max-width: 600px) {
+  .hb { grid-template-columns: 90px 1fr auto; }
+}
+}

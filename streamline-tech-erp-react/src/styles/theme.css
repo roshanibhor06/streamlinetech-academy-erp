@@ -1,0 +1,80 @@
+/* =====================================================================
+   THEME  -  THE ONLY FILE YOU NEED TO EDIT TO CHANGE COLORS & SIZES
+   ---------------------------------------------------------------------
+   Every other CSS file uses these names, e.g.  color: var(--primary);
+   Change a value here and the whole app updates.
+
+   NOTE: the charts are drawn in JavaScript, so they read their colors
+   from  src/styles/colors.js.  If you change --primary, --success etc.
+   here, change the same color there too.
+   ===================================================================== */
+
+:root {
+  /* ---------- 1. BRAND COLORS ---------- */
+  --navy: #142B4A;          /* sidebar background, headings, dark text   */
+  --navy-2: #1b3a63;        /* slightly lighter navy (spare)             */
+  --primary: #3478C8;       /* main blue: buttons, links, active items   */
+  --primary-soft: #e3f0fd;  /* very light blue: badges, icon backgrounds */
+  --ice: #8EC5F5;           /* light blue accent: hovers, small details  */
+
+  /* ---------- 2. PAGE COLORS ---------- */
+  --bg: #F3F6FB;            /* page background                           */
+  --white: #FFFFFF;         /* cards, top bar, dialogs                   */
+  --text: #142B4A;          /* normal text                               */
+  --muted: #6b7a90;         /* grey helper text                          */
+  --border: #e4eaf3;        /* thin lines around cards and tables        */
+
+  /* ---------- 3. STATUS COLORS (green / orange / red) ---------- */
+  --success: #2e8b57;   --success-bg: #e1f5ea;   /* Active, Paid, Present  */
+  --warning: #c9821a;   --warning-bg: #fdf0dc;   /* Pending, Upcoming      */
+  --danger:  #c0392b;   --danger-bg:  #fbe4e1;   /* Overdue, Absent, Delete*/
+  --danger-dot: #e5533d;                          /* red dot on the bell    */
+
+  /* ---------- 4. EXTRA COLORS (dashboard icon tiles) ---------- */
+  --purple: #6b52d6;    --purple-bg: #ece8fb;
+  --orange: #d9822b;    --orange-bg: #fdeedd;
+
+  /* ---------- 5. SMALL TINTS (hover / disabled / notes) ---------- */
+  --surface-alt: #f8fafd;     /* table header background        */
+  --row-hover: #fafcff;       /* table row on hover             */
+  --card-hover: #f7fbff;      /* quick-link card on hover       */
+  --btn-soft: #eef3fa;        /* small grey-blue icon buttons   */
+  --disabled-bg: #f3f6fb;     /* disabled inputs                */
+  --disabled-text: #c9d2df;   /* disabled calendar days         */
+  --placeholder: #a8b4c6;     /* faded text                     */
+  --note-bg: #eef5fd;         /* blue info box                  */
+  --note-border: #d7e7fa;
+
+  /* ---------- 6. SIDEBAR TEXT COLORS ---------- */
+  --sidebar-text: rgba(255, 255, 255, 0.82);
+  --sidebar-text-faint: #a9bdd6;
+  --sidebar-hover: rgba(255, 255, 255, 0.08);
+  --sidebar-line: rgba(255, 255, 255, 0.08);
+
+  /* ---------- 7. SHADOWS & OVERLAYS ---------- */
+  --shadow-sm: 0 4px 16px rgba(20, 43, 74, 0.08);
+  --shadow: 0 8px 24px rgba(20, 43, 74, 0.14);
+  --shadow-lg: 0 12px 36px rgba(20, 43, 74, 0.22);
+  --overlay: rgba(20, 43, 74, 0.5);   /* dark background behind dialogs */
+
+  /* ---------- 8. SIZES & SHAPES ---------- */
+  --sidebar-width: 262px;
+  --topbar-height: 64px;
+  --radius: 16px;        /* cards                  */
+  --radius-md: 12px;     /* inputs, small boxes    */
+  --radius-sm: 10px;     /* buttons, menu links    */
+
+  /* ---------- 9. FONT ---------- */
+  --font: "Inter", "Segoe UI", system-ui, Arial, sans-serif;
+}
+
+/* ---------------------------------------------------------------------
+   WANT A DIFFERENT LOOK?  Copy one block below over the BRAND COLORS
+   above (section 1), save, and the app changes color.
+
+   GREEN                         PURPLE                        MAROON
+   --navy: #12372A;              --navy: #2A1B4D;              --navy: #4A1424;
+   --primary: #2E8B57;           --primary: #6B52D6;           --primary: #C83454;
+   --primary-soft: #e1f5ea;      --primary-soft: #ece8fb;      --primary-soft: #fde3e9;
+   --ice: #8EF5B5;               --ice: #BBA8F5;               --ice: #F5A8B8;
+   --------------------------------------------------------------------- */
