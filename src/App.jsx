@@ -31,18 +31,20 @@ import AuthPage from "./components/auth/AuthPage";
 import SuperAdminApp from "./modules/super-admin/SuperAdminApp";
 import BranchOwnerApp from "./modules/branch-owner/BranchOwnerApp";
 
-import DashboardOverview from "./components/modules/DashboardOverview";
-import StudentFeeModule from "./components/modules/StudentFeeModule";
-import AiReminderModule from "./components/modules/AiReminderModule";
-import PayrollModule from "./components/modules/PayrollModule";
-import ExpenseModule from "./components/modules/ExpenseModule";
-import BudgetModule from "./components/modules/BudgetModule";
-import TransactionModule from "./components/modules/TransactionModule";
-import ReportsModule from "./components/modules/ReportsModule";
-import ApprovalsAuditCAModule from "./components/modules/ApprovalsAuditCAModule";
-import StudentPortalView from "./components/modules/StudentPortalView";
-import TrainerPortalView from "./components/modules/TrainerPortalView";
-import IndustryPortalView from "./components/modules/IndustryPortalView";
+import DashboardOverview from './components/modules/DashboardOverview';
+import StudentFeeModule from './components/modules/StudentFeeModule';
+import AiReminderModule from './components/modules/AiReminderModule';
+import PayrollModule from './components/modules/PayrollModule';
+import ExpenseModule from './components/modules/ExpenseModule';
+import BudgetModule from './components/modules/BudgetModule';
+import TransactionModule from './components/modules/TransactionModule';
+import ReportsModule from './components/modules/ReportsModule';
+import ApprovalsAuditCAModule from './components/modules/ApprovalsAuditCAModule';
+import StudentPortalView from './components/modules/StudentPortalView';
+import TrainerPortalView from './components/modules/TrainerPortalView';
+import IndustryPortalView from './components/modules/IndustryPortalView';
+import TrainerDashboard from './trainer/pages/Dashboard';
+import TrainerStudents from './trainer/pages/Students';
 
 function getDefaultModuleForRole(role) {
   if (role === "Student") return "student-installments";
@@ -825,7 +827,13 @@ export default function App() {
               student={students[0]}
               activeStudentTab={activeModule}
             />
-          ) : currentRole === "Trainer / Mentor" ? (
+          ) : currentRole === 'Trainer / Mentor' ? (
+                        activeModule === 'trainer-dashboard' ? (
+              <TrainerDashboard />
+                          ) : activeModule === 'trainer-students' ? (
+              <TrainerStudents />
+            ) : (
+            
             <TrainerPortalView
               employee={employees[0]}
               trainerBatches={INITIAL_TRAINER_BATCHES}
@@ -834,7 +842,8 @@ export default function App() {
               loggedInUser={loggedInUser}
               onSubmitClaim={handleSubmitTrainerClaim}
             />
-          ) : currentRole === "Industry / Company" ? (
+                        )
+          ) : currentRole === 'Industry / Company' ? (
             <IndustryPortalView
               corporateInvoices={corporateInvoices}
               placementDrives={placementDrives}
