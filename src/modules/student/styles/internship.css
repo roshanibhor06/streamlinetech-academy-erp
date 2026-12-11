@@ -1,0 +1,48 @@
+.log-item {
+  display: flex;
+  gap: 0.9rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.log-item:first-child {
+  padding-top: 0;
+}
+.log-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.log-hours {
+  min-width: 52px;
+  text-align: center;
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 0.3rem 0;
+  flex-shrink: 0;
+  height: fit-content;
+}
+
+.log-hours .num {
+  font-weight: 700;
+  color: var(--navy);
+  line-height: 1.1;
+}
+.log-hours .lbl {
+  font-size: 0.66rem;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.comment-box {
+  background: var(--bg);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.8rem;
+  font-size: 0.84rem;
+  margin-top: 0.4rem;
+}
+
+.comment-box.reject {
+  background: rgba(217, 83, 79, 0.08);
+  border-left: 3px solid var(--danger);
+}

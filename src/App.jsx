@@ -1,3 +1,4 @@
+import StudentModule from "./modules/student/StudentModule";
 import React, { useState } from "react";
 import {
   INITIAL_STUDENTS,
@@ -44,7 +45,7 @@ import TrainerPortalView from "./components/modules/TrainerPortalView";
 import IndustryPortalView from "./components/modules/IndustryPortalView";
 
 function getDefaultModuleForRole(role) {
-  if (role === "Student") return "student-installments";
+  if (role === "Student") return "student-dashboard";
   if (role === "Trainer / Mentor") return "trainer-payroll";
   if (role === "Industry / Company") return "industry-invoices";
   return "dashboard";
@@ -794,10 +795,7 @@ export default function App() {
         {/* Main Workspace Canvas */}
         <main className="flex-1 p-4 sm:p-6">
           {currentRole === "Student" ? (
-            <StudentPortalView
-              student={students[0]}
-              activeStudentTab={activeModule}
-            />
+            <StudentModule activeModule={activeModule} />
           ) : currentRole === "Trainer / Mentor" ? (
             <TrainerPortalView
               employee={employees[0]}
