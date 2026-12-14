@@ -32,20 +32,21 @@ import AuthPage from "./components/auth/AuthPage";
 import SuperAdminApp from "./modules/super-admin/SuperAdminApp";
 import BranchOwnerApp from "./modules/branch-owner/BranchOwnerApp";
 
-import DashboardOverview from "./components/modules/DashboardOverview";
-import StudentFeeModule from "./components/modules/StudentFeeModule";
-import AiReminderModule from "./components/modules/AiReminderModule";
-import PayrollModule from "./components/modules/PayrollModule";
-import ExpenseModule from "./components/modules/ExpenseModule";
-import BudgetModule from "./components/modules/BudgetModule";
-import TransactionModule from "./components/modules/TransactionModule";
-import ReportsModule from "./components/modules/ReportsModule";
-import ApprovalsAuditCAModule from "./components/modules/ApprovalsAuditCAModule";
-import StudentPortalView from "./components/modules/StudentPortalView";
-import TrainerPortalView from "./components/modules/TrainerPortalView";
-import IndustryPortalView from "./components/modules/IndustryPortalView";
-import TrainerDashboard from "./trainer/pages/Dashboard";
-import TrainerStudents from "./trainer/pages/Students";
+import DashboardOverview from './components/modules/DashboardOverview';
+import StudentFeeModule from './components/modules/StudentFeeModule';
+import AiReminderModule from './components/modules/AiReminderModule';
+import PayrollModule from './components/modules/PayrollModule';
+import ExpenseModule from './components/modules/ExpenseModule';
+import BudgetModule from './components/modules/BudgetModule';
+import TransactionModule from './components/modules/TransactionModule';
+import ReportsModule from './components/modules/ReportsModule';
+import ApprovalsAuditCAModule from './components/modules/ApprovalsAuditCAModule';
+import StudentPortalView from './components/modules/StudentPortalView';
+import TrainerPortalView from './components/modules/TrainerPortalView';
+import IndustryPortalView from './components/modules/IndustryPortalView';
+import TrainerDashboard from './trainer/pages/Dashboard';
+import TrainerStudents from './trainer/pages/Students';
+import TrainerCoursesBatches from './trainer/pages/CoursesBatches';
 
 function getDefaultModuleForRole(role) {
   if (role === "Student") return "student-dashboard";
@@ -830,6 +831,8 @@ export default function App() {
               <TrainerDashboard />
             ) : activeModule === "trainer-students" ? (
               <TrainerStudents />
+                          ) : activeModule === 'trainer-courses' ? (
+              <TrainerCoursesBatches />
             ) : (
               <TrainerPortalView
                 employee={employees[0]}
