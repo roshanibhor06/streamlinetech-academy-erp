@@ -1,3 +1,4 @@
+import StudentModule from "./modules/student/StudentModule";
 import React, { useState } from "react";
 import {
   INITIAL_STUDENTS,
@@ -48,7 +49,7 @@ import TrainerStudents from './trainer/pages/Students';
 import TrainerCoursesBatches from './trainer/pages/CoursesBatches';
 
 function getDefaultModuleForRole(role) {
-  if (role === "Student") return "student-installments";
+  if (role === "Student") return "student-dashboard";
   if (role === "Trainer / Mentor") return "trainer-payroll";
   if (role === "Industry / Company") return "industry-invoices";
   return "dashboard";
@@ -824,29 +825,25 @@ export default function App() {
         {/* Main Workspace Canvas */}
         <main className="flex-1 p-4 sm:p-6">
           {currentRole === "Student" ? (
-            <StudentPortalView
-              student={students[0]}
-              activeStudentTab={activeModule}
-            />
-          ) : currentRole === 'Trainer / Mentor' ? (
-                        activeModule === 'trainer-dashboard' ? (
+            <StudentModule activeModule={activeModule} />
+          ) : currentRole === "Trainer / Mentor" ? (
+            activeModule === "trainer-dashboard" ? (
               <TrainerDashboard />
-                          ) : activeModule === 'trainer-students' ? (
+            ) : activeModule === "trainer-students" ? (
               <TrainerStudents />
                           ) : activeModule === 'trainer-courses' ? (
               <TrainerCoursesBatches />
             ) : (
-            
-            <TrainerPortalView
-              employee={employees[0]}
-              trainerBatches={INITIAL_TRAINER_BATCHES}
-              trainerClaims={trainerClaims}
-              activeTrainerTab={activeModule}
-              loggedInUser={loggedInUser}
-              onSubmitClaim={handleSubmitTrainerClaim}
-            />
-                        )
-          ) : currentRole === 'Industry / Company' ? (
+              <TrainerPortalView
+                employee={employees[0]}
+                trainerBatches={INITIAL_TRAINER_BATCHES}
+                trainerClaims={trainerClaims}
+                activeTrainerTab={activeModule}
+                loggedInUser={loggedInUser}
+                onSubmitClaim={handleSubmitTrainerClaim}
+              />
+            )
+          ) : currentRole === "Industry / Company" ? (
             <IndustryPortalView
               corporateInvoices={corporateInvoices}
               placementDrives={placementDrives}

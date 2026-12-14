@@ -1,0 +1,230 @@
+/* ---------- Active project bar ---------- */
+.project-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.project-bar label {
+  font-weight: 500;
+  color: var(--navy);
+}
+
+/* ---------- Task board ---------- */
+.kanban {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.kanban-col {
+  background: #f7f9fc;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem;
+  min-height: 220px;
+}
+
+.kanban-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  color: var(--navy);
+  margin-bottom: 0.75rem;
+}
+
+.kanban-head .count {
+  background: #e6ecf5;
+  border-radius: 10px;
+  padding: 0 0.5rem;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.task-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--primary);
+  border-radius: 8px;
+  padding: 0.7rem 0.8rem;
+  margin-bottom: 0.6rem;
+}
+
+.task-card.high {
+  border-left-color: var(--danger);
+}
+.task-card.medium {
+  border-left-color: var(--warning);
+}
+.task-card.low {
+  border-left-color: #94a3b8;
+}
+
+.task-title {
+  font-weight: 600;
+  color: var(--navy);
+  font-size: 0.86rem;
+}
+.task-meta {
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-top: 0.2rem;
+}
+.task-meta.late {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.task-actions {
+  display: flex;
+  gap: 0.3rem;
+  margin-top: 0.55rem;
+}
+
+.task-actions .action-btn {
+  width: 28px;
+  height: 28px;
+  font-size: 0.8rem;
+}
+.task-actions .spacer {
+  flex: 1;
+}
+
+/* ---------- Team and portfolio cards ---------- */
+.member-card .card-body,
+.portfolio-card .card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  height: 100%;
+}
+
+.mini-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  text-align: center;
+}
+
+.mini-stats .num {
+  font-weight: 700;
+  color: var(--navy);
+  font-size: 1.05rem;
+}
+.mini-stats .lbl {
+  font-size: 0.7rem;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.portfolio-card.verified {
+  border-left: 4px solid var(--success);
+}
+.portfolio-card.pending {
+  border-left: 4px solid var(--warning);
+}
+
+/* ---------- Milestones ---------- */
+.ms-item {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.ms-item:first-child {
+  padding-top: 0;
+}
+.ms-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+/* ---------- GitHub ---------- */
+.repo-box {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.repo-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--navy);
+  color: var(--white);
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+}
+
+.sha {
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.8rem;
+  background: #eef2f7;
+  border-radius: 4px;
+  padding: 0.1rem 0.4rem;
+}
+
+.add-lines {
+  color: var(--success);
+  font-weight: 600;
+}
+.del-lines {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* ---------- Review steps ---------- */
+.review-steps {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+}
+
+.review-step {
+  flex: 1 1 160px;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  background: var(--white);
+}
+
+.review-step i {
+  font-size: 1.2rem;
+}
+.review-step.done {
+  border-color: rgba(46, 158, 107, 0.45);
+  background: rgba(46, 158, 107, 0.07);
+  color: #217a50;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0;
+}
+
+.check-row i.ok {
+  color: var(--success);
+}
+.check-row i.no {
+  color: #b8c2d1;
+}
+
+@media (max-width: 991.98px) {
+  .kanban {
+    grid-template-columns: 1fr;
+  }
+}
