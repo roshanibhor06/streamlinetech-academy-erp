@@ -35,31 +35,33 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="app-shell">
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+    <div className="student-module">
+      <div className="app-shell">
+        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      <div className="main-area">
-        <Topbar onMenuClick={() => setSidebarOpen(true)} />
+        <div className="main-area">
+          <Topbar onMenuClick={() => setSidebarOpen(true)} />
 
-        <main className="page-content">
-          <ErrorBoundary>
-            <Routes>
-              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <main className="page-content">
+            <ErrorBoundary>
+              <Routes>
+                <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
-              {NAV_ITEMS.map((item) => (
-                <Route
-                  key={item.id}
-                  path={item.path}
-                  element={
-                    PAGES[item.path] || <ModulePlaceholder item={item} />
-                  }
-                />
-              ))}
+                {NAV_ITEMS.map((item) => (
+                  <Route
+                    key={item.id}
+                    path={item.path}
+                    element={
+                      PAGES[item.path] || <ModulePlaceholder item={item} />
+                    }
+                  />
+                ))}
 
-              <Route path="*" element={<Navigate to="/dashboard" replace />} />
-            </Routes>
-          </ErrorBoundary>
-        </main>
+                <Route path="*" element={<Navigate to="/dashboard" replace />} />
+              </Routes>
+            </ErrorBoundary>
+          </main>
+        </div>
       </div>
     </div>
   );

@@ -1,11 +1,11 @@
-.podium {
+.student-module .podium {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 0.75rem;
   margin-bottom: 1rem;
 }
 
-.podium-card {
+.student-module .podium-card {
   text-align: center;
   padding: 1rem 0.5rem;
   border-radius: var(--radius);
@@ -13,31 +13,31 @@
   background: var(--white);
 }
 
-.podium-card.first {
+.student-module .podium-card.first {
   border-color: var(--warning);
   background: #fffaf0;
 }
-.podium-card .medal {
+.student-module .podium-card .medal {
   font-size: 1.6rem;
   color: var(--warning);
 }
-.podium-card.second .medal {
+.student-module .podium-card.second .medal {
   color: #94a3b8;
 }
-.podium-card.third .medal {
+.student-module .podium-card.third .medal {
   color: #b9814a;
 }
-.podium-card .pname {
+.student-module .podium-card .pname {
   font-weight: 600;
   color: var(--navy);
   font-size: 0.9rem;
 }
-.podium-card .ppoints {
+.student-module .podium-card .ppoints {
   font-size: 0.8rem;
   color: var(--muted);
 }
 
-.rank-badge {
+.student-module .rank-badge {
   display: inline-grid;
   place-items: center;
   width: 30px;
@@ -49,23 +49,23 @@
   font-size: 0.8rem;
 }
 
-.rank-badge.top {
+.student-module .rank-badge.top {
   background: rgba(224, 160, 48, 0.2);
   color: #9a6a10;
 }
 
-.badge-card {
+.student-module .badge-card {
   height: 100%;
 }
-.badge-card.locked {
+.student-module .badge-card.locked {
   background: #fafbfd;
 }
-.badge-card.locked .badge-icon {
+.student-module .badge-card.locked .badge-icon {
   background: #eef2f7;
   color: #a8b3c4;
 }
 
-.badge-icon {
+.student-module .badge-icon {
   width: 52px;
   height: 52px;
   border-radius: 14px;
@@ -77,12 +77,12 @@
   flex-shrink: 0;
 }
 
-.comp-card {
+.student-module .comp-card {
   height: 100%;
 }
 
 @media (max-width: 575.98px) {
-  .podium {
+  .student-module .podium {
     grid-template-columns: 1fr;
   }
 }

@@ -1,5 +1,5 @@
 /* ---------- Streamline Tech theme tokens ---------- */
-:root {
+.student-module {
   --navy: #142b4a;
   --navy-light: #1d3a63;
   --primary: #3478c8;
@@ -33,37 +33,43 @@
   --bs-link-hover-color: #2a63a8;
 }
 
-body {
+.student-module {
   font-family: var(--bs-body-font-family);
   background: var(--bg);
   color: var(--text);
   font-size: 0.925rem;
+  line-height: 1.5;
+  width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+  text-align: left;
+  box-sizing: border-box;
   -webkit-font-smoothing: antialiased;
 }
 
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
+.student-module h1,
+.student-module h2,
+.student-module h3,
+.student-module h4,
+.student-module h5,
+.student-module h6 {
   color: var(--navy);
   font-weight: 600;
 }
 
-.text-muted,
-.text-secondary {
+.student-module .text-muted,
+.student-module .text-secondary {
   color: var(--muted) !important;
 }
 
 /* ---------- Buttons ---------- */
-.btn {
+.student-module .btn {
   font-weight: 500;
   border-radius: var(--radius-sm);
   padding: 0.5rem 1rem;
 }
 
-.btn-primary {
+.student-module .btn-primary {
   --bs-btn-bg: var(--primary);
   --bs-btn-border-color: var(--primary);
   --bs-btn-hover-bg: var(--primary-dark);
@@ -74,7 +80,7 @@ h6 {
   --bs-btn-disabled-border-color: var(--primary);
 }
 
-.btn-outline-primary {
+.student-module .btn-outline-primary {
   --bs-btn-color: var(--primary);
   --bs-btn-border-color: var(--primary);
   --bs-btn-hover-bg: var(--primary);
@@ -84,20 +90,20 @@ h6 {
 }
 
 /* ---------- Forms ---------- */
-.form-control,
-.form-select {
+.student-module .form-control,
+.student-module .form-select {
   border-color: var(--border);
   color: var(--text);
   border-radius: var(--radius-sm);
 }
 
-.form-control:focus,
-.form-select:focus {
+.student-module .form-control:focus,
+.student-module .form-select:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(52, 120, 200, 0.15);
 }
 
-.form-label {
+.student-module .form-label {
   font-weight: 500;
   color: var(--navy);
   font-size: 0.85rem;
@@ -105,14 +111,14 @@ h6 {
 }
 
 /* ---------- Cards ---------- */
-.card {
+.student-module .card {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   background: var(--white);
 }
 
-.card-header {
+.student-module .card-header {
   background: transparent;
   border-bottom: 1px solid var(--border);
   font-weight: 600;
@@ -120,16 +126,16 @@ h6 {
   padding: 1rem 1.25rem;
 }
 
-.card-body {
+.student-module .card-body {
   padding: 1.25rem;
 }
 
 /* ---------- Scrollbar ---------- */
-::-webkit-scrollbar {
+.student-module::-webkit-scrollbar, .student-module ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
-::-webkit-scrollbar-thumb {
+.student-module::-webkit-scrollbar-thumb, .student-module ::-webkit-scrollbar-thumb {
   background: #cbd5e1;
   border-radius: 8px;
 }

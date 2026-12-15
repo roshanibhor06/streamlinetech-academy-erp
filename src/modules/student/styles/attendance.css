@@ -1,12 +1,12 @@
 /* ---------- Today card ---------- */
-.today-card {
+.student-module .today-card {
   display: flex;
   align-items: center;
   gap: 1.25rem;
   flex-wrap: wrap;
 }
 
-.today-icon {
+.student-module .today-icon {
   width: 64px;
   height: 64px;
   border-radius: 16px;
@@ -16,54 +16,54 @@
   flex-shrink: 0;
 }
 
-.today-icon.present {
+.student-module .today-icon.present {
   background: rgba(46, 158, 107, 0.14);
   color: var(--success);
 }
-.today-icon.late {
+.student-module .today-icon.late {
   background: rgba(224, 160, 48, 0.16);
   color: var(--warning);
 }
-.today-icon.absent {
+.student-module .today-icon.absent {
   background: rgba(217, 83, 79, 0.13);
   color: var(--danger);
 }
-.today-icon.leave {
+.student-module .today-icon.leave {
   background: rgba(52, 120, 200, 0.13);
   color: var(--primary);
 }
-.today-icon.off {
+.student-module .today-icon.off {
   background: #eef2f7;
   color: var(--muted);
 }
 
-.today-title {
+.student-module .today-title {
   font-size: 1.15rem;
   font-weight: 700;
   color: var(--navy);
 }
 
 /* ---------- Calendar ---------- */
-.cal-nav {
+.student-module .cal-nav {
   display: flex;
   align-items: center;
   gap: 0.75rem;
 }
 
-.cal-nav .month-label {
+.student-module .cal-nav .month-label {
   min-width: 140px;
   text-align: center;
   font-weight: 600;
   color: var(--navy);
 }
 
-.cal-grid {
+.student-module .cal-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 6px;
 }
 
-.cal-head {
+.student-module .cal-head {
   text-align: center;
   font-size: 0.72rem;
   font-weight: 600;
@@ -73,7 +73,7 @@
   padding-bottom: 0.3rem;
 }
 
-.cal-cell {
+.student-module .cal-cell {
   min-height: 68px;
   border-radius: 8px;
   border: 1px solid var(--border);
@@ -86,70 +86,70 @@
   overflow: hidden;
 }
 
-.cal-cell.blank {
+.student-module .cal-cell.blank {
   border: 0;
   background: transparent;
 }
-.cal-cell .num {
+.student-module .cal-cell .num {
   font-weight: 700;
   font-size: 0.85rem;
   color: var(--navy);
 }
-.cal-cell .tag {
+.student-module .cal-cell .tag {
   font-weight: 600;
   line-height: 1.15;
 }
 
-.cal-cell.present {
+.student-module .cal-cell.present {
   background: rgba(46, 158, 107, 0.12);
   border-color: rgba(46, 158, 107, 0.35);
 }
-.cal-cell.present .tag {
+.student-module .cal-cell.present .tag {
   color: #217a50;
 }
-.cal-cell.late {
+.student-module .cal-cell.late {
   background: rgba(224, 160, 48, 0.15);
   border-color: rgba(224, 160, 48, 0.4);
 }
-.cal-cell.late .tag {
+.student-module .cal-cell.late .tag {
   color: #9a6a10;
 }
-.cal-cell.absent {
+.student-module .cal-cell.absent {
   background: rgba(217, 83, 79, 0.12);
   border-color: rgba(217, 83, 79, 0.4);
 }
-.cal-cell.absent .tag {
+.student-module .cal-cell.absent .tag {
   color: #b23b37;
 }
-.cal-cell.leave {
+.student-module .cal-cell.leave {
   background: rgba(52, 120, 200, 0.12);
   border-color: rgba(52, 120, 200, 0.35);
 }
-.cal-cell.leave .tag {
+.student-module .cal-cell.leave .tag {
   color: var(--primary-dark);
 }
-.cal-cell.holiday {
+.student-module .cal-cell.holiday {
   background: #f4edff;
   border-color: #dccdf5;
 }
-.cal-cell.holiday .tag {
+.student-module .cal-cell.holiday .tag {
   color: #6b46a8;
 }
-.cal-cell.weekend {
+.student-module .cal-cell.weekend {
   background: #f7f9fc;
 }
-.cal-cell.weekend .num {
+.student-module .cal-cell.weekend .num {
   color: var(--muted);
 }
-.cal-cell.future .num {
+.student-module .cal-cell.future .num {
   color: #a8b3c4;
 }
-.cal-cell.is-today {
+.student-module .cal-cell.is-today {
   outline: 2px solid var(--primary);
   outline-offset: 1px;
 }
 
-.cal-legend {
+.student-module .cal-legend {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1.1rem;
@@ -158,7 +158,7 @@
   color: var(--muted);
 }
 
-.cal-legend .sw {
+.student-module .cal-legend .sw {
   display: inline-block;
   width: 12px;
   height: 12px;
@@ -168,7 +168,7 @@
 }
 
 /* ---------- Recent days list ---------- */
-.day-row {
+.student-module .day-row {
   display: flex;
   align-items: center;
   gap: 0.85rem;
@@ -176,23 +176,23 @@
   border-bottom: 1px solid var(--border);
 }
 
-.day-row:last-child {
+.student-module .day-row:last-child {
   border-bottom: 0;
   padding-bottom: 0;
 }
-.day-row:first-child {
+.student-module .day-row:first-child {
   padding-top: 0;
 }
 
 @media (max-width: 575.98px) {
-  .cal-cell {
+  .student-module .cal-cell {
     min-height: 54px;
     padding: 0.25rem;
   }
-  .cal-cell .tag {
+  .student-module .cal-cell .tag {
     font-size: 0.6rem;
   }
-  .cal-grid {
+  .student-module .cal-grid {
     gap: 3px;
   }
 }

@@ -1,6 +1,7 @@
-import "bootstrap/dist/css/bootstrap.min.css";
+import { useEffect } from "react";
+import { MemoryRouter, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import "./styles/bootstrap.scoped.css";
 import "bootstrap-icons/font/bootstrap-icons.css";
-import { MemoryRouter } from "react-router-dom";
 
 import "./styles/global.css";
 import "./styles/layout.css";
@@ -28,27 +29,54 @@ import InternshipManagement from "./pages/InternshipManagement";
 import PracticalChallengeArena from "./pages/PracticalChallengeArena";
 import CommunicationDocuments from "./pages/CommunicationDocuments";
 
-const STUDENT_PAGES = {
-  "student-dashboard": Dashboard,
-  "student-profile": ProfileManagement,
-  "student-courses": CourseManagement,
-  "student-attendance": AttendanceManagement,
-  "student-assignments": AssignmentManagement,
-  "student-projects": ProjectManagement,
-  "student-performance": PerformanceTracking,
-  "student-internship": InternshipManagement,
-  "student-challenges": PracticalChallengeArena,
-  "student-communication": CommunicationDocuments,
+const MODULE_TO_PATH = {
+  "student-dashboard": "/dashboard",
+  "student-profile": "/profile",
+  "student-courses": "/courses",
+  "student-attendance": "/attendance",
+  "student-assignments": "/assignments",
+  "student-projects": "/projects",
+  "student-performance": "/performance",
+  "student-internship": "/internship",
+  "student-challenges": "/challenge-arena",
+  "student-communication": "/communication",
 };
 
-export default function StudentModule({ activeModule }) {
-  const ActivePage = STUDENT_PAGES[activeModule] || Dashboard;
+function StudentRoutes({ activeModule }) {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const targetPath = MODULE_TO_PATH[activeModule] || "/dashboard";
+    navigate(targetPath, { replace: true });
+  }, [activeModule, navigate]);
 
   return (
-    <MemoryRouter>
-      <StudentProvider>
-        <ActivePage />
-      </StudentProvider>
-    </MemoryRouter>
+    <Routes>
+      <Route path="/dashboard" element={<Dashboard />} />
+      <Route path="/profile" element={<ProfileManagement />} />
+      <Route path="/courses" element={<CourseManagement />} />
+      <Route path="/attendance" element={<AttendanceManagement />} />
+      <Route path="/assignments" element={<AssignmentManagement />} />
+      <Route path="/projects" element={<ProjectManagement />} />
+      <Route path="/performance" element={<PerformanceTracking />} />
+      <Route path="/internship" element={<InternshipManagement />} />
+      <Route path="/challenge-arena" element={<PracticalChallengeArena />} />
+      <Route path="/communication" element={<CommunicationDocuments />} />
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+    </Routes>
+  );
+}
+
+export default function StudentModule({ activeModule }) {
+  const initialPath = MODULE_TO_PATH[activeModule] || "/dashboard";
+
+  return (
+    <div className="student-module">
+      <MemoryRouter initialEntries={[initialPath]}>
+        <StudentProvider>
+          <StudentRoutes activeModule={activeModule} />
+        </StudentProvider>
+      </MemoryRouter>
+    </div>
   );
 }

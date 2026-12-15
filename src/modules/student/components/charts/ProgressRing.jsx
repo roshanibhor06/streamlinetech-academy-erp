@@ -5,6 +5,7 @@ export default function ProgressRing({
   size = 110,
   stroke = 10,
   color = "var(--primary)",
+  trackColor = "#e8eef6",
   label,
 }) {
   const safe = Math.max(0, Math.min(100, Number(value) || 0));
@@ -20,7 +21,7 @@ export default function ProgressRing({
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="#e8eef6"
+          stroke={trackColor}
           strokeWidth={stroke}
         />
         <circle

@@ -1,5 +1,5 @@
 /* ---------- Welcome banner ---------- */
-.welcome-banner {
+.student-module .welcome-banner {
   background: var(--navy);
   color: var(--white);
   border-radius: var(--radius);
@@ -12,25 +12,25 @@
   margin-bottom: 1.5rem;
 }
 
-.welcome-banner h2 {
+.student-module .welcome-banner h2 {
   color: var(--white);
   font-size: 1.5rem;
   margin: 0 0 0.35rem;
 }
 
-.welcome-banner p {
+.student-module .welcome-banner p {
   margin: 0;
   color: rgba(255, 255, 255, 0.78);
 }
 
-.welcome-tags {
+.student-module .welcome-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 0.9rem;
 }
 
-.welcome-tag {
+.student-module .welcome-tag {
   background: rgba(255, 255, 255, 0.1);
   border-radius: 20px;
   padding: 0.25rem 0.75rem;
@@ -38,7 +38,7 @@
   color: var(--ice);
 }
 
-.welcome-ring {
+.student-module .welcome-ring {
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -49,24 +49,24 @@
   max-width: 320px;
 }
 
-.welcome-ring .title {
+.student-module .welcome-ring .title {
   font-weight: 600;
   color: var(--navy);
 }
 
-.welcome-ring .missing {
+.student-module .welcome-ring .missing {
   font-size: 0.78rem;
   color: var(--muted);
 }
 
 /* ---------- Generic list rows ---------- */
-.dash-list {
+.student-module .dash-list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.dash-list li {
+.student-module .dash-list li {
   display: flex;
   align-items: center;
   gap: 0.85rem;
@@ -74,33 +74,33 @@
   border-bottom: 1px solid var(--border);
 }
 
-.dash-list li:last-child {
+.student-module .dash-list li:last-child {
   border-bottom: 0;
   padding-bottom: 0;
 }
 
-.dash-list li:first-child {
+.student-module .dash-list li:first-child {
   padding-top: 0;
 }
 
-.dash-list .grow {
+.student-module .dash-list .grow {
   flex: 1;
   min-width: 0;
 }
 
-.dash-list .item-title {
+.student-module .dash-list .item-title {
   font-weight: 600;
   color: var(--navy);
   font-size: 0.88rem;
 }
 
-.dash-list .item-sub {
+.student-module .dash-list .item-sub {
   font-size: 0.78rem;
   color: var(--muted);
 }
 
 /* ---------- Deadline date block ---------- */
-.date-block {
+.student-module .date-block {
   width: 48px;
   flex-shrink: 0;
   text-align: center;
@@ -109,30 +109,30 @@
   padding: 0.35rem 0;
 }
 
-.date-block .day {
+.student-module .date-block .day {
   font-size: 1.1rem;
   font-weight: 700;
   color: var(--navy);
   line-height: 1.1;
 }
 
-.date-block .mon {
+.student-module .date-block .mon {
   font-size: 0.68rem;
   text-transform: uppercase;
   color: var(--muted);
   letter-spacing: 0.04em;
 }
 
-.date-block.overdue {
+.student-module .date-block.overdue {
   background: rgba(217, 83, 79, 0.12);
 }
 
-.date-block.overdue .day {
+.student-module .date-block.overdue .day {
   color: var(--danger);
 }
 
 /* ---------- Round icon used in lists ---------- */
-.round-icon {
+.student-module .round-icon {
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -144,28 +144,28 @@
 }
 
 /* ---------- Internship card ---------- */
-.intern-meta {
+.student-module .intern-meta {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
   margin-top: 1rem;
 }
 
-.intern-meta .label {
+.student-module .intern-meta .label {
   font-size: 0.72rem;
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
 
-.intern-meta .value {
+.student-module .intern-meta .value {
   font-weight: 600;
   color: var(--navy);
   font-size: 0.88rem;
 }
 
 /* ---------- Loading ---------- */
-.page-loading {
+.student-module .page-loading {
   display: grid;
   place-items: center;
   min-height: 50vh;
@@ -173,10 +173,10 @@
 }
 
 @media (max-width: 575.98px) {
-  .welcome-banner {
+  .student-module .welcome-banner {
     padding: 1.25rem;
   }
-  .welcome-ring {
+  .student-module .welcome-ring {
     max-width: 100%;
     width: 100%;
   }

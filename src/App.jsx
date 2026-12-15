@@ -32,26 +32,25 @@ import AuthPage from "./components/auth/AuthPage";
 import SuperAdminApp from "./modules/super-admin/SuperAdminApp";
 import BranchOwnerApp from "./modules/branch-owner/BranchOwnerApp";
 
-import DashboardOverview from './components/modules/DashboardOverview';
-import StudentFeeModule from './components/modules/StudentFeeModule';
-import AiReminderModule from './components/modules/AiReminderModule';
-import PayrollModule from './components/modules/PayrollModule';
-import ExpenseModule from './components/modules/ExpenseModule';
-import BudgetModule from './components/modules/BudgetModule';
-import TransactionModule from './components/modules/TransactionModule';
-import ReportsModule from './components/modules/ReportsModule';
-import ApprovalsAuditCAModule from './components/modules/ApprovalsAuditCAModule';
-import StudentPortalView from './components/modules/StudentPortalView';
-import TrainerPortalView from './components/modules/TrainerPortalView';
-import IndustryPortalView from './components/modules/IndustryPortalView';
-import TrainerDashboard from './trainer/pages/Dashboard';
-import TrainerStudents from './trainer/pages/Students';
-import TrainerCoursesBatches from './trainer/pages/CoursesBatches';
+import DashboardOverview from "./components/modules/DashboardOverview";
+import StudentFeeModule from "./components/modules/StudentFeeModule";
+import AiReminderModule from "./components/modules/AiReminderModule";
+import PayrollModule from "./components/modules/PayrollModule";
+import ExpenseModule from "./components/modules/ExpenseModule";
+import BudgetModule from "./components/modules/BudgetModule";
+import TransactionModule from "./components/modules/TransactionModule";
+import ReportsModule from "./components/modules/ReportsModule";
+import ApprovalsAuditCAModule from "./components/modules/ApprovalsAuditCAModule";
+import StudentPortalView from "./components/modules/StudentPortalView";
+import TrainerPortalView from "./components/modules/TrainerPortalView";
+import IndustryModule from "./modules/industry/IndustryModule";
+import TrainerDashboard from "./trainer/pages/Dashboard";
+import TrainerStudents from "./trainer/pages/Students";
 
 function getDefaultModuleForRole(role) {
   if (role === "Student") return "student-dashboard";
   if (role === "Trainer / Mentor") return "trainer-payroll";
-  if (role === "Industry / Company") return "industry-invoices";
+  if (role === "Industry / Company") return "industry-dashboard";
   return "dashboard";
 }
 
@@ -844,13 +843,15 @@ export default function App() {
               />
             )
           ) : currentRole === "Industry / Company" ? (
-            <IndustryPortalView
+            <IndustryModule
               corporateInvoices={corporateInvoices}
               placementDrives={placementDrives}
-              activeIndustryTab={activeModule}
+              activeModule={activeModule}
+              onSelectModule={setActiveModule}
               loggedInUser={loggedInUser}
               onPayCorporateInvoice={handlePayCorporateInvoice}
               onAddPlacementDrive={handleAddPlacementDrive}
+              onNotify={showToast}
             />
           ) : (
             <>

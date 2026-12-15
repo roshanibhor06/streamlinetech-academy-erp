@@ -1,5 +1,5 @@
 /* ---------- Active project bar ---------- */
-.project-bar {
+.student-module .project-bar {
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -7,19 +7,19 @@
   margin-bottom: 1rem;
 }
 
-.project-bar label {
+.student-module .project-bar label {
   font-weight: 500;
   color: var(--navy);
 }
 
 /* ---------- Task board ---------- */
-.kanban {
+.student-module .kanban {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
 }
 
-.kanban-col {
+.student-module .kanban-col {
   background: #f7f9fc;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -27,7 +27,7 @@
   min-height: 220px;
 }
 
-.kanban-head {
+.student-module .kanban-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -36,7 +36,7 @@
   margin-bottom: 0.75rem;
 }
 
-.kanban-head .count {
+.student-module .kanban-head .count {
   background: #e6ecf5;
   border-radius: 10px;
   padding: 0 0.5rem;
@@ -44,7 +44,7 @@
   color: var(--muted);
 }
 
-.task-card {
+.student-module .task-card {
   background: var(--white);
   border: 1px solid var(--border);
   border-left: 3px solid var(--primary);
@@ -53,82 +53,82 @@
   margin-bottom: 0.6rem;
 }
 
-.task-card.high {
+.student-module .task-card.high {
   border-left-color: var(--danger);
 }
-.task-card.medium {
+.student-module .task-card.medium {
   border-left-color: var(--warning);
 }
-.task-card.low {
+.student-module .task-card.low {
   border-left-color: #94a3b8;
 }
 
-.task-title {
+.student-module .task-title {
   font-weight: 600;
   color: var(--navy);
   font-size: 0.86rem;
 }
-.task-meta {
+.student-module .task-meta {
   font-size: 0.75rem;
   color: var(--muted);
   margin-top: 0.2rem;
 }
-.task-meta.late {
+.student-module .task-meta.late {
   color: var(--danger);
   font-weight: 600;
 }
 
-.task-actions {
+.student-module .task-actions {
   display: flex;
   gap: 0.3rem;
   margin-top: 0.55rem;
 }
 
-.task-actions .action-btn {
+.student-module .task-actions .action-btn {
   width: 28px;
   height: 28px;
   font-size: 0.8rem;
 }
-.task-actions .spacer {
+.student-module .task-actions .spacer {
   flex: 1;
 }
 
 /* ---------- Team and portfolio cards ---------- */
-.member-card .card-body,
-.portfolio-card .card-body {
+.student-module .member-card .card-body,
+.student-module .portfolio-card .card-body {
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
   height: 100%;
 }
 
-.mini-stats {
+.student-module .mini-stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 0.5rem;
   text-align: center;
 }
 
-.mini-stats .num {
+.student-module .mini-stats .num {
   font-weight: 700;
   color: var(--navy);
   font-size: 1.05rem;
 }
-.mini-stats .lbl {
+.student-module .mini-stats .lbl {
   font-size: 0.7rem;
   color: var(--muted);
   text-transform: uppercase;
 }
 
-.portfolio-card.verified {
+.student-module .portfolio-card.verified {
   border-left: 4px solid var(--success);
 }
-.portfolio-card.pending {
+.student-module .portfolio-card.pending {
   border-left: 4px solid var(--warning);
 }
 
 /* ---------- Milestones ---------- */
-.ms-item {
+.student-module .ms-item {
   display: flex;
   gap: 1rem;
   align-items: flex-start;
@@ -136,23 +136,23 @@
   border-bottom: 1px solid var(--border);
 }
 
-.ms-item:first-child {
+.student-module .ms-item:first-child {
   padding-top: 0;
 }
-.ms-item:last-child {
+.student-module .ms-item:last-child {
   border-bottom: 0;
   padding-bottom: 0;
 }
 
 /* ---------- GitHub ---------- */
-.repo-box {
+.student-module .repo-box {
   display: flex;
   align-items: center;
   gap: 1rem;
   flex-wrap: wrap;
 }
 
-.repo-icon {
+.student-module .repo-icon {
   width: 48px;
   height: 48px;
   border-radius: 12px;
@@ -163,7 +163,7 @@
   font-size: 1.5rem;
 }
 
-.sha {
+.student-module .sha {
   font-family: Consolas, "Courier New", monospace;
   font-size: 0.8rem;
   background: #eef2f7;
@@ -171,24 +171,24 @@
   padding: 0.1rem 0.4rem;
 }
 
-.add-lines {
+.student-module .add-lines {
   color: var(--success);
   font-weight: 600;
 }
-.del-lines {
+.student-module .del-lines {
   color: var(--danger);
   font-weight: 600;
 }
 
 /* ---------- Review steps ---------- */
-.review-steps {
+.student-module .review-steps {
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
   margin-bottom: 1.25rem;
 }
 
-.review-step {
+.student-module .review-step {
   flex: 1 1 160px;
   display: flex;
   align-items: center;
@@ -200,31 +200,31 @@
   background: var(--white);
 }
 
-.review-step i {
+.student-module .review-step i {
   font-size: 1.2rem;
 }
-.review-step.done {
+.student-module .review-step.done {
   border-color: rgba(46, 158, 107, 0.45);
   background: rgba(46, 158, 107, 0.07);
   color: #217a50;
 }
 
-.check-row {
+.student-module .check-row {
   display: flex;
   align-items: center;
   gap: 0.6rem;
   padding: 0.5rem 0;
 }
 
-.check-row i.ok {
+.student-module .check-row i.ok {
   color: var(--success);
 }
-.check-row i.no {
+.student-module .check-row i.no {
   color: #b8c2d1;
 }
 
 @media (max-width: 991.98px) {
-  .kanban {
+  .student-module .kanban {
     grid-template-columns: 1fr;
   }
 }
