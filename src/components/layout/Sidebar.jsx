@@ -26,7 +26,8 @@ import {
   Building2,
   Briefcase,
   BookOpen,
-  FileText,
+  Users,
+  UserCheck,
   LogOut,
   ArrowLeft,
   X,
@@ -111,8 +112,11 @@ export const TRAINER_NAV_ITEMS = [
 ];
 
 export const INDUSTRY_NAV_ITEMS = [
-  { id: "industry-invoices", label: "Corporate Invoices", icon: FileText },
-  { id: "industry-placements", label: "Placement Drives", icon: Briefcase },
+  { id: "industry-dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "industry-opportunities", label: "Openings", icon: Briefcase },
+  { id: "industry-talent", label: "Talent Pool", icon: Users },
+  { id: "industry-hiring", label: "Hiring Pipeline", icon: UserCheck },
+  { id: "industry-company", label: "Company & Updates", icon: Building2 },
 ];
 
 export default function Sidebar({
@@ -149,11 +153,11 @@ export default function Sidebar({
       )}
 
       <aside
-        className={`no-print fixed inset-y-0 left-0 z-40 flex w-68 flex-col bg-[#142B4A] text-white transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`no-print fixed inset-y-0 left-0 z-40 flex h-dvh w-68 shrink-0 flex-col bg-[#142B4A] text-white transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#8EC5F5] text-[#142B4A]">
               <Building2 className="h-5 w-5" />
@@ -177,7 +181,7 @@ export default function Sidebar({
 
         {/* Branch Owner only: go back to the Branch Owner module */}
         {onBackToOwner && (
-          <div className="px-3 pt-4">
+          <div className="shrink-0 px-3 pt-4">
             <button
               type="button"
               onClick={onBackToOwner}
@@ -189,7 +193,7 @@ export default function Sidebar({
           </div>
         )}
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+        <nav className="flex-1 min-h-0 space-y-1 overflow-y-auto px-3 py-4">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeModule === item.id;
@@ -233,7 +237,7 @@ export default function Sidebar({
           })}
         </nav>
 
-        <div className="border-t border-white/10 p-4 space-y-2.5">
+        <div className="shrink-0 border-t border-white/10 p-4 space-y-2.5">
           <div className="flex items-center gap-2.5 px-1">
             {loggedInUser?.picture ? (
               <img

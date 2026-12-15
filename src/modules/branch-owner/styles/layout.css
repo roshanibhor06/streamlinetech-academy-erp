@@ -20,6 +20,8 @@
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100dvh;
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   z-index: 20;
@@ -33,6 +35,7 @@
   height: var(--topbar-height);
   padding: 0 1.25rem;
   border-bottom: 1px solid var(--sidebar-line);
+  flex-shrink: 0;
 }
 .logo-mark {
   width: 36px;
@@ -65,13 +68,14 @@
   align-items: center;
   color: inherit;
   text-align: left;
+  flex-shrink: 0;
 }
 .profile-card:hover { background: rgba(142, 197, 245, 0.14); }
 .profile-card b { display: block; font-size: 0.85rem; }
 .profile-card small { color: var(--sidebar-text-faint); font-size: 0.72rem; }
 
 /* menu links */
-nav { flex: 1; overflow-y: auto; padding: 0.5rem 0.75rem; }
+nav { flex: 1; min-height: 0; overflow-y: auto; padding: 0.5rem 0.75rem; }
 
 nav a,
 .side-foot button,
@@ -99,7 +103,7 @@ nav a:hover,
 /* the page you are on */
 nav a.on { background: var(--primary); color: var(--white); }
 
-.side-foot { padding: 0.5rem 0.75rem 1rem; border-top: 1px solid var(--sidebar-line); }
+.side-foot { padding: 0.5rem 0.75rem 1rem; border-top: 1px solid var(--sidebar-line); flex-shrink: 0; }
 
 /* dark layer behind the sidebar on phones */
 .scrim { display: none; position: fixed; inset: 0; background: rgba(20, 43, 74, 0.45); z-index: 15; }

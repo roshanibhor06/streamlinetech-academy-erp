@@ -1,13 +1,13 @@
 // DEMONSTRATION DATA ONLY.
-// The student is enrolled in two batches. Each course and timetable session
-// belongs to one batch through its batchCode.
+// Each enrolled batch maps to a single course, and each course is broken down
+// into structured course modules/units in `syllabus`.
 
 export const trainers = [
   {
     id: "t1",
     name: "Meera Kulkarni",
     designation: "Senior Python Trainer",
-    expertise: "Python, Algorithms",
+    expertise: "Python, Backend APIs, OOP",
     email: "meera.k@streamline.example",
     phone: "+91 90000 11111",
     experience: "9 years",
@@ -45,17 +45,17 @@ export const trainers = [
   },
 ];
 
-// Only the batches this student is enrolled in. A real backend must return
-// just the signed-in student's enrollments here.
+// Only the batches this student is enrolled in. Each batch has one course.
 export const enrolledBatches = [
   {
     code: "FSP-2026-A",
-    name: "Full Stack Development with Python, Batch A",
+    name: "Batch A · Full Stack Python",
     programme: "Full Stack Development with Python",
+    courseId: "c1",
     startDate: "2026-06-15",
     endDate: "2027-03-31",
     mode: "Hybrid (Classroom + Online)",
-    timing: "09:30 AM to 04:30 PM, Monday to Friday",
+    timing: "09:30 AM to 04:30 PM, Mon–Fri",
     room: "Lab 2, Streamline Tech Campus",
     strength: 32,
     coordinator: "Kavita Rao",
@@ -64,12 +64,13 @@ export const enrolledBatches = [
   },
   {
     code: "DA-2026-B",
-    name: "Data Analytics with Python, Batch B",
+    name: "Batch B · Data Analytics",
     programme: "Data Analytics with Python",
+    courseId: "c2",
     startDate: "2026-11-16",
     endDate: "2027-01-29",
     mode: "Hybrid (Classroom + Online)",
-    timing: "09:30 AM to 11:30 AM, Tuesday and Thursday",
+    timing: "09:30 AM to 11:30 AM, Tue & Thu",
     room: "Lab 1, Streamline Tech Campus",
     strength: 28,
     coordinator: "Rahul Verma",
@@ -78,62 +79,31 @@ export const enrolledBatches = [
   },
 ];
 
+// One course per batch.
 export const enrolledCourses = [
   {
     id: "c1",
     batchCode: "FSP-2026-A",
-    code: "PY101",
-    name: "Python Programming Fundamentals",
+    code: "FSP-101",
+    name: "Full Stack Development with Python",
+    description:
+      "End-to-end web engineering covering Python fundamentals, relational databases with SQL, modern React frontends, and REST APIs with Python.",
     trainerId: "t1",
-    duration: "6 weeks",
+    duration: "9 months",
     startDate: "2026-06-15",
-    endDate: "2026-07-30",
-    progress: 100,
-    status: "Completed",
+    endDate: "2027-03-31",
+    progress: 72,
+    status: "In Progress",
   },
   {
     id: "c2",
-    batchCode: "FSP-2026-A",
-    code: "DB201",
-    name: "Database Design & SQL",
-    trainerId: "t2",
-    duration: "6 weeks",
-    startDate: "2026-08-03",
-    endDate: "2026-09-18",
-    progress: 100,
-    status: "Completed",
-  },
-  {
-    id: "c3",
-    batchCode: "FSP-2026-A",
-    code: "FE301",
-    name: "Frontend Development with React",
-    trainerId: "t3",
-    duration: "10 weeks",
-    startDate: "2026-09-21",
-    endDate: "2026-12-18",
-    progress: 78,
-    status: "In Progress",
-  },
-  {
-    id: "c4",
-    batchCode: "FSP-2026-A",
-    code: "BE302",
-    name: "Backend Development with Python",
-    trainerId: "t1",
-    duration: "10 weeks",
-    startDate: "2026-10-12",
-    endDate: "2027-01-15",
-    progress: 45,
-    status: "In Progress",
-  },
-  {
-    id: "c5",
     batchCode: "DA-2026-B",
-    code: "DA401",
+    code: "DA-101",
     name: "Data Analytics with Python",
+    description:
+      "Applied data analytics track covering data cleaning with Pandas, exploratory visualization, dashboards, and foundational machine learning.",
     trainerId: "t4",
-    duration: "8 weeks",
+    duration: "10 weeks",
     startDate: "2026-11-16",
     endDate: "2027-01-29",
     progress: 25,
@@ -141,31 +111,59 @@ export const enrolledCourses = [
   },
 ];
 
+// Course modules belonging to each course.
 export const syllabus = [
   {
     courseId: "c1",
     units: [
       {
-        id: "c1u1",
-        title: "Python Basics",
-        topics: ["Variables and data types", "Operators", "Input and output"],
-        status: "Completed",
-      },
-      {
-        id: "c1u2",
-        title: "Control Flow and Functions",
-        topics: ["Conditions and loops", "Functions", "Modules"],
-        status: "Completed",
-      },
-      {
-        id: "c1u3",
-        title: "Data Structures and OOP",
+        id: "c1m1",
+        title: "Module 1: Python Programming Fundamentals",
+        duration: "6 weeks",
+        trainerId: "t1",
         topics: [
-          "Lists, tuples, dictionaries",
-          "Classes and objects",
-          "File handling",
+          "Variables, data types and operators",
+          "Control flow, functions and modules",
+          "Data structures, OOP and file handling",
         ],
         status: "Completed",
+      },
+      {
+        id: "c1m2",
+        title: "Module 2: Database Design & SQL",
+        duration: "6 weeks",
+        trainerId: "t2",
+        topics: [
+          "ER diagrams, keys and normalization",
+          "SELECT queries, joins and aggregations",
+          "Views, indexes, transactions and procedures",
+        ],
+        status: "Completed",
+      },
+      {
+        id: "c1m3",
+        title: "Module 3: Frontend Development with React",
+        duration: "10 weeks",
+        trainerId: "t3",
+        topics: [
+          "Semantic HTML, Flexbox, Grid and ES6",
+          "React components, props, state and hooks",
+          "Context API, routing and API integration",
+          "Component testing and deployment",
+        ],
+        status: "In Progress",
+      },
+      {
+        id: "c1m4",
+        title: "Module 4: Backend Development with Python",
+        duration: "10 weeks",
+        trainerId: "t1",
+        topics: [
+          "Web framework routing and project structure",
+          "REST API CRUD endpoints, validation and errors",
+          "JWT authentication and role-based access",
+        ],
+        status: "In Progress",
       },
     ],
   },
@@ -173,100 +171,39 @@ export const syllabus = [
     courseId: "c2",
     units: [
       {
-        id: "c2u1",
-        title: "Relational Modeling",
-        topics: ["ER diagrams", "Normalization", "Keys and constraints"],
-        status: "Completed",
-      },
-      {
-        id: "c2u2",
-        title: "SQL Queries",
-        topics: ["SELECT and filtering", "Joins", "Aggregates and grouping"],
-        status: "Completed",
-      },
-      {
-        id: "c2u3",
-        title: "Advanced SQL",
-        topics: ["Views and indexes", "Transactions", "Stored procedures"],
-        status: "Completed",
-      },
-    ],
-  },
-  {
-    courseId: "c3",
-    units: [
-      {
-        id: "c3u1",
-        title: "HTML, CSS and JavaScript",
-        topics: ["Semantic HTML", "Flexbox and grid", "ES6 features"],
-        status: "Completed",
-      },
-      {
-        id: "c3u2",
-        title: "React Fundamentals",
-        topics: ["Components and props", "State and hooks", "Routing"],
-        status: "Completed",
-      },
-      {
-        id: "c3u3",
-        title: "State and API Integration",
-        topics: ["Context API", "Fetching data", "Forms and validation"],
-        status: "In Progress",
-      },
-      {
-        id: "c3u4",
-        title: "Testing and Deployment",
-        topics: ["Component testing", "Build tools", "Hosting"],
-        status: "Not Started",
-      },
-    ],
-  },
-  {
-    courseId: "c4",
-    units: [
-      {
-        id: "c4u1",
-        title: "Web Framework Basics",
-        topics: ["Routing", "Request and response", "Project structure"],
-        status: "Completed",
-      },
-      {
-        id: "c4u2",
-        title: "REST API Design",
-        topics: ["CRUD endpoints", "Validation", "Error handling"],
-        status: "In Progress",
-      },
-      {
-        id: "c4u3",
-        title: "Authentication and Security",
-        topics: ["Tokens", "Password hashing", "Role-based access"],
-        status: "Not Started",
-      },
-    ],
-  },
-  {
-    courseId: "c5",
-    units: [
-      {
-        id: "c5u1",
-        title: "Data Handling with Pandas",
-        topics: ["DataFrames", "Cleaning data", "Merging datasets"],
-        status: "In Progress",
-      },
-      {
-        id: "c5u2",
-        title: "Visualization",
+        id: "c2m1",
+        title: "Module 1: Data Handling with Pandas",
+        duration: "4 weeks",
+        trainerId: "t4",
         topics: [
-          "Charts with Matplotlib",
-          "Dashboards",
+          "Series, DataFrames and indexing",
+          "Data cleaning and missing values",
+          "Grouping, pivoting and merging datasets",
+        ],
+        status: "In Progress",
+      },
+      {
+        id: "c2m2",
+        title: "Module 2: Visualization & Dashboards",
+        duration: "3 weeks",
+        trainerId: "t4",
+        topics: [
+          "Charts with Matplotlib and Seaborn",
+          "Interactive KPI dashboards",
           "Storytelling with data",
         ],
         status: "Not Started",
       },
       {
-        id: "c5u3",
-        title: "Intro to Machine Learning",
-        topics: ["Regression", "Classification", "Model evaluation"],
+        id: "c2m3",
+        title: "Module 3: Intro to Machine Learning",
+        duration: "3 weeks",
+        trainerId: "t4",
+        topics: [
+          "Supervised vs unsupervised learning",
+          "Regression and classification models",
+          "Model evaluation metrics",
+        ],
         status: "Not Started",
       },
     ],
@@ -300,7 +237,7 @@ export const timetable = [
     day: "Tuesday",
     start: "09:30",
     end: "11:30",
-    subject: "Data Analytics with Python",
+    subject: "Data Handling with Pandas",
     trainerId: "t4",
     location: "Lab 1",
   },
@@ -330,7 +267,7 @@ export const timetable = [
     day: "Wednesday",
     start: "14:45",
     end: "16:30",
-    subject: "Soft Skills Workshop",
+    subject: "Database & SQL Doubt Clinic",
     trainerId: "t2",
     location: "Seminar Hall",
   },
@@ -340,7 +277,7 @@ export const timetable = [
     day: "Thursday",
     start: "09:30",
     end: "11:30",
-    subject: "Data Analytics with Python",
+    subject: "Data Handling with Pandas",
     trainerId: "t4",
     location: "Online",
   },
@@ -360,7 +297,7 @@ export const timetable = [
     day: "Friday",
     start: "09:30",
     end: "12:30",
-    subject: "Project Lab",
+    subject: "Full Stack Project Lab",
     trainerId: "t1",
     location: "Lab 3",
   },

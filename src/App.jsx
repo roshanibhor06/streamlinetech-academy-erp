@@ -43,14 +43,14 @@ import ReportsModule from "./components/modules/ReportsModule";
 import ApprovalsAuditCAModule from "./components/modules/ApprovalsAuditCAModule";
 import StudentPortalView from "./components/modules/StudentPortalView";
 import TrainerPortalView from "./components/modules/TrainerPortalView";
-import IndustryPortalView from "./components/modules/IndustryPortalView";
+import IndustryModule from "./modules/industry/IndustryModule";
 import TrainerDashboard from "./trainer/pages/Dashboard";
 import TrainerStudents from "./trainer/pages/Students";
 
 function getDefaultModuleForRole(role) {
   if (role === "Student") return "student-dashboard";
   if (role === "Trainer / Mentor") return "trainer-payroll";
-  if (role === "Industry / Company") return "industry-invoices";
+  if (role === "Industry / Company") return "industry-dashboard";
   return "dashboard";
 }
 
@@ -841,13 +841,15 @@ export default function App() {
               />
             )
           ) : currentRole === "Industry / Company" ? (
-            <IndustryPortalView
+            <IndustryModule
               corporateInvoices={corporateInvoices}
               placementDrives={placementDrives}
-              activeIndustryTab={activeModule}
+              activeModule={activeModule}
+              onSelectModule={setActiveModule}
               loggedInUser={loggedInUser}
               onPayCorporateInvoice={handlePayCorporateInvoice}
               onAddPlacementDrive={handleAddPlacementDrive}
+              onNotify={showToast}
             />
           ) : (
             <>
