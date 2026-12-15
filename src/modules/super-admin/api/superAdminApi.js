@@ -2,6 +2,7 @@
 // Backend ready hone par sirf in functions ke andar fetch('/api/super-admin/...') lagana hai.
 // Pages ka code same rahega.
 import { USERS_SEED, BRANCHES } from '../data/usersMock';
+import { OVERVIEW_SEED } from '../data/overviewMock';
 
 let users = [...USERS_SEED];
 
@@ -45,4 +46,8 @@ export async function setUserStatus(id, status) {
   await wait(150);
   users = users.map((u) => (u.id === id ? { ...u, status } : u));
   return users.find((u) => u.id === id);
+}
+export async function getOverview() {
+  await wait(300);
+  return JSON.parse(JSON.stringify(OVERVIEW_SEED));
 }

@@ -31,7 +31,7 @@ export default function SuperAdminApp({ user, onLogout }) {
         />
         <main className="flex-1 p-4 sm:p-6">
                     {activeModule === 'dashboard' ? (
-            <DashboardPage user={user} />
+           <DashboardPage user={user} onNavigate={setActiveModule} />
           ) : activeModule === 'users-roles' ? (
             <UsersRolesPage />
           ) : (
