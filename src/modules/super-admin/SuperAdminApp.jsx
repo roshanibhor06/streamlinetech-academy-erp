@@ -3,6 +3,7 @@ import SuperAdminSidebar from './layout/SuperAdminSidebar';
 import SuperAdminTopbar from './layout/SuperAdminTopbar';
 import DashboardPage from './pages/DashboardPage';
 import ComingSoonPage from './pages/ComingSoonPage';
+import UsersRolesPage from './pages/UsersRolesPage';
 import { SUPER_ADMIN_NAV } from './superAdminNav';
 
 export default function SuperAdminApp({ user, onLogout }) {
@@ -29,8 +30,10 @@ export default function SuperAdminApp({ user, onLogout }) {
           onOpenMobileSidebar={() => setMobileOpen(true)}
         />
         <main className="flex-1 p-4 sm:p-6">
-          {activeModule === 'dashboard' ? (
+                    {activeModule === 'dashboard' ? (
             <DashboardPage user={user} />
+          ) : activeModule === 'users-roles' ? (
+            <UsersRolesPage />
           ) : (
             <ComingSoonPage title={active?.label} />
           )}
