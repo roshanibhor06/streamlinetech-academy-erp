@@ -1,6 +1,7 @@
 // Abhi ye file dummy data se kaam karti hai.
 // Backend ready hone par sirf in functions ke andar fetch('/api/super-admin/...') lagana hai.
 // Pages ka code same rahega.
+import { APPROVALS_SEED } from '../data/approvalsMock';
 import { USERS_SEED, BRANCHES } from '../data/usersMock';
 import { OVERVIEW_SEED } from '../data/overviewMock';
 
@@ -50,4 +51,16 @@ export async function setUserStatus(id, status) {
 export async function getOverview() {
   await wait(300);
   return JSON.parse(JSON.stringify(OVERVIEW_SEED));
+}
+let approvals = [...APPROVALS_SEED];
+
+export async function getApprovals() {
+  await wait();
+  return approvals.map((a) => ({ ...a }));
+}
+
+export async function decideApproval(id, status, remarks = '') {
+  await wait(200);
+  approvals = approvals.map((a) => (a.id === id ? { ...a, status, remarks } : a));
+  return { ...approvals.find((a) => a.id === id) };
 }
