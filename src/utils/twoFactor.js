@@ -209,6 +209,54 @@ export function resetTotpSetup(email) {
   const normalized = String(email || '').toLowerCase();
   localStorage.removeItem(`erp_totp_enrolled_${normalized}`);
   localStorage.removeItem(`erp_totp_secret_${normalized}`);
+  clearTrustedDeviceFor2FA(normalized);
+}
+
+const TRUSTED_DEVICE_PREFIX = 'erp_2fa_trusted_';
+const DEFAULT_TRUST_DAYS = 30;
+
+export function isDeviceTrustedFor2FA(email) {
+  const normalized = String(email || '').trim().toLowerCase();
+  if (!normalized) return false;
+  try {
+    const raw = localStorage.getItem(`${TRUSTED_DEVICE_PREFIX}${normalized}`);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.expiresAt === 'number' && parsed.expiresAt > Date.now()) {
+      return true;
+    }
+    localStorage.removeItem(`${TRUSTED_DEVICE_PREFIX}${normalized}`);
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export function trustDeviceFor2FA(email, days = DEFAULT_TRUST_DAYS) {
+  const normalized = String(email || '').trim().toLowerCase();
+  if (!normalized) return;
+  try {
+    const now = Date.now();
+    localStorage.setItem(
+      `${TRUSTED_DEVICE_PREFIX}${normalized}`,
+      JSON.stringify({
+        trustedAt: now,
+        expiresAt: now + days * 24 * 60 * 60 * 1000,
+      })
+    );
+  } catch {
+    // Ignore storage quota issues
+  }
+}
+
+export function clearTrustedDeviceFor2FA(email) {
+  const normalized = String(email || '').trim().toLowerCase();
+  if (!normalized) return;
+  try {
+    localStorage.removeItem(`${TRUSTED_DEVICE_PREFIX}${normalized}`);
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 export function isEmailJsConfigured() {

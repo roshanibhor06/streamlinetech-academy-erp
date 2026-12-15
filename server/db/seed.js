@@ -95,13 +95,13 @@ export async function runSeed() {
 
     // 4. Students
     const studentDefs = [
-      { code: 'STU-2026-001', uid: uMap['USR-04'], name: 'Aarav Kulkarni', email: 'aarav.kulkarni@academy.edu', phone: '+91 98230 11223', branch: 'Pune Main', course: 'Full Stack Web Development', date: '2026-09-01', total: 85000, conc: 5000, paid: 55000, status: 'Partial', sms: 1, wa: 1, voice: 1 },
-      { code: 'STU-2026-002', uid: null, name: 'Sneha Deshmukh', email: 'sneha.deshmukh@academy.edu', phone: '+91 98190 44556', branch: 'Mumbai', course: 'Data Science & AI', date: '2026-08-10', total: 110000, conc: 0, paid: 110000, status: 'Paid', sms: 1, wa: 1, voice: 0 },
-      { code: 'STU-2026-003', uid: uMap['USR-07'], name: 'Rohan Nair', email: 'rohan.nair@academy.edu', phone: '+91 97400 77889', branch: 'Bangalore', course: 'Cloud & DevOps Engineering', date: '2026-09-15', total: 75000, conc: 0, paid: 40000, status: 'Overdue', sms: 1, wa: 1, voice: 1 },
-      { code: 'STU-2026-004', uid: null, name: 'Priya Sharma', email: 'priya.sharma@academy.edu', phone: '+91 98220 33441', branch: 'Pune Main', course: 'UI/UX Product Design', date: '2026-10-01', total: 60000, conc: 3000, paid: 30000, status: 'Partial', sms: 1, wa: 0, voice: 1 },
-      { code: 'STU-2026-005', uid: null, name: 'Vikram Joshi', email: 'vikram.joshi@academy.edu', phone: '+91 99201 55667', branch: 'Mumbai', course: 'Data Science & AI', date: '2026-08-25', total: 110000, conc: 10000, paid: 45000, status: 'Overdue', sms: 1, wa: 1, voice: 1 },
-      { code: 'STU-2026-006', uid: null, name: 'Ananya Verma', email: 'ananya.verma@academy.edu', phone: '+91 96111 99002', branch: 'Bangalore', course: 'Full Stack Web Development', date: '2026-11-20', total: 85000, conc: 0, paid: 0, status: 'Pending', sms: 1, wa: 1, voice: 0 },
-      { code: 'STU-2026-007', uid: null, name: 'Kabir Mehta', email: 'kabir.mehta@academy.edu', phone: '+91 98902 12345', branch: 'Pune Main', course: 'Cloud & DevOps Engineering', date: '2026-09-05', total: 75000, conc: 5000, paid: 70000, status: 'Paid', sms: 1, wa: 1, voice: 1 },
+      { code: 'STU-2026-001', uid: uMap['USR-04'], name: 'Aarav Kulkarni', email: 'aarav.kulkarni@academy.edu', phone: '+91 98230 11223', branch: 'Pune Main', course: 'Full Stack Web Development', date: '2026-09-01', total: 85000, conc: 5000, paid: 55000, status: 'Partial', sms: 1, wa: 1 },
+      { code: 'STU-2026-002', uid: null, name: 'Sneha Deshmukh', email: 'sneha.deshmukh@academy.edu', phone: '+91 98190 44556', branch: 'Mumbai', course: 'Data Science & AI', date: '2026-08-10', total: 110000, conc: 0, paid: 110000, status: 'Paid', sms: 1, wa: 1 },
+      { code: 'STU-2026-003', uid: uMap['USR-07'], name: 'Rohan Nair', email: 'rohan.nair@academy.edu', phone: '+91 97400 77889', branch: 'Bangalore', course: 'Cloud & DevOps Engineering', date: '2026-09-15', total: 75000, conc: 0, paid: 40000, status: 'Overdue', sms: 1, wa: 1 },
+      { code: 'STU-2026-004', uid: null, name: 'Priya Sharma', email: 'priya.sharma@academy.edu', phone: '+91 98220 33441', branch: 'Pune Main', course: 'UI/UX Product Design', date: '2026-10-01', total: 60000, conc: 3000, paid: 30000, status: 'Partial', sms: 1, wa: 0 },
+      { code: 'STU-2026-005', uid: null, name: 'Vikram Joshi', email: 'vikram.joshi@academy.edu', phone: '+91 99201 55667', branch: 'Mumbai', course: 'Data Science & AI', date: '2026-08-25', total: 110000, conc: 10000, paid: 45000, status: 'Overdue', sms: 1, wa: 1 },
+      { code: 'STU-2026-006', uid: null, name: 'Ananya Verma', email: 'ananya.verma@academy.edu', phone: '+91 96111 99002', branch: 'Bangalore', course: 'Full Stack Web Development', date: '2026-11-20', total: 85000, conc: 0, paid: 0, status: 'Pending', sms: 1, wa: 1 },
+      { code: 'STU-2026-007', uid: null, name: 'Kabir Mehta', email: 'kabir.mehta@academy.edu', phone: '+91 98902 12345', branch: 'Pune Main', course: 'Cloud & DevOps Engineering', date: '2026-09-05', total: 75000, conc: 5000, paid: 70000, status: 'Paid', sms: 1, wa: 1 },
     ];
 
     const stuIdMap = {};
@@ -123,9 +123,9 @@ export async function runSeed() {
       sfaIdMap[s.code] = sfaRes.insertId;
 
       await conn.execute(
-        `INSERT INTO student_reminder_preferences (student_id, sms_opt_in, whatsapp_opt_in, voice_call_opt_in, email_opt_in, updated_by)
-         VALUES (?, ?, ?, ?, 1, ?)`,
-        [stuId, s.sms, s.wa, s.voice, uMap['USR-02']]
+        `INSERT INTO student_reminder_preferences (student_id, sms_opt_in, whatsapp_opt_in, email_opt_in, updated_by)
+         VALUES (?, ?, ?, 1, ?)`,
+        [stuId, s.sms, s.wa, uMap['USR-02']]
       );
     }
 
@@ -186,11 +186,11 @@ export async function runSeed() {
     // 5. Reminder Rules, Logs, Callback Queue
     await conn.execute(
       `INSERT INTO reminder_rules (rule_code, trigger_type, trigger_label, action_label, channel, days_offset, max_retries, retry_delay_minutes, template_text, enabled, sent_count) VALUES
-       ('RULE-1', 'BEFORE_DUE', '2 days before due date', 'SMS / WhatsApp Reminder', 'SMS & WhatsApp', -2, 1, 240, 'Dear {{student_name}}, gentle reminder that your fee installment of {{amount}} is due on {{due_date}}. Please pay on time.', 1, 148),
-       ('RULE-2', 'ON_DUE', 'On due date', 'AI Voice Call', 'AI Voice Call', 0, 2, 240, 'Hello {{student_name}}, this is an automated reminder from Streamline Tech Academy regarding your fee of {{amount}} due today ({{due_date}}).', 1, 64),
+       ('RULE-1', 'BEFORE_DUE', '3 days before due date', 'WhatsApp Reminder', 'WhatsApp', -3, 1, 240, 'Hello {{student_name}}, gentle reminder that your fee installment of {{amount}} is due in 3 days on {{due_date}}. Please plan your payment on time.', 1, 148),
+       ('RULE-2', 'ON_DUE', 'On due date', 'WhatsApp Due-Day Reminder', 'WhatsApp', 0, 2, 240, 'Hello {{student_name}}, your fee installment of {{amount}} is due TODAY ({{due_date}}). Please complete the payment today.', 1, 64),
        ('RULE-3', 'AFTER_DUE', 'After due date', 'Overdue Alert', 'WhatsApp + Email', 1, 3, 1440, 'Dear {{student_name}}, your fee installment of {{amount}} due on {{due_date}} is overdue. Kindly clear it to avoid disruption.', 1, 39),
        ('RULE-4', 'PAYMENT_RECEIVED', 'Payment received', 'Auto-stop Sequence', 'System', 0, 0, 0, 'Automatically cancels all queued reminders once payment clears.', 1, 210),
-       ('RULE-5', 'CALL_RETRY', 'Call unsuccessful', 'Retry in 4 hours', 'AI Voice Call', 0, 2, 240, 'Follow-up AI voice call for {{student_name}} regarding pending fee of {{amount}} due {{due_date}}.', 1, 27)`
+       ('RULE-5', 'MESSAGE_RETRY', 'Delivery failed', 'Retry in 4 hours', 'WhatsApp', 0, 2, 240, 'Follow-up WhatsApp reminder for {{student_name}} regarding pending fee of {{amount}} due {{due_date}}.', 1, 27)`
     );
 
     const [ruleRows] = await conn.query('SELECT id, rule_code FROM reminder_rules');
@@ -198,11 +198,11 @@ export async function runSeed() {
 
     await conn.execute(
       `INSERT INTO reminder_dispatch_logs (log_code, rule_id, student_id, branch_id, channel, recipient, message_content, status, provider_name, is_escalated, dispatched_at) VALUES
-       ('LOG-501', ?, ?, ?, 'AI Voice Call', '+91 97400 77889', 'Hello Rohan Nair, your fee of ₹35,000 due 28 Nov 2026 is overdue.', 'Unanswered', 'ai_voice_sandbox', 1, '2026-12-03 10:15:00'),
-       ('LOG-502', ?, ?, ?, 'SMS', '+91 98220 33441', 'Dear Priya Sharma, your fee installment of ₹27,000 is due soon.', 'Delivered', 'sms_sandbox', 0, '2026-12-03 09:30:00'),
-       ('LOG-503', ?, ?, ?, 'WhatsApp', '+91 99201 55667', 'Dear Vikram Joshi, your installment of ₹30,000 is overdue.', 'Delivered', 'whatsapp_sandbox', 1, '2026-12-02 16:45:00'),
-       ('LOG-504', ?, ?, ?, 'AI Voice Call', '+91 96111 99002', 'Reminder for Ananya Verma regarding ₹35,000 due.', 'Failed', 'ai_voice_sandbox', 0, '2026-12-02 14:10:00'),
-       ('LOG-505', ?, ?, ?, 'WhatsApp', '+91 98230 11223', 'Dear Aarav Kulkarni, installment of ₹25,000 due 11 Dec 2026.', 'Delivered', 'whatsapp_sandbox', 0, '2026-12-01 11:00:00')`,
+       ('LOG-501', ?, ?, ?, 'WhatsApp', '+91 97400 77889', 'Hello Rohan Nair, your fee of ₹35,000 due 28 Nov 2026 is overdue.', 'Delivered', 'meta_cloud_sandbox', 1, '2026-12-03 10:15:00'),
+       ('LOG-502', ?, ?, ?, 'WhatsApp', '+91 98220 33441', 'Hello Priya Sharma, your fee installment of ₹27,000 is due in 3 days.', 'Delivered', 'meta_cloud_sandbox', 0, '2026-12-03 09:30:00'),
+       ('LOG-503', ?, ?, ?, 'WhatsApp', '+91 99201 55667', 'Dear Vikram Joshi, your installment of ₹30,000 is overdue.', 'Delivered', 'meta_cloud_sandbox', 1, '2026-12-02 16:45:00'),
+       ('LOG-504', ?, ?, ?, 'WhatsApp', '+91 96111 99002', 'Hello Ananya Verma, your fee of ₹35,000 is due TODAY.', 'Failed', 'meta_cloud_sandbox', 0, '2026-12-02 14:10:00'),
+       ('LOG-505', ?, ?, ?, 'WhatsApp', '+91 98230 11223', 'Hello Aarav Kulkarni, installment of ₹25,000 due in 3 days on 11 Dec 2026.', 'Delivered', 'meta_cloud_sandbox', 0, '2026-12-01 11:00:00')`,
       [
         rMap['RULE-3'], stuIdMap['STU-2026-003'], bMap['Bangalore'],
         rMap['RULE-1'], stuIdMap['STU-2026-004'], bMap['Pune Main'],

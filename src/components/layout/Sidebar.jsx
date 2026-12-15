@@ -14,7 +14,7 @@ import {
 import {
   LayoutDashboard,
   GraduationCap,
-  Bot,
+  MessageSquare,
   Wallet,
   Receipt,
   PieChart,
@@ -36,7 +36,7 @@ import {
 export const ADMIN_NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard & Overview", icon: LayoutDashboard },
   { id: "student-fees", label: "Student Fee Management", icon: GraduationCap },
-  { id: "ai-reminders", label: "AI Fee Reminders", icon: Bot },
+  { id: "ai-reminders", label: "WhatsApp Fee Reminders", icon: MessageSquare },
   { id: "payroll", label: "Employee Salary & Payroll", icon: Wallet },
   { id: "expenses", label: "Branch Expenses", icon: Receipt },
   { id: "budgets", label: "Budget & Planning", icon: PieChart },

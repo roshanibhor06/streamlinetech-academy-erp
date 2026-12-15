@@ -55,6 +55,44 @@ function getDefaultModuleForRole(role) {
 }
 
 const USERS_STORAGE_KEY = "erp_registered_users_v1";
+const SESSION_STORAGE_KEY = "erp_active_session_v1";
+
+function sanitizeSessionUser(userObj) {
+  if (!userObj) return null;
+  const { password: _password, ...safeUser } = userObj;
+  return safeUser;
+}
+
+function loadSavedSession() {
+  try {
+    const raw =
+      localStorage.getItem(SESSION_STORAGE_KEY) ||
+      sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.email || !parsed.role) return null;
+    if (parsed.twoFactorEnabled !== false && !parsed.twoFactorVerified) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function persistSessionUser(userObj) {
+  try {
+    const safeUser = sanitizeSessionUser(userObj);
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+    sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    if (!safeUser) return;
+    const targetStorage =
+      safeUser.rememberMe === false ? sessionStorage : localStorage;
+    targetStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(safeUser));
+  } catch {
+    // Ignore storage quota issues
+  }
+}
 
 function loadInitialUsers() {
   try {
@@ -84,12 +122,23 @@ function loadInitialUsers() {
 export default function App() {
   // Authentication & Registered Users State
   const [registeredUsers, setRegisteredUsers] = useState(loadInitialUsers);
-  const [loggedInUser, setLoggedInUser] = useState(null);
+  const [initialSession] = useState(loadSavedSession);
+  const [loggedInUser, setLoggedInUser] = useState(initialSession);
 
   // RBAC & Global Filter State (Module 11)
-  const [currentRole, setCurrentRole] = useState("Super Admin");
-  const [selectedBranch, setSelectedBranch] = useState("All Branches");
-  const [activeModule, setActiveModule] = useState("dashboard");
+  const [currentRole, setCurrentRole] = useState(
+    initialSession?.role || "Super Admin",
+  );
+  const [selectedBranch, setSelectedBranch] = useState(
+    initialSession
+      ? initialSession.role === "Branch Owner"
+        ? "Pune Main"
+        : initialSession.branch || "All Branches"
+      : "All Branches",
+  );
+  const [activeModule, setActiveModule] = useState(
+    initialSession ? getDefaultModuleForRole(initialSession.role) : "dashboard",
+  );
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   // Branch Owner only: false = Branch Owner screens, true = Finance / Accounts screens.
   const [ownerInFinance, setOwnerInFinance] = useState(false);
@@ -153,14 +202,16 @@ export default function App() {
       return;
     }
 
-    setLoggedInUser(userObj);
-    setCurrentRole(userObj.role);
+    const safeUser = sanitizeSessionUser(userObj);
+    persistSessionUser(safeUser);
+    setLoggedInUser(safeUser);
+    setCurrentRole(safeUser.role);
     setSelectedBranch(
-      userObj.role === "Branch Owner"
+      safeUser.role === "Branch Owner"
         ? "Pune Main"
-        : userObj.branch || "All Branches",
+        : safeUser.branch || "All Branches",
     );
-    setActiveModule(getDefaultModuleForRole(userObj.role));
+    setActiveModule(getDefaultModuleForRole(safeUser.role));
     showToast(
       isGoogle
         ? `Signed in with Google (${userObj.email}) as ${userObj.role}`
@@ -191,6 +242,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    persistSessionUser(null);
     setLoggedInUser(null);
     setOwnerInFinance(false);
     setToast(null);
@@ -198,11 +250,13 @@ export default function App() {
 
   const handleUpdateTwoFactor = ({ twoFactorEnabled, twoFactorMethod }) => {
     if (!loggedInUser) return;
-    setLoggedInUser((prev) => ({
-      ...prev,
+    const updatedUser = {
+      ...loggedInUser,
       twoFactorEnabled,
       twoFactorMethod,
-    }));
+    };
+    persistSessionUser(updatedUser);
+    setLoggedInUser(updatedUser);
     setRegisteredUsers((prev) => {
       const next = prev.map((u) =>
         u.email.toLowerCase() === loggedInUser.email.toLowerCase()
@@ -363,30 +417,22 @@ export default function App() {
     showToast("Student communication consent preference updated.");
   };
 
-  const handleTriggerTestReminder = () => {
-    const target = students.find((s) => s.status === "Overdue") || students[0];
-    const newLog = {
-      id: `LOG-${510 + reminderLogs.length}`,
-      studentId: target.id,
-      studentName: target.name,
-      branch: target.branch,
-      channel: "AI Voice Call",
-      rule: "After due date -> Overdue Alert",
-      timestamp: "2026-12-03 Just Now",
-      status: "Delivered",
-    };
-    setReminderLogs((prev) => [newLog, ...prev]);
-    showToast(`AI Follow-up executed for ${target.name} (${target.branch}).`);
-  };
-
-  const handlePlaceLiveCall = async ({
+  const handleSendWhatsAppReminder = async ({
     phone,
     studentName,
     amount,
     dueDate,
+    triggerType = "BEFORE_DUE",
   }) => {
+    const ruleLabel =
+      triggerType === "ON_DUE"
+        ? "On due date -> WhatsApp Due-Day Reminder"
+        : triggerType === "AFTER_DUE"
+        ? "After due date -> Overdue Alert"
+        : "3 days before due date -> WhatsApp Reminder";
+
     try {
-      const response = await fetch("/api/reminders/test-call", {
+      const response = await fetch("/api/reminders/send-whatsapp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -394,6 +440,7 @@ export default function App() {
           studentName,
           amount,
           dueDate,
+          triggerType,
           forceLive: true,
         }),
       });
@@ -401,26 +448,26 @@ export default function App() {
 
       const newLog = {
         id: `LOG-${510 + reminderLogs.length}`,
-        studentId: "TEST-CALL",
+        studentId: "WA-MSG",
         studentName: `${studentName} (${data.phone || phone})`,
         branch:
           effectiveBranch === "All Branches" ? "Pune Main" : effectiveBranch,
-        channel: "AI Voice Call",
-        rule: "Bland AI Live Call Test",
+        channel: "WhatsApp",
+        rule: ruleLabel,
         timestamp: new Date().toLocaleString("en-IN"),
-        status: data.ok ? "Queued" : "Failed",
+        status: data.ok ? "Delivered" : "Failed",
       };
       setReminderLogs((prev) => [newLog, ...prev]);
 
       if (!data.ok) {
         showToast(
-          data.errorMessage || data.error || "Bland AI call failed.",
+          data.errorMessage || data.error || "WhatsApp reminder failed.",
           "warning",
         );
         return { ok: false, ...data };
       }
 
-      showToast(`Bland AI call queued to ${data.phone}.`);
+      showToast(`WhatsApp reminder sent to ${data.phone}.`);
       return { ok: true, ...data };
     } catch (err) {
       showToast(
@@ -428,6 +475,67 @@ export default function App() {
         "warning",
       );
       return { ok: false, error: err?.message || "Network error" };
+    }
+  };
+
+  const handleTriggerTestReminder = async () => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const rule3DaysEnabled = reminderRules.find(
+      (r) => r.id === "RULE-1",
+    )?.enabled;
+    const ruleOnDueEnabled = reminderRules.find(
+      (r) => r.id === "RULE-2",
+    )?.enabled;
+
+    const matches = [];
+    for (const student of students) {
+      if (!student.consent?.whatsapp) continue;
+      for (const inst of student.installments || []) {
+        if (inst.status === "Paid") continue;
+        const due = new Date(`${inst.dueDate}T00:00:00`);
+        const diffDays = Math.round(
+          (due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
+        );
+        if (diffDays === 3 && rule3DaysEnabled) {
+          matches.push({ student, inst, triggerType: "BEFORE_DUE" });
+        } else if (diffDays === 0 && ruleOnDueEnabled) {
+          matches.push({ student, inst, triggerType: "ON_DUE" });
+        }
+      }
+    }
+
+    if (matches.length === 0) {
+      const fallbackStudent =
+        students.find(
+          (s) =>
+            s.consent?.whatsapp &&
+            (s.installments || []).some((i) => i.status !== "Paid"),
+        ) || students[0];
+      const fallbackInst =
+        (fallbackStudent.installments || []).find((i) => i.status !== "Paid") || {
+          amount: 25000,
+          dueDate: "2026-12-18",
+        };
+      await handleSendWhatsAppReminder({
+        phone: fallbackStudent.phone,
+        studentName: fallbackStudent.name,
+        amount: fallbackInst.amount,
+        dueDate: fallbackInst.dueDate,
+        triggerType: "BEFORE_DUE",
+      });
+      return;
+    }
+
+    for (const m of matches) {
+      await handleSendWhatsAppReminder({
+        phone: m.student.phone,
+        studentName: m.student.name,
+        amount: m.inst.amount,
+        dueDate: m.inst.dueDate,
+        triggerType: m.triggerType,
+      });
     }
   };
 
@@ -889,7 +997,7 @@ export default function App() {
                   onResolveCallback={handleResolveCallback}
                   onToggleConsent={handleToggleConsent}
                   onTriggerTestReminder={handleTriggerTestReminder}
-                  onPlaceLiveCall={handlePlaceLiveCall}
+                  onSendWhatsAppReminder={handleSendWhatsAppReminder}
                 />
               )}
 
