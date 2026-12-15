@@ -3,6 +3,9 @@ import SuperAdminSidebar from './layout/SuperAdminSidebar';
 import SuperAdminTopbar from './layout/SuperAdminTopbar';
 import DashboardPage from './pages/DashboardPage';
 import ComingSoonPage from './pages/ComingSoonPage';
+import UsersRolesPage from './pages/UsersRolesPage';
+import ApprovalsPage from './pages/ApprovalsPage';
+import BranchOperationsPage from './pages/BranchOperationsPage';
 import { SUPER_ADMIN_NAV } from './superAdminNav';
 
 export default function SuperAdminApp({ user, onLogout }) {
@@ -29,8 +32,23 @@ export default function SuperAdminApp({ user, onLogout }) {
           onOpenMobileSidebar={() => setMobileOpen(true)}
         />
         <main className="flex-1 p-4 sm:p-6">
-          {activeModule === 'dashboard' ? (
-            <DashboardPage user={user} />
+                             {activeModule === 'dashboard' ? (
+            <DashboardPage user={user} onNavigate={setActiveModule} />
+          ) : activeModule === 'users-roles' ? (
+            <UsersRolesPage />
+          ) : activeModule === 'approvals' ? (
+            <ApprovalsPage />
+          ) : (
+            <ComingSoonPage title={active?.label} />
+          )}
+                    {activeModule === 'dashboard' ? (
+            <DashboardPage user={user} onNavigate={setActiveModule} />
+          ) : activeModule === 'users-roles' ? (
+            <UsersRolesPage />
+          ) : activeModule === 'approvals' ? (
+            <ApprovalsPage />
+          ) : activeModule === 'branch-operations' ? (
+            <BranchOperationsPage />
           ) : (
             <ComingSoonPage title={active?.label} />
           )}
