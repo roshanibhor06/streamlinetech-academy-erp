@@ -1,0 +1,141 @@
+/* ---------- Streamline Tech theme tokens ---------- */
+.student-module {
+  --navy: #142b4a;
+  --navy-light: #1d3a63;
+  --primary: #3478c8;
+  --primary-dark: #2a63a8;
+  --ice: #8ec5f5;
+  --bg: #f3f6fb;
+  --white: #ffffff;
+  --text: #334155;
+  --muted: #64748b;
+  --border: #e2e8f0;
+
+  --success: #2e9e6b;
+  --warning: #e0a030;
+  --danger: #d9534f;
+
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow-sm: 0 1px 2px rgba(20, 43, 74, 0.06);
+  --shadow: 0 2px 8px rgba(20, 43, 74, 0.08);
+
+  /* Bootstrap overrides */
+  --bs-primary: #3478c8;
+  --bs-primary-rgb: 52, 120, 200;
+  --bs-body-font-family:
+    "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bs-body-color: #334155;
+  --bs-body-bg: #f3f6fb;
+  --bs-border-color: #e2e8f0;
+  --bs-border-radius: 8px;
+  --bs-link-color: #3478c8;
+  --bs-link-hover-color: #2a63a8;
+}
+
+.student-module {
+  font-family: var(--bs-body-font-family);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.925rem;
+  line-height: 1.5;
+  width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+  text-align: left;
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+}
+
+.student-module h1,
+.student-module h2,
+.student-module h3,
+.student-module h4,
+.student-module h5,
+.student-module h6 {
+  color: var(--navy);
+  font-weight: 600;
+}
+
+.student-module .text-muted,
+.student-module .text-secondary {
+  color: var(--muted) !important;
+}
+
+/* ---------- Buttons ---------- */
+.student-module .btn {
+  font-weight: 500;
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 1rem;
+}
+
+.student-module .btn-primary {
+  --bs-btn-bg: var(--primary);
+  --bs-btn-border-color: var(--primary);
+  --bs-btn-hover-bg: var(--primary-dark);
+  --bs-btn-hover-border-color: var(--primary-dark);
+  --bs-btn-active-bg: var(--primary-dark);
+  --bs-btn-active-border-color: var(--primary-dark);
+  --bs-btn-disabled-bg: var(--primary);
+  --bs-btn-disabled-border-color: var(--primary);
+}
+
+.student-module .btn-outline-primary {
+  --bs-btn-color: var(--primary);
+  --bs-btn-border-color: var(--primary);
+  --bs-btn-hover-bg: var(--primary);
+  --bs-btn-hover-border-color: var(--primary);
+  --bs-btn-active-bg: var(--primary);
+  --bs-btn-active-border-color: var(--primary);
+}
+
+/* ---------- Forms ---------- */
+.student-module .form-control,
+.student-module .form-select {
+  border-color: var(--border);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+}
+
+.student-module .form-control:focus,
+.student-module .form-select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(52, 120, 200, 0.15);
+}
+
+.student-module .form-label {
+  font-weight: 500;
+  color: var(--navy);
+  font-size: 0.85rem;
+  margin-bottom: 0.35rem;
+}
+
+/* ---------- Cards ---------- */
+.student-module .card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  background: var(--white);
+}
+
+.student-module .card-header {
+  background: transparent;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+  color: var(--navy);
+  padding: 1rem 1.25rem;
+}
+
+.student-module .card-body {
+  padding: 1.25rem;
+}
+
+/* ---------- Scrollbar ---------- */
+.student-module::-webkit-scrollbar, .student-module ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.student-module::-webkit-scrollbar-thumb, .student-module ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 8px;
+}

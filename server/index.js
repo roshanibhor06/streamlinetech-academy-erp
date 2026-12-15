@@ -4,11 +4,10 @@ import dotenv from 'dotenv';
 import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
 import {
+  buildWhatsAppReminderMessage,
   dispatchReminderChannel,
-  getBlandCallStatus,
-  isBlandConfigured,
+  isWhatsAppConfigured,
   normalizePhoneE164,
-  renderTemplate,
 } from './services/reminderDispatchService.js';
 
 dotenv.config();
@@ -57,18 +56,19 @@ app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     emailConfigured: configured,
-    blandConfigured: isBlandConfigured(),
+    whatsappConfigured: isWhatsAppConfigured(),
   });
 });
 
-app.post('/api/reminders/test-call', async (req, res) => {
+app.post('/api/reminders/send-whatsapp', async (req, res) => {
   dotenv.config({ override: true });
   const phone = normalizePhoneE164(req.body?.phone);
   const studentName = String(req.body?.studentName || 'Student').trim();
   const amount = Number(req.body?.amount || 25000);
-  const dueDate = String(req.body?.dueDate || '2026-12-10').trim();
+  const dueDate = String(req.body?.dueDate || '2026-12-18').trim();
+  const triggerType = String(req.body?.triggerType || 'BEFORE_DUE').trim();
   const customMessage = String(req.body?.message || '').trim();
-  const forceLive = req.body?.forceLive !== false;
+  const forceLive = Boolean(req.body?.forceLive);
 
   if (!phone) {
     return res.status(400).json({ ok: false, error: 'Phone number is required.' });
@@ -76,17 +76,17 @@ app.post('/api/reminders/test-call', async (req, res) => {
 
   const messageContent =
     customMessage ||
-    renderTemplate(
-      'Dear {{student_name}}, this is a fee reminder from Streamline Tech Academy for {{amount}} due on {{due_date}}.',
-      { studentName, amount, dueDate }
-    );
+    buildWhatsAppReminderMessage({
+      triggerType,
+      studentName,
+      amount,
+      dueDate,
+    });
 
   const result = await dispatchReminderChannel({
-    channel: 'AI Voice Call',
+    channel: 'WhatsApp',
     recipient: phone,
-    studentName,
     messageContent,
-    firstSentence: `Hello ${studentName}, this is a fee reminder call from Streamline Tech Academy regarding your pending installment of ${Math.round(amount)} rupees due on ${dueDate}.`,
     forceLive,
   });
 
@@ -94,6 +94,8 @@ app.post('/api/reminders/test-call', async (req, res) => {
     return res.status(400).json({
       ok: false,
       phone,
+      triggerType,
+      messageContent,
       ...result,
     });
   }
@@ -101,17 +103,10 @@ app.post('/api/reminders/test-call', async (req, res) => {
   return res.json({
     ok: true,
     phone,
+    triggerType,
     messageContent,
     ...result,
   });
-});
-
-app.get('/api/reminders/call-status/:callId', async (req, res) => {
-  const result = await getBlandCallStatus(req.params.callId);
-  if (!result.ok) {
-    return res.status(400).json(result);
-  }
-  return res.json(result);
 });
 
 app.post('/api/2fa/send-email-otp', async (req, res) => {
