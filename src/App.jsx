@@ -48,6 +48,7 @@ import TrainerDashboard from "./trainer/pages/Dashboard";
 import TrainerStudents from "./trainer/pages/Students";
 import TrainerCoursesBatches from "./trainer/pages/CoursesBatches";
 import TrainerAttendance from "./trainer/pages/Attendance";
+import TrainerLessons from "./trainer/pages/Lessons";
 
 function getDefaultModuleForRole(role) {
   if (role === "Student") return "student-dashboard";
@@ -836,6 +837,8 @@ export default function App() {
               <TrainerCoursesBatches />
                           ) : activeModule === 'trainer-attendance' ? (
               <TrainerAttendance />
+                          ) : activeModule === 'trainer-lessons' ? (
+              <TrainerLessons />
             ) : (
               <TrainerPortalView
                 employee={employees[0]}
