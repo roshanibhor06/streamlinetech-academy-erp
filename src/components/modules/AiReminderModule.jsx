@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import {
-  Bot,
-  PhoneCall,
   MessageSquare,
+  CalendarClock,
   BellRing,
   CheckCircle2,
   RotateCcw,
   PhoneForwarded,
+  Send,
 } from 'lucide-react';
 import StatusBadge from '../common/StatusBadge';
 
@@ -20,53 +20,32 @@ export default function AiReminderModule({
   onResolveCallback,
   onToggleConsent,
   onTriggerTestReminder,
-  onPlaceLiveCall,
+  onSendWhatsAppReminder,
 }) {
   const [logStatusFilter, setLogStatusFilter] = useState('All');
-  const [testPhone, setTestPhone] = useState('');
+  const [testPhone, setTestPhone] = useState(students[0]?.phone || '');
   const [testStudentName, setTestStudentName] = useState(students[0]?.name || 'Aarav Kulkarni');
   const [testAmount, setTestAmount] = useState('25000');
-  const [testDueDate, setTestDueDate] = useState('2026-12-10');
-  const [isCalling, setIsCalling] = useState(false);
-  const [lastCallResult, setLastCallResult] = useState(null);
-  const [checkingStatus, setCheckingStatus] = useState(false);
+  const [testDueDate, setTestDueDate] = useState('2026-12-18');
+  const [testTriggerType, setTestTriggerType] = useState('BEFORE_DUE');
+  const [isSending, setIsSending] = useState(false);
+  const [lastSendResult, setLastSendResult] = useState(null);
 
-  const handlePlaceCallSubmit = async (e) => {
+  const handleSendWhatsAppSubmit = async (e) => {
     e.preventDefault();
-    if (!testPhone.trim() || !onPlaceLiveCall) return;
-    setIsCalling(true);
+    if (!testPhone.trim() || !onSendWhatsAppReminder) return;
+    setIsSending(true);
     try {
-      const result = await onPlaceLiveCall({
+      const result = await onSendWhatsAppReminder({
         phone: testPhone.trim(),
         studentName: testStudentName.trim() || 'Student',
         amount: Number(testAmount) || 25000,
-        dueDate: testDueDate || '2026-12-10',
+        dueDate: testDueDate || '2026-12-18',
+        triggerType: testTriggerType,
       });
-      setLastCallResult(result);
+      setLastSendResult(result);
     } finally {
-      setIsCalling(false);
-    }
-  };
-
-  const handleRefreshCallStatus = async () => {
-    if (!lastCallResult?.providerRef) return;
-    setCheckingStatus(true);
-    try {
-      const res = await fetch(
-        `/api/reminders/call-status/${encodeURIComponent(lastCallResult.providerRef)}`
-      );
-      const data = await res.json();
-      setLastCallResult((prev) => ({
-        ...prev,
-        liveStatus: data,
-      }));
-    } catch (err) {
-      setLastCallResult((prev) => ({
-        ...prev,
-        liveStatus: { ok: false, error: err?.message || 'Status lookup failed' },
-      }));
-    } finally {
-      setCheckingStatus(false);
+      setIsSending(false);
     }
   };
 
@@ -82,7 +61,7 @@ export default function AiReminderModule({
   const filteredStudents = students.filter((s) => matchesBranch(s.branch));
 
   const getRuleIcon = (index) => {
-    const icons = [MessageSquare, PhoneCall, BellRing, CheckCircle2, RotateCcw];
+    const icons = [MessageSquare, CalendarClock, BellRing, CheckCircle2, RotateCcw];
     return icons[index % icons.length];
   };
 
@@ -93,11 +72,11 @@ export default function AiReminderModule({
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
             <h3 className="text-base font-bold text-[#142B4A] flex items-center gap-2">
-              <Bot className="h-5 w-5 text-[#3478C8]" />
-              AI Fee Reminder & Follow-up Automation Rules
+              <MessageSquare className="h-5 w-5 text-[#3478C8]" />
+              WhatsApp & SMS Fee Reminder Automation Rules
             </h3>
             <p className="text-xs text-slate-500">
-              Trigger-based SMS, WhatsApp, and AI Voice Bot follow-up schedule
+              Automated WhatsApp fee reminders sent 3 days before due date and on the due date
             </p>
           </div>
           <button
@@ -105,40 +84,41 @@ export default function AiReminderModule({
             onClick={onTriggerTestReminder}
             className="rounded-xl bg-[#3478C8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#142B4A] transition-colors"
           >
-            Simulate AI Follow-up Run
+            Run Due-Date WhatsApp Check
           </button>
         </div>
 
-        {/* Live Bland AI Test Call Console */}
+        {/* WhatsApp Reminder Dispatch Console */}
         <form
-          onSubmit={handlePlaceCallSubmit}
+          onSubmit={handleSendWhatsAppSubmit}
           className="mb-5 rounded-xl border border-slate-200 bg-[#F3F6FB] p-4"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-[#142B4A]">
-                Bland AI Live Call Verification
-              </p>
-              <p className="text-xs text-slate-500">
-                Enter your phone number in E.164 format (e.g. +9198XXXXXXXX) to test a live Bland AI voice call
-              </p>
-            </div>
-            {lastCallResult?.providerRef && (
-              <button
-                type="button"
-                onClick={handleRefreshCallStatus}
-                disabled={checkingStatus}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#142B4A] hover:bg-slate-50 disabled:opacity-60"
-              >
-                {checkingStatus ? 'Checking...' : 'Refresh Call Status'}
-              </button>
-            )}
+          <div className="mb-3">
+            <p className="text-xs font-bold uppercase tracking-wide text-[#142B4A]">
+              WhatsApp Fee Reminder Dispatch
+            </p>
+            <p className="text-xs text-slate-500">
+              Send a WhatsApp reminder (3 days before due date or on due date) to any student phone number
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
             <div>
               <label className="block text-[11px] font-semibold text-[#142B4A] mb-1">
-                Destination Phone Number
+                Reminder Schedule
+              </label>
+              <select
+                value={testTriggerType}
+                onChange={(e) => setTestTriggerType(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
+              >
+                <option value="BEFORE_DUE">3 Days Before Due Date</option>
+                <option value="ON_DUE">On Due Date (Today)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-[#142B4A] mb-1">
+                WhatsApp Number
               </label>
               <input
                 type="tel"
@@ -186,50 +166,37 @@ export default function AiReminderModule({
             <div className="flex items-end">
               <button
                 type="submit"
-                disabled={isCalling}
+                disabled={isSending}
                 className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#142B4A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#3478C8] disabled:opacity-60 transition-colors"
               >
-                <PhoneCall className="h-3.5 w-3.5" />
-                <span>{isCalling ? 'Dialing...' : 'Place Bland AI Call'}</span>
+                <Send className="h-3.5 w-3.5" />
+                <span>{isSending ? 'Sending...' : 'Send WhatsApp'}</span>
               </button>
             </div>
           </div>
 
-          {lastCallResult && (
+          {lastSendResult && (
             <div
               className={`mt-3 rounded-lg border px-3.5 py-2.5 text-xs ${
-                lastCallResult.ok
+                lastSendResult.ok
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
                   : 'border-rose-200 bg-rose-50 text-rose-900'
               }`}
             >
-              {lastCallResult.ok ? (
+              {lastSendResult.ok ? (
                 <div className="space-y-1">
                   <p className="font-semibold">
-                    Call dispatched via Bland AI to {lastCallResult.phone} (Call ID:{' '}
-                    <span className="font-mono">{lastCallResult.providerRef}</span>)
+                    WhatsApp reminder {lastSendResult.sandbox ? 'logged (Sandbox Mode)' : 'sent'} to{' '}
+                    {lastSendResult.phone} (Ref:{' '}
+                    <span className="font-mono">{lastSendResult.providerRef}</span>)
                   </p>
-                  {lastCallResult.liveStatus?.ok && (
-                    <p>
-                      Live Status: <strong>{lastCallResult.liveStatus.blandStatus}</strong>
-                      {lastCallResult.liveStatus.answeredBy
-                        ? ` • Answered by: ${lastCallResult.liveStatus.answeredBy}`
-                        : ''}
-                      {lastCallResult.liveStatus.callLength != null
-                        ? ` • Duration: ${lastCallResult.liveStatus.callLength}m`
-                        : ''}
-                      {lastCallResult.liveStatus.summary
-                        ? ` • Summary: ${lastCallResult.liveStatus.summary}`
-                        : ''}
-                    </p>
-                  )}
-                  {lastCallResult.liveStatus && !lastCallResult.liveStatus.ok && (
-                    <p className="text-rose-700">{lastCallResult.liveStatus.error}</p>
+                  {lastSendResult.messageContent && (
+                    <p className="text-emerald-800">{lastSendResult.messageContent}</p>
                   )}
                 </div>
               ) : (
                 <p className="font-semibold">
-                  Call failed: {lastCallResult.errorMessage || lastCallResult.error}
+                  WhatsApp failed: {lastSendResult.errorMessage || lastSendResult.error}
                 </p>
               )}
             </div>
@@ -286,17 +253,17 @@ export default function AiReminderModule({
         </div>
       </div>
 
-      {/* Message & Call Logs + Callback Requests */}
+      {/* Message Logs + Callback Requests */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        {/* Message & Call Logs Table */}
+        {/* Message Logs Table */}
         <div className="xl:col-span-2 rounded-2xl bg-white p-5 shadow-sm border border-slate-200/80">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
               <h3 className="text-base font-bold text-[#142B4A]">
-                Message & AI Call Logs
+                WhatsApp & SMS Reminder Logs
               </h3>
               <p className="text-xs text-slate-500">
-                Real-time delivery status across SMS, WhatsApp, and AI Voice Calls
+                Real-time delivery status across WhatsApp, SMS, and Email reminders
               </p>
             </div>
             <select
@@ -307,7 +274,6 @@ export default function AiReminderModule({
               <option value="All">All Statuses</option>
               <option value="Delivered">Delivered</option>
               <option value="Failed">Failed</option>
-              <option value="Unanswered">Unanswered</option>
             </select>
           </div>
 
@@ -394,7 +360,7 @@ export default function AiReminderModule({
           Student Reminder Consent Preferences
         </h3>
         <p className="text-xs text-slate-500 mb-4">
-          DND & communication channel opt-in settings synced with AI Reminder Engine
+          DND & communication channel opt-in settings synced with WhatsApp & SMS Reminder Engine
         </p>
 
         <div className="overflow-x-auto">
@@ -404,8 +370,7 @@ export default function AiReminderModule({
                 <th className="px-4 py-2.5 rounded-l-lg">Student</th>
                 <th className="px-4 py-2.5">Branch</th>
                 <th className="px-4 py-2.5">SMS Consent</th>
-                <th className="px-4 py-2.5">WhatsApp Consent</th>
-                <th className="px-4 py-2.5 rounded-r-lg">AI Voice Call Consent</th>
+                <th className="px-4 py-2.5 rounded-r-lg">WhatsApp Consent</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -416,7 +381,7 @@ export default function AiReminderModule({
                     <p className="text-xs text-slate-500">{student.phone}</p>
                   </td>
                   <td className="px-4 py-3 text-xs text-slate-600">{student.branch}</td>
-                  {(['sms', 'whatsapp', 'voiceCall']).map((channel) => {
+                  {(['sms', 'whatsapp']).map((channel) => {
                     const enabled = student.consent[channel];
                     return (
                       <td key={channel} className="px-4 py-3">

@@ -27,6 +27,9 @@ import {
   resetTotpSetup,
   requestEmailOtp,
   verifyEmailOtp,
+  isDeviceTrustedFor2FA,
+  trustDeviceFor2FA,
+  clearTrustedDeviceFor2FA,
 } from '../../utils/twoFactor';
 
 function GoogleLogo({ className = 'h-4 w-4' }) {
@@ -96,6 +99,7 @@ export default function AuthPage({
   const [emailOtpDetailMsg, setEmailOtpDetailMsg] = useState('');
   const [resendTimer, setResendTimer] = useState(0);
   const [isVerifying, setIsVerifying] = useState(false);
+  const [trustDevice30Days, setTrustDevice30Days] = useState(true);
 
   const otpInputRefs = useRef([]);
   const emailJsFallbackCodeRef = useRef('');
@@ -162,20 +166,9 @@ export default function AuthPage({
     }
   };
 
-  // Clear any legacy trusted-device flags so 2FA is strictly enforced on sign-in
-  useEffect(() => {
-    try {
-      Object.keys(localStorage)
-        .filter((k) => k.startsWith('erp_2fa_trusted_'))
-        .forEach((k) => localStorage.removeItem(k));
-    } catch {
-      // Ignore storage read errors
-    }
-  }, []);
-
-  // Initiate mandatory 2FA challenge unless user explicitly disabled 2FA in account settings
+  // Initiate 2FA challenge unless user disabled 2FA or this browser is already trusted (30 days)
   const startTwoFactorOrComplete = async (userObj, isGoogle = false) => {
-    if (userObj.twoFactorEnabled === false) {
+    if (userObj.twoFactorEnabled === false || isDeviceTrustedFor2FA(userObj.email)) {
       const finalUser = { ...userObj, twoFactorVerified: true };
       if (isGoogle) onGoogleLoginSuccess(finalUser);
       else onLoginSuccess(finalUser);
@@ -431,6 +424,7 @@ export default function AuthPage({
   const handleRelinkAuthenticator = async () => {
     if (!pending2FA?.user?.email) return;
     resetTotpSetup(pending2FA.user.email);
+    clearTrustedDeviceFor2FA(pending2FA.user.email);
     await prepareTotpForUser(pending2FA.user.email, true);
     setOtpDigits(['', '', '', '', '', '']);
     setErrorMsg('');
@@ -487,6 +481,12 @@ export default function AuthPage({
       if (!isValid) {
         setErrorMsg(failureMessage);
         return;
+      }
+
+      if (trustDevice30Days) {
+        trustDeviceFor2FA(pending2FA.user.email, 30);
+      } else {
+        clearTrustedDeviceFor2FA(pending2FA.user.email);
       }
 
       const verifiedUser = {
@@ -742,10 +742,16 @@ export default function AuthPage({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-500">
-                    2FA is required on every sign-in
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <label className="flex items-center gap-2 text-slate-600 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={trustDevice30Days}
+                      onChange={(e) => setTrustDevice30Days(e.target.checked)}
+                      className="h-3.5 w-3.5 accent-[#3478C8]"
+                    />
+                    <span>Trust this device for 30 days</span>
+                  </label>
 
                   {twoFAMethod === 'Email OTP' ? (
                     <button

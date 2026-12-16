@@ -1,4 +1,4 @@
-import crypto from 'node:crypto';
+﻿import crypto from 'node:crypto';
 import dotenv from 'dotenv';
 import { sendMailWithAdapter } from './emailService.js';
 
@@ -49,155 +49,213 @@ export function isWithinQuietHours(nowDate, startStr = '21:00:00', endStr = '08:
   return nowMin >= startMin && nowMin < endMin;
 }
 
-export function isBlandConfigured() {
+export function isWhatsAppConfigured() {
   dotenv.config({ override: true });
-  return Boolean((process.env.BLAND_API_KEY || process.env.AI_VOICE_API_KEY || '').trim());
+  const hasTwilio = Boolean(
+    (process.env.TWILIO_ACCOUNT_SID || '').trim() &&
+      (process.env.TWILIO_AUTH_TOKEN || '').trim()
+  );
+  const hasMeta = Boolean(
+    (process.env.WHATSAPP_API_KEY || '').trim() &&
+      (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim()
+  );
+  return hasTwilio || hasMeta;
 }
 
-async function dispatchBlandCall({ recipient, studentName, messageContent, firstSentence }) {
-  dotenv.config({ override: true });
-  const apiKey = (process.env.BLAND_API_KEY || process.env.AI_VOICE_API_KEY || '').trim();
-  const pathwayId = (process.env.BLAND_PATHWAY_ID || process.env.AI_VOICE_AGENT_ID || '').trim();
-  const voice = (process.env.BLAND_VOICE || '').trim();
-  const fromNumber = (process.env.BLAND_FROM_NUMBER || '').trim();
-  const phoneNumber = normalizePhoneE164(recipient);
+function extractReminderVariables(messageContent) {
+  const text = String(messageContent || '').replace(/\s+/g, ' ').trim();
+  const studentName = text.match(/^Hello\s+([^,]+),/i)?.[1]?.trim() || 'Student';
+  const amount = text.match(/(?:₹|INR\s*)[\d,]+(?:\.\d{2})?/i)?.[0]?.trim() || 'Pending Fee';
+  const dueDate =
+    text.match(/\b(\d{4}-\d{2}-\d{2}|\d{2}-\d{2}-\d{4})\b/)?.[1] || 'Upcoming Due Date';
 
-  if (!apiKey) {
-    return {
-      status: 'Failed',
-      providerName: 'bland_ai',
-      providerRef: null,
-      errorMessage: 'BLAND_API_KEY (or AI_VOICE_API_KEY) is not configured in .env.',
-    };
-  }
-
-  if (!/^\+\d{10,15}$/.test(phoneNumber)) {
-    return {
-      status: 'Failed',
-      providerName: 'bland_ai',
-      providerRef: null,
-      errorMessage: `Invalid E.164 phone number "${recipient}". Include country code, e.g. +9198XXXXXXXX.`,
-    };
-  }
-
-  const payload = {
-    phone_number: phoneNumber,
-    wait_for_greeting: true,
-    record: true,
-    task:
-      `You are a polite, concise accounts assistant calling from Streamline Tech Academy. ` +
-      `Speak clearly to ${studentName || 'the student'}. Deliver this fee reminder: ${messageContent} ` +
-      `If they ask for a callback or payment extension, acknowledge politely and let them know the branch accountant will follow up. Keep the call brief and professional.`,
-    first_sentence:
-      firstSentence ||
-      `Hello ${studentName || 'there'}, this is an automated fee reminder call from Streamline Tech Academy.`,
+  return {
+    1: `${dueDate} (Fee Reminder: ${studentName})`,
+    2: `${amount} - Streamline Tech Academy`,
   };
+}
 
-  if (pathwayId) {
-    payload.pathway_id = pathwayId;
+async function dispatchWhatsAppMessage({ recipient, messageContent }) {
+  dotenv.config({ override: true });
+
+  const e164Phone = normalizePhoneE164(recipient);
+  if (!/^\+\d{10,15}$/.test(e164Phone)) {
+    return {
+      status: 'Failed',
+      providerName: 'twilio_whatsapp',
+      providerRef: null,
+      errorMessage: `Invalid WhatsApp phone number "${recipient}". Use E.164 format, e.g. +9198XXXXXXXX.`,
+    };
   }
-  if (voice) {
-    payload.voice = voice;
+
+  // 1. Send via Twilio WhatsApp Sandbox if Twilio credentials are present
+  const accountSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
+  const authToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
+  const rawFrom = (process.env.TWILIO_WHATSAPP_FROM || '+17372508034').trim();
+  const contentSid = (process.env.TWILIO_CONTENT_SID || '').trim();
+
+  if (accountSid && authToken) {
+    const fromWhatsApp = rawFrom.startsWith('whatsapp:') ? rawFrom : `whatsapp:${rawFrom}`;
+    const toWhatsApp = `whatsapp:${e164Phone}`;
+    const basicAuth = Buffer.from(`${accountSid}:${authToken}`).toString('base64');
+
+    const formParams = {
+      From: fromWhatsApp,
+      To: toWhatsApp,
+    };
+
+    if (contentSid) {
+      formParams.ContentSid = contentSid;
+      formParams.ContentVariables = JSON.stringify(extractReminderVariables(messageContent));
+    } else {
+      formParams.Body = messageContent;
+    }
+
+    const formBody = new URLSearchParams(formParams);
+
+    try {
+      const response = await fetch(
+        `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}/Messages.json`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Basic ${basicAuth}`,
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: formBody.toString(),
+        }
+      );
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.error_code) {
+        let friendlyError = data?.message || `Twilio WhatsApp API HTTP ${response.status}`;
+        if (data?.code === 63015) {
+          friendlyError = `Recipient ${e164Phone} is not linked to your Twilio Sandbox. Send "join twilio-trial" to ${rawFrom} on WhatsApp first.`;
+        } else if (data?.code === 21654 || /ContentSid/i.test(friendlyError)) {
+          friendlyError =
+            'Twilio Trial requires TWILIO_CONTENT_SID (HX...). Copy the ContentSid from Twilio Console -> Try out WhatsApp and add it to .env.';
+        }
+
+        return {
+          status: 'Failed',
+          providerName: 'twilio_whatsapp',
+          providerRef: null,
+          errorMessage: friendlyError,
+        };
+      }
+
+      return {
+        status: 'Delivered',
+        providerName: 'twilio_whatsapp',
+        providerRef: data.sid || `TW-WA-${Date.now()}`,
+        errorMessage: null,
+      };
+    } catch (err) {
+      return {
+        status: 'Failed',
+        providerName: 'twilio_whatsapp',
+        providerRef: null,
+        errorMessage: `Network error calling Twilio WhatsApp API: ${err?.message || 'Unknown error'}`,
+      };
+    }
   }
-  if (fromNumber) {
-    payload.from = normalizePhoneE164(fromNumber);
-  }
+
+  // 2. Fallback to Meta Cloud API if WHATSAPP_API_KEY is configured instead
+  const apiKey = (process.env.WHATSAPP_API_KEY || '').trim();
+  const phoneNumberId = (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim();
+  const templateName = (process.env.WHATSAPP_TEMPLATE_NAME || '').trim();
+  const normalizedPhone = e164Phone.replace(/^\+/, '');
+
+  const endpoint = `https://graph.facebook.com/v20.0/${encodeURIComponent(phoneNumberId)}/messages`;
+  const payload = templateName
+    ? {
+        messaging_product: 'whatsapp',
+        to: normalizedPhone,
+        type: 'template',
+        template: {
+          name: templateName,
+          language: { code: 'en' },
+          components: [
+            {
+              type: 'body',
+              parameters: [{ type: 'text', text: messageContent.slice(0, 1000) }],
+            },
+          ],
+        },
+      }
+    : {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: normalizedPhone,
+        type: 'text',
+        text: { preview_url: false, body: messageContent },
+      };
 
   try {
-    const response = await fetch('https://api.bland.ai/v1/calls', {
+    const response = await fetch(endpoint, {
       method: 'POST',
       headers: {
-        Authorization: apiKey,
+        Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(payload),
     });
 
     const data = await response.json().catch(() => ({}));
-
-    if (!response.ok || data.status === 'error') {
+    if (!response.ok || data.error) {
       return {
         status: 'Failed',
-        providerName: 'bland_ai',
+        providerName: 'meta_cloud',
         providerRef: null,
-        errorMessage: data?.message || data?.errors?.[0]?.message || `Bland AI HTTP ${response.status}`,
-        raw: data,
+        errorMessage: data?.error?.message || `WhatsApp Cloud API HTTP ${response.status}`,
       };
     }
 
     return {
-      status: 'Queued',
-      providerName: 'bland_ai',
-      providerRef: data.call_id || null,
+      status: 'Delivered',
+      providerName: 'meta_cloud',
+      providerRef: data?.messages?.[0]?.id || `WA-LIVE-${Date.now()}`,
       errorMessage: null,
-      raw: data,
     };
   } catch (err) {
     return {
       status: 'Failed',
-      providerName: 'bland_ai',
+      providerName: 'meta_cloud',
       providerRef: null,
-      errorMessage: `Network error calling Bland AI: ${err?.message || 'Unknown error'}`,
+      errorMessage: `Network error calling WhatsApp API: ${err?.message || 'Unknown error'}`,
     };
   }
 }
 
-export async function getBlandCallStatus(callId) {
-  dotenv.config({ override: true });
-  const apiKey = (process.env.BLAND_API_KEY || process.env.AI_VOICE_API_KEY || '').trim();
-  if (!apiKey) {
-    return { ok: false, error: 'BLAND_API_KEY is not configured in .env.' };
+export function buildWhatsAppReminderMessage({
+  triggerType,
+  studentName,
+  amount,
+  dueDate,
+}) {
+  if (triggerType === 'ON_DUE') {
+    return renderTemplate(
+      'Hello {{student_name}}, your fee installment of {{amount}} is due TODAY ({{due_date}}). Please complete the payment today to avoid any late fee. - Streamline Tech Academy',
+      { studentName, amount, dueDate }
+    );
   }
-  if (!callId) {
-    return { ok: false, error: 'callId is required.' };
+  if (triggerType === 'AFTER_DUE') {
+    return renderTemplate(
+      'Hello {{student_name}}, your fee installment of {{amount}} due on {{due_date}} is overdue. Kindly clear the balance at the earliest or reply for support. - Streamline Tech Academy',
+      { studentName, amount, dueDate }
+    );
   }
-
-  try {
-    const response = await fetch(`https://api.bland.ai/v1/calls/${encodeURIComponent(callId)}`, {
-      method: 'GET',
-      headers: {
-        Authorization: apiKey,
-      },
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      return {
-        ok: false,
-        error: data?.message || `Bland AI status HTTP ${response.status}`,
-      };
-    }
-
-    let mappedLogStatus = 'Queued';
-    if (data.status === 'failed' || data.error_message) {
-      mappedLogStatus = 'Failed';
-    } else if (data.answered_by === 'human' || data.answered_by === 'unknown' || data.completed) {
-      mappedLogStatus =
-        data.answered_by === 'voicemail' || data.call_length === 0 ? 'Unanswered' : 'Answered';
-    }
-
-    return {
-      ok: true,
-      callId: data.call_id || callId,
-      blandStatus: data.status || (data.completed ? 'completed' : 'queued'),
-      completed: Boolean(data.completed),
-      answeredBy: data.answered_by || null,
-      callLength: data.call_length ?? null,
-      summary: data.summary || null,
-      mappedLogStatus,
-      errorMessage: data.error_message || null,
-    };
-  } catch (err) {
-    return { ok: false, error: err?.message || 'Failed to fetch Bland AI call status.' };
-  }
+  return renderTemplate(
+    'Hello {{student_name}}, gentle reminder that your fee installment of {{amount}} is due in 3 days on {{due_date}}. Please plan your payment on time. - Streamline Tech Academy',
+    { studentName, amount, dueDate }
+  );
 }
 
 export async function dispatchReminderChannel({
   channel,
   recipient,
-  studentName,
   messageContent,
   subject,
-  firstSentence,
   simulateOutcome,
   forceLive = false,
 }) {
@@ -245,44 +303,29 @@ export async function dispatchReminderChannel({
   }
 
   if (channel === 'WhatsApp') {
-    const apiKey = (process.env.WHATSAPP_API_KEY || '').trim();
-    const provider = (process.env.WHATSAPP_PROVIDER || 'meta_cloud').trim();
-    if (!apiKey || (dryRun && !forceLive)) {
-      const failed = simulateOutcome === 'Failed';
+    const configured = isWhatsAppConfigured();
+    if (configured && (forceLive || !dryRun)) {
+      return dispatchWhatsAppMessage({ recipient, messageContent });
+    }
+
+    if (forceLive && !configured) {
       return {
-        status: failed ? 'Failed' : 'Delivered',
-        providerName: `${provider}_sandbox`,
-        providerRef: failed ? null : `WA-${crypto.randomInt(100000, 999999)}`,
-        errorMessage: failed ? 'Simulated WhatsApp template error' : null,
+        status: 'Delivered',
+        providerName: 'meta_cloud_sandbox',
+        providerRef: `WA-SANDBOX-${crypto.randomInt(100000, 999999)}`,
+        sandbox: true,
+        errorMessage: null,
       };
     }
-    return {
-      status: 'Delivered',
-      providerName: provider,
-      providerRef: `WA-LIVE-${Date.now()}`,
-      errorMessage: null,
-    };
-  }
 
-  if (channel === 'AI Voice Call') {
-    const hasBlandKey = isBlandConfigured();
-    if (forceLive || (hasBlandKey && !dryRun)) {
-      return dispatchBlandCall({ recipient, studentName, messageContent, firstSentence });
-    }
-
-    const validOutcome = ['Answered', 'Unanswered', 'Failed'].includes(simulateOutcome)
-      ? simulateOutcome
-      : 'Answered';
+    const failed = simulateOutcome === 'Failed';
+    const provider = (process.env.WHATSAPP_PROVIDER || 'meta_cloud').trim();
     return {
-      status: validOutcome,
-      providerName: 'bland_ai_sandbox',
-      providerRef: `CALL-${crypto.randomInt(100000, 999999)}`,
-      errorMessage:
-        validOutcome === 'Failed'
-          ? 'Simulated Bland AI call failure (sandbox mode)'
-          : validOutcome === 'Unanswered'
-          ? 'Student did not answer (sandbox mode)'
-          : null,
+      status: failed ? 'Failed' : 'Delivered',
+      providerName: `${provider}_sandbox`,
+      providerRef: failed ? null : `WA-${crypto.randomInt(100000, 999999)}`,
+      sandbox: true,
+      errorMessage: failed ? 'Simulated WhatsApp template error' : null,
     };
   }
 

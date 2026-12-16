@@ -262,15 +262,15 @@ CREATE TABLE IF NOT EXISTS fee_refunds (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 3. Module 3: AI Fee Reminder & Follow-up Automation
+-- 3. Module 3: WhatsApp & SMS Fee Reminder Automation
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS reminder_rules (
   id INT AUTO_INCREMENT PRIMARY KEY,
   rule_code VARCHAR(30) NOT NULL UNIQUE,
-  trigger_type ENUM('BEFORE_DUE', 'ON_DUE', 'AFTER_DUE', 'PAYMENT_RECEIVED', 'CALL_RETRY') NOT NULL UNIQUE,
+  trigger_type ENUM('BEFORE_DUE', 'ON_DUE', 'AFTER_DUE', 'PAYMENT_RECEIVED', 'MESSAGE_RETRY') NOT NULL UNIQUE,
   trigger_label VARCHAR(120) NOT NULL,
   action_label VARCHAR(120) NOT NULL,
-  channel ENUM('SMS', 'WhatsApp', 'SMS & WhatsApp', 'AI Voice Call', 'Email', 'WhatsApp + Email', 'System') NOT NULL,
+  channel ENUM('SMS', 'WhatsApp', 'SMS & WhatsApp', 'Email', 'WhatsApp + Email', 'System') NOT NULL,
   days_offset INT NOT NULL DEFAULT 0,
   max_retries TINYINT NOT NULL DEFAULT 2,
   retry_delay_minutes INT NOT NULL DEFAULT 240,
@@ -287,7 +287,6 @@ CREATE TABLE IF NOT EXISTS student_reminder_preferences (
   student_id INT NOT NULL UNIQUE,
   sms_opt_in TINYINT(1) NOT NULL DEFAULT 1,
   whatsapp_opt_in TINYINT(1) NOT NULL DEFAULT 1,
-  voice_call_opt_in TINYINT(1) NOT NULL DEFAULT 1,
   email_opt_in TINYINT(1) NOT NULL DEFAULT 1,
   consent_updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_by INT NULL,
@@ -302,7 +301,7 @@ CREATE TABLE IF NOT EXISTS reminder_jobs_queue (
   student_id INT NOT NULL,
   installment_id INT NOT NULL,
   branch_id INT NOT NULL,
-  channel ENUM('SMS', 'WhatsApp', 'AI Voice Call', 'Email') NOT NULL,
+  channel ENUM('SMS', 'WhatsApp', 'Email') NOT NULL,
   scheduled_for DATETIME NOT NULL,
   attempt_no TINYINT NOT NULL DEFAULT 1,
   max_attempts TINYINT NOT NULL DEFAULT 3,
@@ -327,10 +326,10 @@ CREATE TABLE IF NOT EXISTS reminder_dispatch_logs (
   student_id INT NOT NULL,
   installment_id INT NULL,
   branch_id INT NOT NULL,
-  channel ENUM('SMS', 'WhatsApp', 'AI Voice Call', 'Email') NOT NULL,
+  channel ENUM('SMS', 'WhatsApp', 'Email') NOT NULL,
   recipient VARCHAR(150) NOT NULL,
   message_content TEXT NOT NULL,
-  status ENUM('Queued', 'Delivered', 'Failed', 'Answered', 'Unanswered') NOT NULL,
+  status ENUM('Queued', 'Delivered', 'Failed') NOT NULL,
   provider_name VARCHAR(60) NOT NULL,
   provider_ref VARCHAR(120) NULL,
   error_message VARCHAR(255) NULL,
