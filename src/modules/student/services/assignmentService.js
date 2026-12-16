@@ -2,17 +2,205 @@ import { getData, sendData } from "./api";
 import {
   assignments,
   onlineTests,
-  quizzes,
   marksAndFeedback,
 } from "../data/mockData";
+import {
+  getExamPortalConfig,
+  loadSyncedExamResults,
+  saveSyncedExamResults,
+} from "../config/examPortal";
+
+function computeGrade(percent) {
+  if (percent >= 90) return "A+";
+  if (percent >= 80) return "A";
+  if (percent >= 70) return "B+";
+  if (percent >= 60) return "B";
+  if (percent >= 50) return "C";
+  return "D";
+}
+
+function findMatchingTest(tests, raw) {
+  return tests.find(
+    (t) =>
+      (raw.testId && t.id === raw.testId) ||
+      (raw.examCode && t.examCode === raw.examCode) ||
+      (raw.title && t.title.toLowerCase() === String(raw.title).toLowerCase()),
+  );
+}
+
+export function normalizeExamResult(raw, tests = onlineTests) {
+  const matched = findMatchingTest(tests, raw || {});
+  const maxMarks = Number(raw?.maxMarks ?? matched?.maxMarks ?? 100) || 100;
+  const rawScore = raw?.score ?? raw?.marks;
+  const score =
+    rawScore !== null && rawScore !== undefined ? Number(rawScore) : null;
+  const percent =
+    score !== null && maxMarks ? Math.round((score / maxMarks) * 100) : 0;
+
+  return {
+    testId: raw?.testId || matched?.id || raw?.examCode || `ext-${Date.now()}`,
+    examCode: raw?.examCode || matched?.examCode || raw?.testId || "EXM-EXT",
+    title: raw?.title || matched?.title || "Online Examination",
+    course: raw?.course || matched?.course || "Online Assessment",
+    score,
+    maxMarks,
+    grade: raw?.grade || (score !== null ? computeGrade(percent) : "-"),
+    resultStatus:
+      raw?.resultStatus ||
+      (score !== null ? "Result Declared" : "Awaiting Result"),
+    declaredOn:
+      raw?.declaredOn || raw?.date || new Date().toISOString().slice(0, 10),
+    evaluatedBy: raw?.evaluatedBy || "Online Examination Portal",
+    feedback:
+      raw?.feedback ||
+      (score !== null
+        ? `Result declared on Online Examination Portal (${score}/${maxMarks}).`
+        : "Submitted on Online Examination Portal. Result pending declaration."),
+    source: "Online Examination Portal",
+  };
+}
+
+export function mergeTestsWithSyncedResults(baseTests, syncedResults = []) {
+  if (!syncedResults.length) return baseTests;
+  return baseTests.map((t) => {
+    const match = syncedResults.find(
+      (r) =>
+        (r.testId && r.testId === t.id) ||
+        (r.examCode && r.examCode === t.examCode),
+    );
+    if (!match) return t;
+    const declared = match.score !== null && match.score !== undefined;
+    return {
+      ...t,
+      status: declared ? "Completed" : "Awaiting Result",
+      resultStatus: match.resultStatus,
+      score: match.score,
+      declaredOn: match.declaredOn,
+      evaluatedBy: match.evaluatedBy,
+      feedback: match.feedback,
+      resultSource: match.source,
+    };
+  });
+}
+
+export function mergeMarksWithSyncedResults(baseMarks, syncedResults = []) {
+  const next = [...baseMarks];
+  for (const res of syncedResults) {
+    if (res.score === null || res.score === undefined) continue;
+    const entry = {
+      id: `exam-${res.examCode || res.testId}`,
+      testId: res.testId,
+      examCode: res.examCode,
+      title: res.title,
+      type: "Test",
+      course: res.course,
+      marks: res.score,
+      maxMarks: res.maxMarks,
+      grade: res.grade,
+      feedback: res.feedback,
+      evaluatedBy: res.evaluatedBy,
+      date: res.declaredOn,
+      source: res.source || "Online Examination Portal",
+    };
+    const idx = next.findIndex(
+      (m) =>
+        (m.testId && m.testId === entry.testId) ||
+        (m.examCode && m.examCode === entry.examCode) ||
+        (m.type === "Test" &&
+          m.title.toLowerCase() === entry.title.toLowerCase()),
+    );
+    if (idx >= 0) {
+      next[idx] = { ...next[idx], ...entry, id: next[idx].id };
+    } else {
+      next.unshift(entry);
+    }
+  }
+  return next;
+}
+
+export function recordDeclaredExamResult(
+  studentId,
+  rawPayload,
+  currentTests = onlineTests,
+) {
+  const normalized = normalizeExamResult(rawPayload, currentTests);
+  const existing = loadSyncedExamResults(studentId);
+  const filtered = existing.filter(
+    (r) => r.testId !== normalized.testId && r.examCode !== normalized.examCode,
+  );
+  const updated = [normalized, ...filtered];
+  saveSyncedExamResults(studentId, updated);
+  return { normalized, allSynced: updated };
+}
+
+export async function syncDeclaredExamResults(
+  studentId,
+  currentTests = onlineTests,
+) {
+  const { apiUrl, isApiConfigured } = getExamPortalConfig();
+  const cached = loadSyncedExamResults(studentId);
+
+  if (!isApiConfigured) {
+    return {
+      source: "portal_under_development",
+      syncedAt: new Date().toISOString(),
+      results: cached,
+      message:
+        "Examination Portal API URL is not configured yet (under development).",
+    };
+  }
+
+  const endpoint = `${apiUrl}/results?studentId=${encodeURIComponent(studentId || "")}`;
+  const response = await fetch(endpoint, {
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) {
+    throw new Error(`Examination API returned HTTP ${response.status}`);
+  }
+  const payload = await response.json();
+  const rawList = Array.isArray(payload)
+    ? payload
+    : Array.isArray(payload?.results)
+      ? payload.results
+      : Array.isArray(payload?.data)
+        ? payload.data
+        : [];
+
+  const normalizedList = rawList.map((item) =>
+    normalizeExamResult(item, currentTests),
+  );
+  const merged = [...normalizedList];
+  for (const old of cached) {
+    if (
+      !merged.some(
+        (r) => r.testId === old.testId || r.examCode === old.examCode,
+      )
+    ) {
+      merged.push(old);
+    }
+  }
+  saveSyncedExamResults(studentId, merged);
+
+  return {
+    source: "live_api",
+    syncedAt: new Date().toISOString(),
+    results: merged,
+    message: `Synced ${normalizedList.length} result${normalizedList.length === 1 ? "" : "s"} from Examination Portal.`,
+  };
+}
 
 export const getAssignments = () => getData("/assignments", assignments);
 export const submitAssignment = (id, formData) =>
   sendData("post", `/assignments/${id}/submission`, formData);
 
-export const getOnlineTests = () => getData("/tests", onlineTests);
-export const getQuizzes = () => getData("/quizzes", quizzes);
-export const submitQuiz = (id, answers) =>
-  sendData("post", `/quizzes/${id}/attempt`, answers);
+export const getOnlineTests = async (studentId = "STL-2026-0142") => {
+  const base = await getData("/tests", onlineTests);
+  const synced = loadSyncedExamResults(studentId);
+  return mergeTestsWithSyncedResults(base, synced);
+};
 
-export const getMarksAndFeedback = () => getData("/marks", marksAndFeedback);
+export const getMarksAndFeedback = async (studentId = "STL-2026-0142") => {
+  const base = await getData("/marks", marksAndFeedback);
+  const synced = loadSyncedExamResults(studentId);
+  return mergeMarksWithSyncedResults(base, synced);
+};

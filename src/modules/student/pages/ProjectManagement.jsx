@@ -10,7 +10,6 @@ import Toast from "../components/common/Toast";
 import ProjectsTab from "./projects/ProjectsTab";
 import TeamTab from "./projects/TeamTab";
 import TasksTab from "./projects/TasksTab";
-import MilestonesTab from "./projects/MilestonesTab";
 import ContributionsTab from "./projects/ContributionsTab";
 import GithubTab from "./projects/GithubTab";
 import SubmissionTab from "./projects/SubmissionTab";
@@ -25,8 +24,6 @@ import {
   getTeamMembers,
   getTasks,
   saveTask,
-  getMilestones,
-  saveMilestone,
   getCommits,
   getPullRequests,
   getProjectDocuments,
@@ -44,7 +41,6 @@ const TABS = [
   { id: "projects", label: "Projects", icon: "bi-folder2" },
   { id: "team", label: "Team", icon: "bi-people" },
   { id: "tasks", label: "Tasks", icon: "bi-kanban" },
-  { id: "milestones", label: "Milestones", icon: "bi-flag" },
   { id: "contributions", label: "Contributions", icon: "bi-bar-chart" },
   { id: "github", label: "GitHub", icon: "bi-github" },
   { id: "submission", label: "Submission", icon: "bi-cloud-upload" },
@@ -60,7 +56,6 @@ export default function ProjectManagement() {
   const [projects, setProjects] = useState([]);
   const [members, setMembers] = useState([]);
   const [tasks, setTasks] = useState([]);
-  const [milestones, setMilestones] = useState([]);
   const [commits, setCommits] = useState([]);
   const [pullRequests, setPullRequests] = useState([]);
   const [docs, setDocs] = useState([]);
@@ -75,17 +70,15 @@ export default function ProjectManagement() {
       getProjects(),
       getTeamMembers(),
       getTasks(),
-      getMilestones(),
       getCommits(),
       getPullRequests(),
       getProjectDocuments(),
     ])
-      .then(([p, m, t, ms, c, pr, d]) => {
+      .then(([p, m, t, c, pr, d]) => {
         if (!active) return;
         setProjects(p);
         setMembers(m);
         setTasks(t);
-        setMilestones(ms);
         setCommits(c);
         setPullRequests(pr);
         setDocs(d);
@@ -143,7 +136,6 @@ export default function ProjectManagement() {
       await deleteProject(id);
       setProjects((prev) => prev.filter((p) => p.id !== id));
       setTasks((prev) => prev.filter((t) => t.projectId !== id));
-      setMilestones((prev) => prev.filter((m) => m.projectId !== id));
       setCommits((prev) => prev.filter((c) => c.projectId !== id));
       setPullRequests((prev) => prev.filter((p) => p.projectId !== id));
       setDocs((prev) => prev.filter((d) => d.projectId !== id));
@@ -171,22 +163,6 @@ export default function ProjectManagement() {
   const handleDeleteTask = (id) => {
     setTasks((prev) => prev.filter((t) => t.id !== id));
     setToast("Task deleted");
-  };
-
-  const handleSaveMilestone = (ms, isNew) =>
-    attempt(
-      async () => {
-        await saveMilestone(ms);
-        setMilestones((prev) =>
-          isNew ? [ms, ...prev] : prev.map((m) => (m.id === ms.id ? ms : m)),
-        );
-      },
-      isNew ? "Milestone added" : "Milestone updated",
-    );
-
-  const handleDeleteMilestone = (id) => {
-    setMilestones((prev) => prev.filter((m) => m.id !== id));
-    setToast("Milestone deleted");
   };
 
   const handleUploadDoc = (doc) =>
@@ -279,7 +255,6 @@ export default function ProjectManagement() {
     const pid = project.id;
     const team = teamOf(project, members);
     const pTasks = tasks.filter((t) => t.projectId === pid);
-    const pMilestones = milestones.filter((m) => m.projectId === pid);
     const pCommits = commits.filter((c) => c.projectId === pid);
     const pPRs = pullRequests.filter((p) => p.projectId === pid);
     const pDocs = docs.filter((d) => d.projectId === pid);
@@ -309,16 +284,6 @@ export default function ProjectManagement() {
           onMove={handleMoveTask}
         />
       );
-    } else if (tab === "milestones") {
-      content = (
-        <MilestonesTab
-          project={project}
-          milestones={pMilestones}
-          locked={locked}
-          onSave={handleSaveMilestone}
-          onDelete={handleDeleteMilestone}
-        />
-      );
     } else if (tab === "contributions") {
       content = (
         <ContributionsTab
@@ -345,7 +310,6 @@ export default function ProjectManagement() {
         <SubmissionTab
           project={project}
           tasks={pTasks}
-          milestones={pMilestones}
           docs={pDocs}
           uploaderName={student.fullName}
           onUpload={handleUploadDoc}
@@ -367,15 +331,14 @@ export default function ProjectManagement() {
 
   // Numbers for the stat cards (for the active project)
   let openTasks = 0;
-  let milestonesDone = 0;
-  let milestonesTotal = 0;
+  let totalCommits = 0;
+  let totalPRs = 0;
   let myShare = 0;
   if (project) {
     const pTasks = tasks.filter((t) => t.projectId === project.id);
     openTasks = pTasks.filter((t) => t.status !== "Completed").length;
-    const pm = milestones.filter((m) => m.projectId === project.id);
-    milestonesTotal = pm.length;
-    milestonesDone = pm.filter((m) => m.status === "Completed").length;
+    totalCommits = commits.filter((c) => c.projectId === project.id).length;
+    totalPRs = pullRequests.filter((p) => p.projectId === project.id).length;
     const mine = computeContributions({
       project,
       members,
@@ -420,10 +383,10 @@ export default function ProjectManagement() {
         </div>
         <div className="col-6 col-xl-3">
           <StatCard
-            icon="bi-flag"
-            label="Milestones"
-            value={`${milestonesDone}/${milestonesTotal}`}
-            sub="Completed"
+            icon="bi-git"
+            label="GitHub activity"
+            value={totalCommits}
+            sub={`${totalPRs} pull request${totalPRs === 1 ? "" : "s"}`}
             color="success"
           />
         </div>
