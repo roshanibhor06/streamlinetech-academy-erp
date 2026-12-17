@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import {
   LayoutDashboard as StudentDashboardIcon,
   UserRound as StudentProfileIcon,
@@ -28,7 +28,6 @@ import {
   BookOpen,
   Users,
   UserCheck,
-  MessageSquare,
   LogOut,
   X,
 } from "lucide-react";
