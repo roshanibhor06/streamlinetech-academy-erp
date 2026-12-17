@@ -6,7 +6,8 @@ import UsersRolesPage from './pages/UsersRolesPage';
 import ApprovalsPage from './pages/ApprovalsPage';
 import BranchOperationsPage from './pages/BranchOperationsPage';
 import AcademicsPage from './pages/AcademicsPage';
-import ComingSoonPage from './pages/ComingSoonPage';
+import OperationsPage from './pages/OperationsPage';
+import Footer from '../../components/layout/Footer';
 import { SUPER_ADMIN_NAV } from './superAdminNav';
 
 export default function SuperAdminApp({ user, onLogout }) {
@@ -43,10 +44,13 @@ export default function SuperAdminApp({ user, onLogout }) {
             <BranchOperationsPage />
           ) : activeModule === 'academics' ? (
             <AcademicsPage />
+          ) : ['admissions', 'batches', 'finance', 'industry', 'student-intelligence', 'communication', 'reports', 'audit', 'system-control'].includes(activeModule) ? (
+            <OperationsPage key={activeModule} moduleId={activeModule} />
           ) : (
-            <ComingSoonPage title={active?.label} />
+            <OperationsPage moduleId="reports" />
           )}
         </main>
+        <Footer />
       </div>
     </div>
   );
