@@ -109,6 +109,7 @@ export const TRAINER_NAV_ITEMS = [
     { id: 'trainer-courses', label: 'Courses & Batches', icon: BookOpen },
       { id: 'trainer-attendance', label: 'Attendance & Leave', icon: UserCheck },
         { id: 'trainer-lessons', label: 'Lessons & Syllabus', icon: BookOpen },
+          { id: 'trainer-assignments', label: 'Assignments & Assessments', icon: BookOpen },
   { id: 'trainer-payroll', label: 'My Salary & Payslips', icon: Wallet },
   { id: 'trainer-batches', label: 'Batches & Claims', icon: BookOpen },
 ];
