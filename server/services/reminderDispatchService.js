@@ -1,4 +1,4 @@
-import crypto from 'node:crypto';
+﻿import crypto from 'node:crypto';
 import dotenv from 'dotenv';
 import { sendMailWithAdapter } from './emailService.js';
 
@@ -51,27 +51,120 @@ export function isWithinQuietHours(nowDate, startStr = '21:00:00', endStr = '08:
 
 export function isWhatsAppConfigured() {
   dotenv.config({ override: true });
-  return Boolean(
+  const hasTwilio = Boolean(
+    (process.env.TWILIO_ACCOUNT_SID || '').trim() &&
+      (process.env.TWILIO_AUTH_TOKEN || '').trim()
+  );
+  const hasMeta = Boolean(
     (process.env.WHATSAPP_API_KEY || '').trim() &&
       (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim()
   );
+  return hasTwilio || hasMeta;
+}
+
+function extractReminderVariables(messageContent) {
+  const text = String(messageContent || '').replace(/\s+/g, ' ').trim();
+  const studentName = text.match(/^Hello\s+([^,]+),/i)?.[1]?.trim() || 'Student';
+  const amount = text.match(/(?:₹|INR\s*)[\d,]+(?:\.\d{2})?/i)?.[0]?.trim() || 'Pending Fee';
+  const dueDate =
+    text.match(/\b(\d{4}-\d{2}-\d{2}|\d{2}-\d{2}-\d{4})\b/)?.[1] || 'Upcoming Due Date';
+
+  return {
+    1: `${dueDate} (Fee Reminder: ${studentName})`,
+    2: `${amount} - Streamline Tech Academy`,
+  };
 }
 
 async function dispatchWhatsAppMessage({ recipient, messageContent }) {
   dotenv.config({ override: true });
-  const apiKey = (process.env.WHATSAPP_API_KEY || '').trim();
-  const phoneNumberId = (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim();
-  const templateName = (process.env.WHATSAPP_TEMPLATE_NAME || '').trim();
-  const normalizedPhone = normalizePhoneE164(recipient).replace(/^\+/, '');
 
-  if (!/^\d{10,15}$/.test(normalizedPhone)) {
+  const e164Phone = normalizePhoneE164(recipient);
+  if (!/^\+\d{10,15}$/.test(e164Phone)) {
     return {
       status: 'Failed',
-      providerName: 'meta_cloud',
+      providerName: 'twilio_whatsapp',
       providerRef: null,
       errorMessage: `Invalid WhatsApp phone number "${recipient}". Use E.164 format, e.g. +9198XXXXXXXX.`,
     };
   }
+
+  // 1. Send via Twilio WhatsApp Sandbox if Twilio credentials are present
+  const accountSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
+  const authToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
+  const rawFrom = (process.env.TWILIO_WHATSAPP_FROM || '+17372508034').trim();
+  const contentSid = (process.env.TWILIO_CONTENT_SID || '').trim();
+
+  if (accountSid && authToken) {
+    const fromWhatsApp = rawFrom.startsWith('whatsapp:') ? rawFrom : `whatsapp:${rawFrom}`;
+    const toWhatsApp = `whatsapp:${e164Phone}`;
+    const basicAuth = Buffer.from(`${accountSid}:${authToken}`).toString('base64');
+
+    const formParams = {
+      From: fromWhatsApp,
+      To: toWhatsApp,
+    };
+
+    if (contentSid) {
+      formParams.ContentSid = contentSid;
+      formParams.ContentVariables = JSON.stringify(extractReminderVariables(messageContent));
+    } else {
+      formParams.Body = messageContent;
+    }
+
+    const formBody = new URLSearchParams(formParams);
+
+    try {
+      const response = await fetch(
+        `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}/Messages.json`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Basic ${basicAuth}`,
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: formBody.toString(),
+        }
+      );
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.error_code) {
+        let friendlyError = data?.message || `Twilio WhatsApp API HTTP ${response.status}`;
+        if (data?.code === 63015) {
+          friendlyError = `Recipient ${e164Phone} is not linked to your Twilio Sandbox. Send "join twilio-trial" to ${rawFrom} on WhatsApp first.`;
+        } else if (data?.code === 21654 || /ContentSid/i.test(friendlyError)) {
+          friendlyError =
+            'Twilio Trial requires TWILIO_CONTENT_SID (HX...). Copy the ContentSid from Twilio Console -> Try out WhatsApp and add it to .env.';
+        }
+
+        return {
+          status: 'Failed',
+          providerName: 'twilio_whatsapp',
+          providerRef: null,
+          errorMessage: friendlyError,
+        };
+      }
+
+      return {
+        status: 'Delivered',
+        providerName: 'twilio_whatsapp',
+        providerRef: data.sid || `TW-WA-${Date.now()}`,
+        errorMessage: null,
+      };
+    } catch (err) {
+      return {
+        status: 'Failed',
+        providerName: 'twilio_whatsapp',
+        providerRef: null,
+        errorMessage: `Network error calling Twilio WhatsApp API: ${err?.message || 'Unknown error'}`,
+      };
+    }
+  }
+
+  // 2. Fallback to Meta Cloud API if WHATSAPP_API_KEY is configured instead
+  const apiKey = (process.env.WHATSAPP_API_KEY || '').trim();
+  const phoneNumberId = (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim();
+  const templateName = (process.env.WHATSAPP_TEMPLATE_NAME || '').trim();
+  const normalizedPhone = e164Phone.replace(/^\+/, '');
 
   const endpoint = `https://graph.facebook.com/v20.0/${encodeURIComponent(phoneNumberId)}/messages`;
   const payload = templateName

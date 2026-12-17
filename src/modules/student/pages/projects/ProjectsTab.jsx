@@ -359,7 +359,7 @@ export default function ProjectsTab({
         title="Delete this project?"
         message={
           toDelete
-            ? `"${toDelete.title}" and its tasks, milestones, commits and documents will be removed.`
+            ? `"${toDelete.title}" and its tasks, commits and documents will be removed.`
             : ""
         }
         onConfirm={async () => {

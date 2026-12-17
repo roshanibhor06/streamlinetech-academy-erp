@@ -237,12 +237,12 @@ export const achievements = [
   },
   {
     id: "ac5",
-    title: "Bug Hunter",
-    description: "Fix 3 real-world challenges.",
+    title: "Interview Ready",
+    description: "Complete 3 interview prep questions.",
     points: 150,
     earned: false,
     date: null,
-    icon: "bi-bug",
+    icon: "bi-chat-dots",
   },
   {
     id: "ac6",

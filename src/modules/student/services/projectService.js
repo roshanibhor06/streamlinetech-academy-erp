@@ -3,7 +3,6 @@ import {
   projects,
   teamMembers,
   projectTasks,
-  milestones,
   commits,
   pullRequests,
   projectDocuments,
@@ -21,9 +20,6 @@ export const getTeamMembers = () => getData("/projects/team", teamMembers);
 export const getTasks = () => getData("/projects/tasks", projectTasks);
 export const saveTask = (payload) =>
   sendData("post", "/projects/tasks", payload);
-export const getMilestones = () => getData("/projects/milestones", milestones);
-export const saveMilestone = (payload) =>
-  sendData("post", "/projects/milestones", payload);
 
 // GitHub data: today this is sample data. Later the backend can sync it from GitHub.
 export const getCommits = () => getData("/projects/commits", commits);
