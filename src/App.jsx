@@ -21,6 +21,7 @@ import {
 
 import Sidebar, {
   ADMIN_NAV_ITEMS,
+  BRANCH_OWNER_NAV_ITEMS,
   STUDENT_NAV_ITEMS,
   TRAINER_NAV_ITEMS,
   INDUSTRY_NAV_ITEMS,
@@ -30,7 +31,7 @@ import Footer from "./components/layout/Footer";
 import Toast from "./components/common/Toast";
 import AuthPage from "./components/auth/AuthPage";
 import SuperAdminApp from "./modules/super-admin/SuperAdminApp";
-import BranchOwnerApp from "./modules/branch-owner/BranchOwnerApp";
+import BranchOwnerPages from "./modules/branch-owner/BranchOwnerPages";
 
 import DashboardOverview from "./components/modules/DashboardOverview";
 import StudentFeeModule from "./components/modules/StudentFeeModule";
@@ -51,6 +52,7 @@ import TrainerAttendance from "./trainer/pages/Attendance";
 import TrainerLessons from "./trainer/pages/Lessons";
 
 function getDefaultModuleForRole(role) {
+  if (role === "Branch Owner") return "bo-dashboard";
   if (role === "Student") return "student-dashboard";
   if (role === "Trainer / Mentor") return "trainer-payroll";
   if (role === "Industry / Company") return "industry-dashboard";
@@ -143,8 +145,6 @@ export default function App() {
     initialSession ? getDefaultModuleForRole(initialSession.role) : "dashboard",
   );
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  // Branch Owner only: false = Branch Owner screens, true = Finance / Accounts screens.
-  const [ownerInFinance, setOwnerInFinance] = useState(false);
 
   // Core ERP Module States (React useState + Mock JSON)
   const [students, setStudents] = useState(INITIAL_STUDENTS);
@@ -247,7 +247,6 @@ export default function App() {
   const handleLogout = () => {
     persistSessionUser(null);
     setLoggedInUser(null);
-    setOwnerInFinance(false);
     setToast(null);
   };
 
@@ -859,24 +858,6 @@ export default function App() {
   if (loggedInUser.role === "Super Admin") {
     return <SuperAdminApp user={loggedInUser} onLogout={handleLogout} />;
   }
-  // Branch Owner opens the Branch Owner module first. Its "Finance & Fees" and "Accounts"
-  // menu items switch to the Finance screens below (ownerInFinance = true).
-  if (loggedInUser.role === "Branch Owner" && !ownerInFinance) {
-    return (
-      <BranchOwnerApp
-        user={loggedInUser}
-        onLogout={handleLogout}
-        onOpenFinance={() => {
-          setActiveModule("dashboard");
-          setOwnerInFinance(true);
-        }}
-        onOpenAccounts={() => {
-          setActiveModule("transactions");
-          setOwnerInFinance(true);
-        }}
-      />
-    );
-  }
 
   const pendingApprovalsCount = approvals.filter(
     (a) => a.status === "Pending",
@@ -884,14 +865,21 @@ export default function App() {
 
   const allNavItems = [
     ...ADMIN_NAV_ITEMS,
+    ...BRANCH_OWNER_NAV_ITEMS,
     ...STUDENT_NAV_ITEMS,
     ...TRAINER_NAV_ITEMS,
     ...INDUSTRY_NAV_ITEMS,
   ];
-  const activeNavMeta = allNavItems.find((n) => n.id === activeModule);
+  const roleNavItems =
+    currentRole === "Branch Owner" ? BRANCH_OWNER_NAV_ITEMS : allNavItems;
+  const activeNavMeta =
+    roleNavItems.find((n) => n.id === activeModule) ||
+    allNavItems.find((n) => n.id === activeModule);
   const pageTitle = activeNavMeta
     ? activeNavMeta.label
-    : "Dashboard & Overview";
+    : activeModule === "bo-exam"
+      ? "Examination"
+      : "Dashboard & Overview";
 
   return (
     <div className="flex min-h-screen bg-[#F3F6FB] text-[#142B4A]">
@@ -902,11 +890,6 @@ export default function App() {
         currentRole={currentRole}
         loggedInUser={loggedInUser}
         onLogout={handleLogout}
-        onBackToOwner={
-          currentRole === "Branch Owner"
-            ? () => setOwnerInFinance(false)
-            : undefined
-        }
         pendingApprovalsCount={pendingApprovalsCount}
         mobileOpen={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
@@ -924,7 +907,7 @@ export default function App() {
         />
 
         {/* Read-Only Banner for Branch Owner */}
-        {isReadOnly && (
+        {isReadOnly && !activeModule.startsWith("bo-") && (
           <div className="bg-[#8EC5F5]/30 border-b border-[#8EC5F5] px-6 py-2 text-xs font-semibold text-[#142B4A]">
             Read-Only Branch Owner Mode — Showing financial data filtered to{" "}
             <span className="underline">Pune Main</span>. Editing & approval
@@ -967,6 +950,12 @@ export default function App() {
               onPayCorporateInvoice={handlePayCorporateInvoice}
               onAddPlacementDrive={handleAddPlacementDrive}
               onNotify={showToast}
+            />
+          ) : currentRole === "Branch Owner" && activeModule.startsWith("bo-") ? (
+            <BranchOwnerPages
+              activeModule={activeModule}
+              onSelectModule={setActiveModule}
+              user={loggedInUser}
             />
           ) : (
             <>
