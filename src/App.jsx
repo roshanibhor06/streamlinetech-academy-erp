@@ -830,6 +830,8 @@ export default function App() {
               <TrainerDashboard />
             ) : activeModule === "trainer-students" ? (
               <TrainerStudents />
+                          ) : activeModule === 'trainer-courses' ? (
+              <TrainerCoursesBatches />
             ) : (
               <TrainerPortalView
                 employee={employees[0]}
