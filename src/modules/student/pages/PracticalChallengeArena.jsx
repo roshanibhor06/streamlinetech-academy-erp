@@ -6,36 +6,43 @@ import StatCard from "../components/common/StatCard";
 import Tabs from "../components/common/Tabs";
 import Toast from "../components/common/Toast";
 
-import ChallengesTab from "./arena/ChallengesTab";
-import CompetitionsTab from "./arena/CompetitionsTab";
+import CodingChallengeArena from "./arena/CodingChallengeArena";
 import LeaderboardTab from "./arena/LeaderboardTab";
 import AchievementsTab from "./arena/AchievementsTab";
 
+import { getLeaderboard, getAchievements } from "../services/challengeService";
 import {
-  getChallenges,
-  startChallenge,
-  submitChallenge,
-  getCompetitions,
-  registerForCompetition,
-  getLeaderboard,
-  getAchievements,
-} from "../services/challengeService";
+  getPublishedChallengesBySection,
+  getSavedSubmissionsBySection,
+  saveSectionSubmission,
+} from "../services/codingChallengeService";
+import { useStudent } from "../context/StudentContext";
 import { isEarned } from "../utils/arenaHelpers";
 
 const TABS = [
   { id: "coding", label: "Coding challenges", icon: "bi-code-slash" },
-  { id: "competitions", label: "Technical competitions", icon: "bi-trophy" },
   { id: "aptitude", label: "Aptitude challenges", icon: "bi-lightbulb" },
-  { id: "realworld", label: "Real-world problems", icon: "bi-tools" },
+  { id: "interview", label: "Interview prep", icon: "bi-chat-dots" },
   { id: "leaderboard", label: "Leaderboard", icon: "bi-bar-chart-steps" },
   { id: "achievements", label: "Achievements", icon: "bi-award" },
 ];
 
 export default function PracticalChallengeArena() {
+  const { student } = useStudent();
+  const studentId = student?.id || "STL-2026-0142";
+
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
-  const [challenges, setChallenges] = useState([]);
-  const [competitions, setCompetitions] = useState([]);
+  const [sectionChallenges, setSectionChallenges] = useState({
+    coding: [],
+    aptitude: [],
+    interview: [],
+  });
+  const [sectionSubmissions, setSectionSubmissions] = useState({
+    coding: [],
+    aptitude: [],
+    interview: [],
+  });
   const [leaderboard, setLeaderboard] = useState([]);
   const [achievements, setAchievements] = useState([]);
   const [tab, setTab] = useState("coding");
@@ -44,15 +51,20 @@ export default function PracticalChallengeArena() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      getChallenges(),
-      getCompetitions(),
+      getPublishedChallengesBySection("coding", studentId),
+      getPublishedChallengesBySection("aptitude", studentId),
+      getPublishedChallengesBySection("interview", studentId),
       getLeaderboard(),
       getAchievements(),
     ])
-      .then(([c, cp, l, a]) => {
+      .then(([coding, aptitude, interview, l, a]) => {
         if (!active) return;
-        setChallenges(c);
-        setCompetitions(cp);
+        setSectionChallenges({ coding, aptitude, interview });
+        setSectionSubmissions({
+          coding: getSavedSubmissionsBySection("coding", studentId),
+          aptitude: getSavedSubmissionsBySection("aptitude", studentId),
+          interview: getSavedSubmissionsBySection("interview", studentId),
+        });
         setLeaderboard(l);
         setAchievements(a);
         setLoaded(true);
@@ -61,62 +73,44 @@ export default function PracticalChallengeArena() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [studentId]);
 
-  const attempt = async (call, success) => {
-    try {
-      await call();
-      setToast(success);
-      return true;
-    } catch (err) {
-      setToast(`Action failed: ${err.message}`);
-      return false;
-    }
+  const handleSectionSubmission = (
+    section,
+    challenge,
+    submission,
+    nextStatus,
+  ) => {
+    const { submissions: updatedSubs, nextStatus: resolvedStatus } =
+      saveSectionSubmission(section, studentId, submission, nextStatus);
+
+    setSectionSubmissions((prev) => ({
+      ...prev,
+      [section]: updatedSubs,
+    }));
+    setSectionChallenges((prev) => ({
+      ...prev,
+      [section]: prev[section].map((c) => {
+        if (c.id !== challenge.id) return c;
+        const newlySolved =
+          submission.verdict === "Accepted" && c.status !== "Solved";
+        return {
+          ...c,
+          status: resolvedStatus,
+          lastAttemptDate: submission.timestamp.slice(0, 10),
+          completedNow: c.completedNow || newlySolved,
+        };
+      }),
+    }));
   };
 
-  const handleStart = (c) =>
-    attempt(async () => {
-      await startChallenge(c.id);
-      setChallenges((prev) =>
-        prev.map((x) => (x.id === c.id ? { ...x, status: "In Progress" } : x)),
-      );
-    }, `Started: ${c.title}`);
-
-  const handleSubmit = (c, payload) =>
-    attempt(async () => {
-      await submitChallenge(c.id, payload);
-      setChallenges((prev) =>
-        prev.map((x) =>
-          x.id === c.id ? { ...x, status: "Completed", completedNow: true } : x,
-        ),
-      );
-    }, `Challenge completed. +${c.points} points`);
-
-  const handleToggleCompetition = (c, register) =>
-    attempt(
-      async () => {
-        await registerForCompetition(c.id);
-        setCompetitions((prev) =>
-          prev.map((x) =>
-            x.id === c.id
-              ? {
-                  ...x,
-                  registered: register,
-                  participants: x.participants + (register ? 1 : -1),
-                }
-              : x,
-          ),
-        );
-      },
-      register ? `Registered for ${c.title}` : "Registration withdrawn",
-    );
-
-  if (error)
+  if (error) {
     return (
       <div className="alert alert-danger">
         Could not load the arena: {error}
       </div>
     );
+  }
 
   if (!loaded) {
     return (
@@ -126,11 +120,15 @@ export default function PracticalChallengeArena() {
     );
   }
 
-  // Points earned in this session are added to the leaderboard baseline.
-  const gained = challenges
+  const allChallenges = [
+    ...sectionChallenges.coding,
+    ...sectionChallenges.aptitude,
+    ...sectionChallenges.interview,
+  ];
+  const gained = allChallenges
     .filter((c) => c.completedNow)
     .reduce((s, c) => s + c.points, 0);
-  const solvedNow = challenges.filter((c) => c.completedNow).length;
+  const solvedNow = allChallenges.filter((c) => c.completedNow).length;
 
   const board = leaderboard
     .map((l) =>
@@ -144,37 +142,30 @@ export default function PracticalChallengeArena() {
 
   const ctx = {
     rank: me ? me.rank : board.length,
-    realWorldDone: challenges.filter(
-      (c) => c.category === "Real-world" && c.status === "Completed",
+    interviewDone: sectionChallenges.interview.filter(
+      (c) => c.status === "Solved",
     ).length,
   };
   const earnedBadges = achievements.filter((a) => isEarned(a, ctx));
   const achievementPoints = earnedBadges.reduce((s, a) => s + a.points, 0);
-  const completed = challenges.filter((c) => c.status === "Completed").length;
-  const registered = competitions.filter(
-    (c) => c.status === "Upcoming" && c.registered,
-  ).length;
+  const completed = allChallenges.filter((c) => c.status === "Solved").length;
+  const totalChallengesCount = allChallenges.length;
 
-  const countFor = (cat) => challenges.filter((c) => c.category === cat).length;
   const tabsWithCounts = TABS.map((t) => {
-    if (t.id === "coding") return { ...t, count: countFor("Coding") };
-    if (t.id === "aptitude") return { ...t, count: countFor("Aptitude") };
-    if (t.id === "realworld") return { ...t, count: countFor("Real-world") };
-    if (t.id === "competitions") return { ...t, count: competitions.length };
+    if (t.id === "coding")
+      return { ...t, count: sectionChallenges.coding.length };
+    if (t.id === "aptitude")
+      return { ...t, count: sectionChallenges.aptitude.length };
+    if (t.id === "interview")
+      return { ...t, count: sectionChallenges.interview.length };
     return t;
   });
-
-  const challengeProps = {
-    challenges,
-    onStart: handleStart,
-    onSubmit: handleSubmit,
-  };
 
   return (
     <>
       <PageHeader
         title="Practical Challenge Arena"
-        subtitle="Solve challenges, join competitions, climb the leaderboard and earn achievements."
+        subtitle="Solve challenges, climb the leaderboard and earn achievements."
       />
 
       <MockDataBanner />
@@ -206,8 +197,8 @@ export default function PracticalChallengeArena() {
           <StatCard
             icon="bi-check2-circle"
             label="Challenges done"
-            value={`${completed}/${challenges.length}`}
-            sub={`${registered} competition(s) registered`}
+            value={`${completed}/${totalChallengesCount}`}
+            sub={`${Math.max(0, totalChallengesCount - completed)} remaining`}
             color="success"
           />
         </div>
@@ -225,39 +216,36 @@ export default function PracticalChallengeArena() {
       <Tabs tabs={tabsWithCounts} active={tab} onChange={setTab} />
 
       {tab === "coding" && (
-        <ChallengesTab
-          category="Coding"
+        <CodingChallengeArena
+          section="coding"
           heading="Coding challenges"
-          {...challengeProps}
+          challenges={sectionChallenges.coding}
+          submissions={sectionSubmissions.coding}
+          studentId={studentId}
+          onSubmissionRecorded={handleSectionSubmission}
+          notify={setToast}
         />
-      )}
-      {tab === "competitions" && (
-        <>
-          <CompetitionsTab
-            competitions={competitions}
-            onToggle={handleToggleCompetition}
-          />
-          <div className="mt-4">
-            <ChallengesTab
-              category="Technical"
-              heading="Technical challenges"
-              {...challengeProps}
-            />
-          </div>
-        </>
       )}
       {tab === "aptitude" && (
-        <ChallengesTab
-          category="Aptitude"
+        <CodingChallengeArena
+          section="aptitude"
           heading="Aptitude challenges"
-          {...challengeProps}
+          challenges={sectionChallenges.aptitude}
+          submissions={sectionSubmissions.aptitude}
+          studentId={studentId}
+          onSubmissionRecorded={handleSectionSubmission}
+          notify={setToast}
         />
       )}
-      {tab === "realworld" && (
-        <ChallengesTab
-          category="Real-world"
-          heading="Real-world problem solving"
-          {...challengeProps}
+      {tab === "interview" && (
+        <CodingChallengeArena
+          section="interview"
+          heading="Interview prep"
+          challenges={sectionChallenges.interview}
+          submissions={sectionSubmissions.interview}
+          studentId={studentId}
+          onSubmissionRecorded={handleSectionSubmission}
+          notify={setToast}
         />
       )}
       {tab === "leaderboard" && <LeaderboardTab board={board} />}

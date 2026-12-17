@@ -12,17 +12,27 @@ import FormModal from "../components/common/FormModal";
 import FileUpload from "../components/common/FileUpload";
 import EmptyState from "../components/common/EmptyState";
 import Toast from "../components/common/Toast";
-import ProgressRing from "../components/charts/ProgressRing";
 import BarChart from "../components/charts/BarChart";
 
 import {
   getAssignments,
   submitAssignment,
   getOnlineTests,
-  getQuizzes,
-  submitQuiz,
   getMarksAndFeedback,
+  syncDeclaredExamResults,
+  recordDeclaredExamResult,
+  mergeTestsWithSyncedResults,
+  mergeMarksWithSyncedResults,
 } from "../services/assignmentService";
+import {
+  getExamPortalConfig,
+  saveExamPortalConfig,
+  resetExamPortalConfig,
+  getExamPortalOrigin,
+  buildExamLaunchUrl,
+  clearSyncedExamResults,
+} from "../config/examPortal";
+import { useStudent } from "../context/StudentContext";
 import { daysUntil, formatDate, formatFileSize } from "../utils/formatters";
 import { downloadCSV } from "../utils/downloads";
 
@@ -30,11 +40,8 @@ const TABS = [
   { id: "assignments", label: "Assignment list", icon: "bi-clipboard-check" },
   { id: "submission", label: "Assignment submission", icon: "bi-upload" },
   { id: "tests", label: "Online tests", icon: "bi-laptop" },
-  { id: "quizzes", label: "Quiz participation", icon: "bi-patch-question" },
-  { id: "marks", label: "Marks & feedback", icon: "bi-award" },
+  { id: "marks", label: "Marks", icon: "bi-award" },
 ];
-
-const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
 /* ---------- helpers ---------- */
 const pad = (n) => String(n).padStart(2, "0");
@@ -465,12 +472,37 @@ function SubmissionTab({ items, selectedId, setSelectedId, onSubmit }) {
 }
 
 /* ---------------- Tab 3: Online tests ---------------- */
-function TestsTab({ tests, notify }) {
+function TestsTab({
+  tests,
+  student,
+  portalConfig,
+  onSavePortalConfig,
+  onResetPortalConfig,
+  onSyncResults,
+  syncing,
+  onSimulateResult,
+  onResetSynced,
+  onViewMarks,
+  notify,
+}) {
   const [viewingId, setViewingId] = useState(null);
+  const [configOpen, setConfigOpen] = useState(false);
+  const [portalInput, setPortalInput] = useState(portalConfig.portalUrl || "");
+  const [apiInput, setApiInput] = useState(portalConfig.apiUrl || "");
+  const [configError, setConfigError] = useState("");
+  const [pendingExam, setPendingExam] = useState(null);
+  const [simScore, setSimScore] = useState("");
+  const [simFeedback, setSimFeedback] = useState("");
+
   const viewing = tests.find((t) => t.id === viewingId);
+  const hasSyncedPreview = tests.some(
+    (t) =>
+      t.resultStatus === "Result Declared" &&
+      (t.id === "ot3" || t.id === "ot4" || String(t.id).startsWith("ext-")),
+  );
 
   const upcoming = tests
-    .filter((t) => t.status === "Upcoming")
+    .filter((t) => t.status === "Upcoming" || t.status === "Awaiting Result")
     .sort((a, b) => a.date.localeCompare(b.date));
 
   const rows = tests.map((t) => ({
@@ -480,9 +512,54 @@ function TestsTab({ tests, notify }) {
 
   const countdown = (date) => {
     const d = daysUntil(date);
+    if (d < 0) return "Window passed";
     if (d === 0) return "Today";
     if (d === 1) return "Tomorrow";
     return `In ${d} days`;
+  };
+
+  const openPortalConfig = () => {
+    setPortalInput(portalConfig.portalUrl || "");
+    setApiInput(portalConfig.apiUrl || "");
+    setConfigError("");
+    setConfigOpen(true);
+  };
+
+  const handleSaveConfig = (e) => {
+    e.preventDefault();
+    try {
+      onSavePortalConfig({ portalUrl: portalInput, apiUrl: apiInput });
+      setConfigOpen(false);
+    } catch (err) {
+      setConfigError(err.message || "Enter a valid http:// or https:// URL.");
+    }
+  };
+
+  const handleLaunchExam = (test) => {
+    setViewingId(null);
+    if (portalConfig.isPortalConfigured) {
+      const launchUrl = buildExamLaunchUrl(test, student);
+      window.open(launchUrl, "_blank");
+      notify(
+        `Opened ${test.title} on the Online Examination Portal (${test.examCode}).`,
+      );
+      return;
+    }
+
+    setPendingExam(test);
+    setSimScore(String(Math.round(test.maxMarks * 0.84)));
+    setSimFeedback("Evaluated via Online Examination Portal integration preview.");
+  };
+
+  const handleSimulateSubmit = (e) => {
+    e.preventDefault();
+    if (!pendingExam) return;
+    const numeric = Math.max(
+      0,
+      Math.min(pendingExam.maxMarks, Number(simScore) || 0),
+    );
+    onSimulateResult(pendingExam, numeric, simFeedback.trim());
+    setPendingExam(null);
   };
 
   const columns = [
@@ -495,7 +572,10 @@ function TestsTab({ tests, notify }) {
           <div className="fw-semibold" style={{ color: "var(--navy)" }}>
             {r.title}
           </div>
-          <div className="small text-muted">{r.course}</div>
+          <div className="small text-muted">
+            {r.course}
+            {r.examCode ? ` · ${r.examCode}` : ""}
+          </div>
         </div>
       ),
     },
@@ -506,11 +586,17 @@ function TestsTab({ tests, notify }) {
       render: (r) => formatDate(r.date),
     },
     { key: "duration", label: "Duration", render: (r) => `${r.duration} min` },
-    { key: "questions", label: "Questions" },
     {
       key: "status",
       label: "Status",
-      render: (r) => <StatusBadge status={r.status} />,
+      render: (r) => (
+        <div className="d-flex flex-wrap gap-1 align-items-center">
+          <StatusBadge status={r.status} />
+          {r.resultStatus && r.resultStatus !== "Not Attempted" && (
+            <StatusBadge status={r.resultStatus} />
+          )}
+        </div>
+      ),
     },
     {
       key: "score",
@@ -523,6 +609,73 @@ function TestsTab({ tests, notify }) {
 
   return (
     <>
+      <div className="card mb-4">
+        <div className="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+          <div>
+            <div className="d-flex align-items-center gap-2 mb-1">
+              <span className="fw-semibold" style={{ color: "var(--navy)" }}>
+                <i className="bi bi-box-arrow-up-right me-2 text-primary" />
+                External Online Examination Portal
+              </span>
+              <StatusBadge
+                status={
+                  portalConfig.isPortalConfigured
+                    ? "Connected"
+                    : "Under Development"
+                }
+              />
+            </div>
+            <div className="small text-muted">
+              {portalConfig.isPortalConfigured ? (
+                <>
+                  Tests launch on{" "}
+                  <span className="fw-semibold">{portalConfig.portalUrl}</span>{" "}
+                  and declared results sync into Marks.
+                </>
+              ) : (
+                <>
+                  Tests are hosted on the separate Online Examination website
+                  (currently under development). Integration hooks (
+                  <code>VITE_EXAM_URL</code>, <code>VITE_EXAM_API_URL</code>, and{" "}
+                  <code>postMessage</code> sync) are ready for when the portal
+                  is completed.
+                </>
+              )}
+            </div>
+          </div>
+          <div className="d-flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn btn-outline-primary btn-sm"
+              onClick={openPortalConfig}
+            >
+              <i className="bi bi-gear me-1" />
+              {portalConfig.isPortalConfigured
+                ? "Portal settings"
+                : "Configure Exam URL"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={onSyncResults}
+              disabled={syncing}
+            >
+              <i className="bi bi-arrow-repeat me-1" />
+              {syncing ? "Syncing..." : "Sync declared results"}
+            </button>
+            {hasSyncedPreview && (
+              <button
+                type="button"
+                className="btn btn-outline-secondary btn-sm"
+                onClick={onResetSynced}
+              >
+                Reset synced preview
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
       <div className="mb-2 fw-semibold" style={{ color: "var(--navy)" }}>
         Upcoming tests
       </div>
@@ -536,51 +689,70 @@ function TestsTab({ tests, notify }) {
         </div>
       ) : (
         <div className="row g-3 mb-4">
-          {upcoming.map((t) => (
-            <div className="col-md-6" key={t.id}>
-              <div className="card test-card">
-                <div className="card-body">
-                  <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
-                    <div>
-                      <div
-                        className="fw-semibold"
-                        style={{ color: "var(--navy)" }}
-                      >
-                        {t.title}
+          {upcoming.map((t) => {
+            const isToday = daysUntil(t.date) === 0;
+            return (
+              <div className="col-md-6" key={t.id}>
+                <div className="card test-card">
+                  <div className="card-body">
+                    <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                      <div>
+                        <div
+                          className="fw-semibold"
+                          style={{ color: "var(--navy)" }}
+                        >
+                          {t.title}
+                        </div>
+                        <div className="small text-muted">
+                          {t.course} · {t.examCode}
+                        </div>
                       </div>
-                      <div className="small text-muted">{t.course}</div>
+                      <span className="test-countdown">
+                        {countdown(t.date)}
+                      </span>
                     </div>
-                    <span className="test-countdown">{countdown(t.date)}</span>
+                    <div className="test-facts mb-3">
+                      <span>
+                        <i className="bi bi-calendar3" />
+                        {formatDate(t.date)}
+                      </span>
+                      <span>
+                        <i className="bi bi-clock" />
+                        {t.duration} min
+                      </span>
+                      <span>
+                        <i className="bi bi-list-ol" />
+                        {t.questions} questions
+                      </span>
+                      <span>
+                        <i className="bi bi-trophy" />
+                        {t.maxMarks} marks
+                      </span>
+                    </div>
+                    <div className="d-flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className="btn btn-outline-primary btn-sm"
+                        onClick={() => setViewingId(t.id)}
+                      >
+                        View instructions
+                      </button>
+                      {isToday && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => handleLaunchExam(t)}
+                        >
+                          <i className="bi bi-box-arrow-up-right me-1" />
+                          Open on Exam Portal
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="test-facts mb-3">
-                    <span>
-                      <i className="bi bi-calendar3" />
-                      {formatDate(t.date)}
-                    </span>
-                    <span>
-                      <i className="bi bi-clock" />
-                      {t.duration} min
-                    </span>
-                    <span>
-                      <i className="bi bi-list-ol" />
-                      {t.questions} questions
-                    </span>
-                    <span>
-                      <i className="bi bi-trophy" />
-                      {t.maxMarks} marks
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-outline-primary btn-sm"
-                    onClick={() => setViewingId(t.id)}
-                  >
-                    View instructions
-                  </button>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -590,17 +762,39 @@ function TestsTab({ tests, notify }) {
           <DataTable
             columns={columns}
             data={rows}
-            searchKeys={["title", "course"]}
+            searchKeys={["title", "course", "examCode"]}
             filters={[
               {
                 key: "status",
                 label: "Status",
-                options: ["Upcoming", "Completed"],
+                options: ["Upcoming", "Awaiting Result", "Completed"],
               },
             ]}
             pageSize={6}
             emptyTitle="No tests"
             emptyText="No tests match your search."
+            actions={(row) => (
+              <div className="row-actions">
+                <button
+                  type="button"
+                  className="action-btn"
+                  onClick={() => setViewingId(row.id)}
+                  aria-label="View test instructions"
+                >
+                  <i className="bi bi-eye" />
+                </button>
+                {row.resultStatus === "Result Declared" && (
+                  <button
+                    type="button"
+                    className="action-btn"
+                    onClick={onViewMarks}
+                    aria-label="View result in Marks"
+                  >
+                    <i className="bi bi-award" />
+                  </button>
+                )}
+              </div>
+            )}
           />
         </div>
       </div>
@@ -614,36 +808,74 @@ function TestsTab({ tests, notify }) {
         {viewing && (
           <>
             <h5 className="mb-1">{viewing.title}</h5>
-            <div className="text-muted mb-3">{viewing.course}</div>
+            <div className="text-muted mb-3">
+              {viewing.course} · {viewing.examCode}
+            </div>
 
             <div className="info-grid mb-3">
               <Info label="Date" value={formatDate(viewing.date)} />
               <Info label="Duration" value={`${viewing.duration} minutes`} />
               <Info label="Questions" value={viewing.questions} />
               <Info label="Maximum marks" value={viewing.maxMarks} />
+              <Info
+                label="Result status"
+                value={viewing.resultStatus || "Not Attempted"}
+              />
+              <Info
+                label="Exam platform"
+                value={
+                  portalConfig.isPortalConfigured
+                    ? "Online Examination Portal"
+                    : "Exam Portal (Under Development)"
+                }
+              />
             </div>
 
             <ul className="rule-list mb-3">
+              <li>
+                This test opens in the separate Online Examination website with
+                your student ID and exam code.
+              </li>
               <li>The test can be started only on the scheduled date.</li>
               <li>You get one attempt. The timer cannot be paused.</li>
               <li>
-                Use a stable internet connection and do not refresh the page.
+                Once results are declared on the Examination Portal, your marks
+                and results update here automatically.
               </li>
-              <li>The test is submitted automatically when time runs out.</li>
             </ul>
 
-            {daysUntil(viewing.date) === 0 ? (
+            {viewing.score !== null ? (
+              <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 rounded bg-light">
+                <div>
+                  <div className="fw-semibold" style={{ color: "var(--navy)" }}>
+                    Score: {viewing.score}/{viewing.maxMarks} (
+                    {percentOf(viewing.score, viewing.maxMarks)}%)
+                  </div>
+                  <div className="small text-muted">
+                    {viewing.feedback || "Result declared on Examination Portal."}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-outline-primary btn-sm"
+                  onClick={() => {
+                    setViewingId(null);
+                    onViewMarks();
+                  }}
+                >
+                  Open Marks
+                </button>
+              </div>
+            ) : daysUntil(viewing.date) === 0 ? (
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={() => {
-                  setViewingId(null);
-                  notify(
-                    "The online test engine will be connected with the backend.",
-                  );
-                }}
+                onClick={() => handleLaunchExam(viewing)}
               >
-                Start test
+                <i className="bi bi-box-arrow-up-right me-1" />
+                {portalConfig.isPortalConfigured
+                  ? "Open on Exam Portal"
+                  : "Launch Exam Portal (Integration Preview)"}
               </button>
             ) : (
               <div className="small text-muted">
@@ -654,269 +886,158 @@ function TestsTab({ tests, notify }) {
           </>
         )}
       </FormModal>
+
+      <FormModal
+        show={configOpen}
+        title="Online Examination Portal Configuration"
+        onClose={() => setConfigOpen(false)}
+        hideFooter
+      >
+        <form onSubmit={handleSaveConfig}>
+          <div className="alert alert-info small mb-3">
+            The separate Online Examination website is under development. When
+            ready, set <code>VITE_EXAM_URL</code> and{" "}
+            <code>VITE_EXAM_API_URL</code> in <code>.env</code>, or test with
+            a local/staging URL below.
+          </div>
+          <FormField label="Examination Website URL (VITE_EXAM_URL)">
+            <input
+              type="url"
+              className="form-control"
+              placeholder="e.g. http://localhost:5174"
+              value={portalInput}
+              onChange={(e) => setPortalInput(e.target.value)}
+            />
+          </FormField>
+          <FormField label="Examination Results API URL (VITE_EXAM_API_URL)">
+            <input
+              type="url"
+              className="form-control"
+              placeholder="e.g. http://localhost:5000/api/exam"
+              value={apiInput}
+              onChange={(e) => setApiInput(e.target.value)}
+            />
+          </FormField>
+          {configError && (
+            <div className="text-danger small mb-3">{configError}</div>
+          )}
+          <div className="d-flex flex-wrap justify-content-between gap-2 mt-3">
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-sm"
+              onClick={() => {
+                onResetPortalConfig();
+                setConfigOpen(false);
+              }}
+            >
+              Clear &amp; mark under development
+            </button>
+            <div className="d-flex gap-2">
+              <button
+                type="button"
+                className="btn btn-outline-secondary"
+                onClick={() => setConfigOpen(false)}
+              >
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary">
+                Save portal URLs
+              </button>
+            </div>
+          </div>
+        </form>
+      </FormModal>
+
+      <FormModal
+        show={!!pendingExam}
+        title="Examination Portal Under Development"
+        onClose={() => setPendingExam(null)}
+        hideFooter
+      >
+        {pendingExam && (
+          <>
+            <div className="alert alert-warning small mb-3">
+              <strong>Portal status:</strong> The external Online Examination
+              website is currently under development and no live{" "}
+              <code>VITE_EXAM_URL</code> is connected yet.
+            </div>
+
+            <div className="mb-3">
+              <div className="small text-muted mb-1">
+                Generated deep-link payload for{" "}
+                <strong>{pendingExam.title}</strong>:
+              </div>
+              <div className="p-2 rounded bg-light small text-break font-monospace">
+                {buildExamLaunchUrl(pendingExam, student)}
+              </div>
+            </div>
+
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <span className="small text-muted">
+                Already running the exam site locally?
+              </span>
+              <button
+                type="button"
+                className="btn btn-outline-primary btn-sm"
+                onClick={() => {
+                  setPendingExam(null);
+                  openPortalConfig();
+                }}
+              >
+                Configure Exam URL
+              </button>
+            </div>
+
+            <hr />
+
+            <form onSubmit={handleSimulateSubmit}>
+              <div className="fw-semibold mb-1" style={{ color: "var(--navy)" }}>
+                Integration Preview: Simulate Declared Result
+              </div>
+              <div className="small text-muted mb-3">
+                Preview how marks declared on the Examination Website update
+                this test and automatically reflect in <strong>Marks</strong>.
+              </div>
+              <FormField label={`Declared score (out of ${pendingExam.maxMarks})`}>
+                <input
+                  type="number"
+                  min={0}
+                  max={pendingExam.maxMarks}
+                  className="form-control"
+                  value={simScore}
+                  onChange={(e) => setSimScore(e.target.value)}
+                  required
+                />
+              </FormField>
+              <FormField label="Examiner feedback">
+                <input
+                  type="text"
+                  className="form-control"
+                  value={simFeedback}
+                  onChange={(e) => setSimFeedback(e.target.value)}
+                />
+              </FormField>
+              <div className="d-flex justify-content-end gap-2 mt-3">
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary"
+                  onClick={() => setPendingExam(null)}
+                >
+                  Close
+                </button>
+                <button type="submit" className="btn btn-primary">
+                  Declare result &amp; update Marks
+                </button>
+              </div>
+            </form>
+          </>
+        )}
+      </FormModal>
     </>
   );
 }
 
-/* ---------------- Tab 4: Quiz participation ---------------- */
-function QuizTaker({ quiz, onFinish, onExit }) {
-  const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState({});
-  const [result, setResult] = useState(null);
-  const [confirm, setConfirm] = useState(false);
-  const [saving, setSaving] = useState(false);
-
-  const questions = quiz.questions;
-  const q = questions[index];
-  const answered = Object.keys(answers).length;
-  const unanswered = questions.length - answered;
-
-  const finish = async () => {
-    setSaving(true);
-    const score = questions.filter((x) => answers[x.id] === x.answer).length;
-    const ok = await onFinish(quiz, answers, score);
-    setSaving(false);
-    setConfirm(false);
-    if (ok) setResult({ score, total: questions.length });
-  };
-
-  /* ----- Result view ----- */
-  if (result) {
-    const percent = percentOf(result.score, result.total);
-    return (
-      <div className="card">
-        <div className="card-header">Quiz result · {quiz.title}</div>
-        <div className="card-body">
-          <div className="quiz-result">
-            <ProgressRing
-              value={percent}
-              size={130}
-              stroke={12}
-              color={percent >= 50 ? "#2e9e6b" : "#d9534f"}
-            />
-            <h4 className="mt-3 mb-1">
-              You scored {result.score} out of {result.total}
-            </h4>
-            <div className="text-muted">
-              Grade {gradeOf(percent)}. This result was added to Marks &
-              feedback.
-            </div>
-          </div>
-
-          <div className="fw-semibold mb-2" style={{ color: "var(--navy)" }}>
-            Answer review
-          </div>
-          {questions.map((x, i) => {
-            const mine = answers[x.id];
-            const ok = mine === x.answer;
-            return (
-              <div className={`review-item ${ok ? "ok" : "bad"}`} key={x.id}>
-                <div className="fw-semibold mb-1">
-                  {i + 1}. {x.text}
-                </div>
-                <div className="small">
-                  Your answer:{" "}
-                  <strong className={ok ? "text-success" : "text-danger"}>
-                    {mine !== undefined ? x.options[mine] : "Not answered"}
-                  </strong>
-                </div>
-                {!ok && (
-                  <div className="small">
-                    Correct answer:{" "}
-                    <strong className="text-success">
-                      {x.options[x.answer]}
-                    </strong>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-
-          <button
-            type="button"
-            className="btn btn-primary mt-2"
-            onClick={onExit}
-          >
-            Back to quizzes
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  /* ----- Question view ----- */
-  return (
-    <div className="card">
-      <div className="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <span>{quiz.title}</span>
-        <button
-          type="button"
-          className="btn btn-outline-secondary btn-sm"
-          onClick={onExit}
-        >
-          Exit quiz
-        </button>
-      </div>
-      <div className="card-body">
-        <div className="mb-3">
-          <ProgressBar
-            label={`Question ${index + 1} of ${questions.length} · ${answered} answered`}
-            value={percentOf(answered, questions.length)}
-            showValue={false}
-          />
-        </div>
-
-        <div className="quiz-question">{q.text}</div>
-
-        {q.options.map((opt, i) => (
-          <button
-            type="button"
-            key={opt}
-            className={`quiz-option ${answers[q.id] === i ? "selected" : ""}`}
-            onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: i }))}
-          >
-            <span className="quiz-letter">{LETTERS[i]}</span>
-            <span>{opt}</span>
-          </button>
-        ))}
-
-        <div className="d-flex justify-content-between align-items-center flex-wrap gap-3 mt-4">
-          <div className="quiz-dots">
-            {questions.map((x, i) => (
-              <button
-                type="button"
-                key={x.id}
-                className={`quiz-dot ${i === index ? "current" : answers[x.id] !== undefined ? "answered" : ""}`}
-                onClick={() => setIndex(i)}
-                aria-label={`Go to question ${i + 1}`}
-              >
-                {i + 1}
-              </button>
-            ))}
-          </div>
-
-          <div className="d-flex gap-2">
-            <button
-              type="button"
-              className="btn btn-outline-secondary"
-              disabled={index === 0}
-              onClick={() => setIndex(index - 1)}
-            >
-              Previous
-            </button>
-            {index < questions.length - 1 ? (
-              <button
-                type="button"
-                className="btn btn-outline-primary"
-                onClick={() => setIndex(index + 1)}
-              >
-                Next
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setConfirm(true)}
-            >
-              Submit quiz
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <FormModal
-        show={confirm}
-        title="Submit quiz?"
-        size="sm"
-        onClose={() => setConfirm(false)}
-        onSubmit={finish}
-        submitLabel={saving ? "Submitting..." : "Yes, submit"}
-      >
-        <p className="mb-0">
-          {unanswered > 0
-            ? `You have ${unanswered} unanswered question${unanswered === 1 ? "" : "s"}. They will be marked wrong.`
-            : "You have answered every question."}{" "}
-          You cannot retake this quiz after submitting.
-        </p>
-      </FormModal>
-    </div>
-  );
-}
-
-function QuizzesTab({ quizzes, onFinish }) {
-  const [activeId, setActiveId] = useState(null);
-  const active = quizzes.find((q) => q.id === activeId);
-
-  if (active) {
-    return (
-      <QuizTaker
-        quiz={active}
-        onFinish={onFinish}
-        onExit={() => setActiveId(null)}
-      />
-    );
-  }
-
-  return (
-    <div className="row g-3">
-      {quizzes.map((q) => {
-        const total = q.questions.length || q.totalQuestions || 0;
-        const done = q.status === "Completed";
-        return (
-          <div className="col-md-6 col-xl-4" key={q.id}>
-            <div className="card test-card">
-              <div className="card-body">
-                <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
-                  <div>
-                    <div
-                      className="fw-semibold"
-                      style={{ color: "var(--navy)" }}
-                    >
-                      {q.title}
-                    </div>
-                    <div className="small text-muted">{q.course}</div>
-                  </div>
-                  <StatusBadge status={q.status} />
-                </div>
-
-                <div className="test-facts mb-3">
-                  <span>
-                    <i className="bi bi-list-ol" />
-                    {total} questions
-                  </span>
-                  {done && (
-                    <span>
-                      <i className="bi bi-trophy" />
-                      Score {q.score}/{total}
-                    </span>
-                  )}
-                </div>
-
-                {done ? (
-                  <ProgressBar
-                    label="Result"
-                    value={percentOf(q.score, total)}
-                    color="success"
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => setActiveId(q.id)}
-                  >
-                    <i className="bi bi-play-fill me-1" /> Start quiz
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/* ---------------- Tab 5: Marks & feedback ---------------- */
+/* ---------------- Tab 4: Marks ---------------- */
 function MarksTab({ marks }) {
   const [viewingId, setViewingId] = useState(null);
 
@@ -935,7 +1056,7 @@ function MarksTab({ marks }) {
     null,
   );
 
-  const byType = ["Assignment", "Test", "Quiz"]
+  const byType = ["Assignment", "Test"]
     .map((type) => {
       const list = rows.filter((r) => r.type === type);
       return {
@@ -957,7 +1078,11 @@ function MarksTab({ marks }) {
           <div className="fw-semibold" style={{ color: "var(--navy)" }}>
             {r.title}
           </div>
-          <div className="small text-muted">{r.course}</div>
+          <div className="small text-muted">
+            {r.course}
+            {r.examCode ? ` · ${r.examCode}` : ""}
+            {r.source === "Online Examination Portal" ? " · Exam Portal" : ""}
+          </div>
         </div>
       ),
     },
@@ -990,7 +1115,7 @@ function MarksTab({ marks }) {
   ];
 
   const exportCsv = () =>
-    downloadCSV("marks-and-feedback.csv", rows, [
+    downloadCSV("marks.csv", rows, [
       { key: "title", label: "Item" },
       { key: "type", label: "Type" },
       { key: "course", label: "Course" },
@@ -998,7 +1123,7 @@ function MarksTab({ marks }) {
       { key: "maxMarks", label: "Maximum" },
       { key: "percent", label: "Percent" },
       { key: "grade", label: "Grade" },
-      { key: "feedback", label: "Feedback" },
+      { key: "feedback", label: "Remarks" },
       { key: "evaluatedBy", label: "Evaluated by" },
       { key: "date", label: "Date" },
     ]);
@@ -1047,7 +1172,7 @@ function MarksTab({ marks }) {
                 icon="bi-journal-check"
                 label="Evaluated items"
                 value={rows.length}
-                sub="Assignments, tests, quizzes"
+                sub="Assignments & online tests"
                 color="navy"
               />
             </div>
@@ -1073,7 +1198,7 @@ function MarksTab({ marks }) {
       </div>
 
       <div className="card">
-        <div className="card-header">Marks & feedback</div>
+        <div className="card-header">Marks</div>
         <div className="card-body">
           <DataTable
             columns={columns}
@@ -1083,7 +1208,7 @@ function MarksTab({ marks }) {
               {
                 key: "type",
                 label: "Type",
-                options: ["Assignment", "Test", "Quiz"],
+                options: ["Assignment", "Test"],
               },
               { key: "course", label: "Course", options: courses },
             ]}
@@ -1105,9 +1230,9 @@ function MarksTab({ marks }) {
                   type="button"
                   className="action-btn"
                   onClick={() => setViewingId(row.id)}
-                  aria-label="View feedback"
+                  aria-label="View result"
                 >
-                  <i className="bi bi-chat-left-text" />
+                  <i className="bi bi-eye" />
                 </button>
               </div>
             )}
@@ -1117,7 +1242,7 @@ function MarksTab({ marks }) {
 
       <FormModal
         show={!!viewing}
-        title="Marks and feedback"
+        title="Result details"
         onClose={() => setViewingId(null)}
         hideFooter
       >
@@ -1142,12 +1267,18 @@ function MarksTab({ marks }) {
               </div>
               <Info label="Evaluated by" value={viewing.evaluatedBy} />
               <Info label="Date" value={formatDate(viewing.date)} />
+              {viewing.examCode && (
+                <Info label="Exam code" value={viewing.examCode} />
+              )}
+              {viewing.source && (
+                <Info label="Result source" value={viewing.source} />
+              )}
             </div>
             <div className="p-3 rounded" style={{ background: "var(--bg)" }}>
               <div className="small text-muted text-uppercase mb-1">
-                Trainer feedback
+                Evaluation remarks
               </div>
-              <div>{viewing.feedback || "No feedback provided."}</div>
+              <div>{viewing.feedback || "No remarks provided."}</div>
             </div>
           </>
         )}
@@ -1158,29 +1289,31 @@ function MarksTab({ marks }) {
 
 /* ---------------- Page ---------------- */
 export default function AssignmentManagement() {
+  const { student } = useStudent();
+  const studentId = student?.id || "STL-2026-0142";
+
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [assignments, setAssignments] = useState([]);
   const [tests, setTests] = useState([]);
-  const [quizzes, setQuizzes] = useState([]);
   const [marks, setMarks] = useState([]);
   const [tab, setTab] = useState("assignments");
   const [selectedId, setSelectedId] = useState("");
   const [toast, setToast] = useState("");
+  const [portalConfig, setPortalConfig] = useState(() => getExamPortalConfig());
+  const [syncingResults, setSyncingResults] = useState(false);
 
   useEffect(() => {
     let active = true;
     Promise.all([
       getAssignments(),
-      getOnlineTests(),
-      getQuizzes(),
-      getMarksAndFeedback(),
+      getOnlineTests(studentId),
+      getMarksAndFeedback(studentId),
     ])
-      .then(([a, t, q, m]) => {
+      .then(([a, t, m]) => {
         if (!active) return;
         setAssignments(a);
         setTests(t);
-        setQuizzes(q);
         setMarks(m);
         setLoaded(true);
       })
@@ -1188,7 +1321,98 @@ export default function AssignmentManagement() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [studentId]);
+
+  useEffect(() => {
+    const handlePortalMessage = (event) => {
+      const expectedOrigin = getExamPortalOrigin();
+      if (expectedOrigin && event.origin !== expectedOrigin) return;
+      const data = event.data;
+      if (!data || data.type !== "EXAM_RESULT_DECLARED" || !data.payload) return;
+
+      const { normalized, allSynced } = recordDeclaredExamResult(
+        studentId,
+        data.payload,
+        tests,
+      );
+      setTests((prev) => mergeTestsWithSyncedResults(prev, allSynced));
+      setMarks((prev) => mergeMarksWithSyncedResults(prev, allSynced));
+      setToast(
+        `Result declared for ${normalized.title} (${normalized.score}/${normalized.maxMarks}) and updated in Marks.`,
+      );
+    };
+
+    window.addEventListener("message", handlePortalMessage);
+    return () => window.removeEventListener("message", handlePortalMessage);
+  }, [studentId, tests]);
+
+  const handleSavePortalConfig = (nextConfig) => {
+    const updated = saveExamPortalConfig(nextConfig);
+    setPortalConfig(updated);
+    setToast(
+      updated.isPortalConfigured
+        ? `Exam Portal connected: ${updated.portalUrl}`
+        : "Cleared Exam Portal URL.",
+    );
+  };
+
+  const handleResetPortalConfig = () => {
+    const updated = resetExamPortalConfig();
+    setPortalConfig(updated);
+    setToast("Exam Portal marked as under development.");
+  };
+
+  const handleSyncExamResults = async () => {
+    setSyncingResults(true);
+    try {
+      const res = await syncDeclaredExamResults(studentId, tests);
+      if (res.results.length > 0) {
+        setTests((prev) => mergeTestsWithSyncedResults(prev, res.results));
+        setMarks((prev) => mergeMarksWithSyncedResults(prev, res.results));
+      }
+      setToast(res.message);
+    } catch (err) {
+      setToast(`Could not sync examination results: ${err.message}`);
+    } finally {
+      setSyncingResults(false);
+    }
+  };
+
+  const handleSimulateExamResult = (test, score, feedback) => {
+    const { normalized, allSynced } = recordDeclaredExamResult(
+      studentId,
+      {
+        testId: test.id,
+        examCode: test.examCode,
+        title: test.title,
+        course: test.course,
+        score,
+        maxMarks: test.maxMarks,
+        declaredOn: todayISO(),
+        feedback:
+          feedback ||
+          "Evaluated via Online Examination Portal integration preview.",
+        evaluatedBy: "Online Examination Portal",
+      },
+      tests,
+    );
+    setTests((prev) => mergeTestsWithSyncedResults(prev, allSynced));
+    setMarks((prev) => mergeMarksWithSyncedResults(prev, allSynced));
+    setToast(
+      `Declared result for ${normalized.title}: ${normalized.score}/${normalized.maxMarks} (${normalized.grade}). Updated Marks.`,
+    );
+  };
+
+  const handleResetSyncedPreview = async () => {
+    clearSyncedExamResults(studentId);
+    const [freshTests, freshMarks] = await Promise.all([
+      getOnlineTests(studentId),
+      getMarksAndFeedback(studentId),
+    ]);
+    setTests(freshTests);
+    setMarks(freshMarks);
+    setToast("Cleared synced examination result preview.");
+  };
 
   // Assignments with Overdue worked out from today's date
   const items = useMemo(
@@ -1216,41 +1440,6 @@ export default function AssignmentManagement() {
       return true;
     } catch (err) {
       setToast(`Could not submit: ${err.message}`);
-      return false;
-    }
-  };
-
-  const handleFinishQuiz = async (quiz, answers, score) => {
-    try {
-      await submitQuiz(quiz.id, answers);
-      const total = quiz.questions.length;
-      const percent = percentOf(score, total);
-
-      setQuizzes((prev) =>
-        prev.map((q) =>
-          q.id === quiz.id
-            ? { ...q, status: "Completed", score, totalQuestions: total }
-            : q,
-        ),
-      );
-      setMarks((prev) => [
-        {
-          id: `quiz-${quiz.id}-${Date.now()}`,
-          title: quiz.title,
-          type: "Quiz",
-          course: quiz.course,
-          marks: score,
-          maxMarks: total,
-          grade: gradeOf(percent),
-          feedback: `Auto-graded: ${score} of ${total} answers correct.`,
-          evaluatedBy: "Auto-graded",
-          date: todayISO(),
-        },
-        ...prev,
-      ]);
-      return true;
-    } catch (err) {
-      setToast(`Could not submit quiz: ${err.message}`);
       return false;
     }
   };
@@ -1292,7 +1481,6 @@ export default function AssignmentManagement() {
   const tabsWithCounts = TABS.map((t) => {
     if (t.id === "assignments") return { ...t, count: items.length };
     if (t.id === "tests") return { ...t, count: tests.length };
-    if (t.id === "quizzes") return { ...t, count: quizzes.length };
     if (t.id === "marks") return { ...t, count: marks.length };
     return t;
   });
@@ -1301,7 +1489,7 @@ export default function AssignmentManagement() {
     <>
       <PageHeader
         title="Assignments & Assessments"
-        subtitle="Assignments, submissions, online tests, quizzes, marks and feedback."
+        subtitle="Assignments, submissions, online tests and marks."
       />
 
       <MockDataBanner />
@@ -1362,9 +1550,20 @@ export default function AssignmentManagement() {
           onSubmit={handleSubmitAssignment}
         />
       )}
-      {tab === "tests" && <TestsTab tests={tests} notify={setToast} />}
-      {tab === "quizzes" && (
-        <QuizzesTab quizzes={quizzes} onFinish={handleFinishQuiz} />
+      {tab === "tests" && (
+        <TestsTab
+          tests={tests}
+          student={student}
+          portalConfig={portalConfig}
+          onSavePortalConfig={handleSavePortalConfig}
+          onResetPortalConfig={handleResetPortalConfig}
+          onSyncResults={handleSyncExamResults}
+          syncing={syncingResults}
+          onSimulateResult={handleSimulateExamResult}
+          onResetSynced={handleResetSyncedPreview}
+          onViewMarks={() => setTab("marks")}
+          notify={setToast}
+        />
       )}
       {tab === "marks" && <MarksTab marks={marks} />}
 

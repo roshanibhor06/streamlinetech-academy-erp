@@ -22,7 +22,6 @@ const DOC_TYPES = [
 export default function SubmissionTab({
   project,
   tasks,
-  milestones,
   docs,
   uploaderName,
   onUpload,
@@ -44,12 +43,6 @@ export default function SubmissionTab({
     {
       label: "All tasks are completed",
       ok: tasks.length > 0 && tasks.every((t) => t.status === "Completed"),
-    },
-    {
-      label: "All milestones are completed",
-      ok:
-        milestones.length > 0 &&
-        milestones.every((m) => m.status === "Completed"),
     },
     {
       label: "Final Report document is uploaded",
@@ -273,7 +266,7 @@ export default function SubmissionTab({
       >
         <p className="mb-0">
           Your project will go to <strong>{project.trainer}</strong> for review.
-          You cannot edit tasks, milestones or documents after submitting.
+          You cannot edit tasks or documents after submitting.
         </p>
       </FormModal>
     </div>
