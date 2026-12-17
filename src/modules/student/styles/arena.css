@@ -77,12 +77,62 @@
   flex-shrink: 0;
 }
 
-.student-module .comp-card {
-  height: 100%;
-}
-
 @media (max-width: 575.98px) {
   .student-module .podium {
     grid-template-columns: 1fr;
   }
+}
+
+/* ---------- Coding Challenge Workspace ---------- */
+.student-module .detail-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--navy);
+  margin-bottom: 0.35rem;
+}
+
+.student-module .sample-case {
+  background: #f7f9fc;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 0.8rem;
+  margin-bottom: 0.5rem;
+}
+
+.student-module .hint-box {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.75rem;
+  color: #78350f;
+}
+
+.student-module .code-editor-area {
+  width: 100%;
+  min-height: 330px;
+  border: 0;
+  padding: 0.9rem 1rem;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  background: #0f172a;
+  color: #e2e8f0;
+  resize: vertical;
+  outline: none;
+}
+
+.student-module .testcase-row {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 0.85rem;
+  background: #fafbfd;
+}
+.student-module .testcase-row.pass {
+  border-left-color: var(--success);
+}
+.student-module .testcase-row.fail {
+  border-left-color: var(--danger);
 }

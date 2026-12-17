@@ -127,23 +127,6 @@
   border-left: 4px solid var(--warning);
 }
 
-/* ---------- Milestones ---------- */
-.student-module .ms-item {
-  display: flex;
-  gap: 1rem;
-  align-items: flex-start;
-  padding: 1rem 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.student-module .ms-item:first-child {
-  padding-top: 0;
-}
-.student-module .ms-item:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-
 /* ---------- GitHub ---------- */
 .student-module .repo-box {
   display: flex;

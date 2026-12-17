@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import {
   LayoutDashboard as StudentDashboardIcon,
   UserRound as StudentProfileIcon,
@@ -29,7 +29,6 @@ import {
   Users,
   UserCheck,
   LogOut,
-  ArrowLeft,
   X,
 } from "lucide-react";
 
@@ -121,6 +120,21 @@ export const INDUSTRY_NAV_ITEMS = [
   { id: "industry-hiring", label: "Hiring Pipeline", icon: UserCheck },
   { id: "industry-company", label: "Company & Updates", icon: Building2 },
 ];
+export const BRANCH_OWNER_NAV_ITEMS = [
+  { id: "bo-dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "bo-students", label: "Students", icon: GraduationCap },
+  { id: "bo-trainers", label: "Trainers", icon: UserCheck },
+  { id: "bo-courses", label: "Courses & Batches", icon: BookOpen },
+  { id: "bo-academic", label: "Academic Monitoring", icon: ShieldCheck },
+  { id: "bo-operations", label: "Branch Operations", icon: Building2 },
+  { id: "bo-development", label: "Student Development", icon: Briefcase },
+  { id: "bo-communication", label: "Communication", icon: MessageSquare },
+  { id: "bo-reports", label: "Branch Reports", icon: BarChart3 },
+  { id: "dashboard", label: "Finance Overview", icon: Wallet },
+  ...ADMIN_NAV_ITEMS.filter(
+    (item) => item.id !== "dashboard" && BRANCH_OWNER_NAV_IDS.includes(item.id),
+  ),
+];
 
 export default function Sidebar({
   activeModule,
@@ -128,7 +142,6 @@ export default function Sidebar({
   currentRole,
   loggedInUser,
   onLogout,
-  onBackToOwner,
   pendingApprovalsCount,
   mobileOpen,
   onCloseMobile,
@@ -141,9 +154,7 @@ export default function Sidebar({
         : currentRole === "Industry / Company"
           ? INDUSTRY_NAV_ITEMS
           : currentRole === "Branch Owner"
-            ? ADMIN_NAV_ITEMS.filter((item) =>
-                BRANCH_OWNER_NAV_IDS.includes(item.id),
-              )
+            ? BRANCH_OWNER_NAV_ITEMS
             : ADMIN_NAV_ITEMS;
 
   return (
@@ -181,20 +192,6 @@ export default function Sidebar({
             <X className="h-5 w-5" />
           </button>
         </div>
-
-        {/* Branch Owner only: go back to the Branch Owner module */}
-        {onBackToOwner && (
-          <div className="shrink-0 px-3 pt-4">
-            <button
-              type="button"
-              onClick={onBackToOwner}
-              className="flex w-full items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-left text-sm font-semibold text-white hover:bg-[#8EC5F5]/20 transition-colors"
-            >
-              <ArrowLeft className="h-4 w-4 shrink-0 text-[#8EC5F5]" />
-              <span className="truncate">Back to Branch Owner</span>
-            </button>
-          </div>
-        )}
 
         <nav className="flex-1 min-h-0 space-y-1 overflow-y-auto px-3 py-4">
           {navItems.map((item) => {
