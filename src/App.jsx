@@ -20,6 +20,7 @@ import {
 
 import Sidebar, {
   ADMIN_NAV_ITEMS,
+  BRANCH_OWNER_NAV_ITEMS,
   STUDENT_NAV_ITEMS,
   TRAINER_NAV_ITEMS,
   INDUSTRY_NAV_ITEMS,
@@ -29,6 +30,10 @@ import Footer from "./components/layout/Footer";
 import Toast from "./components/common/Toast";
 import AuthPage from "./components/auth/AuthPage";
 import SuperAdminApp from "./modules/super-admin/SuperAdminApp";
+<<<<<<< Updated upstream
+=======
+import BranchOwnerPages from "./modules/branch-owner/BranchOwnerPages";
+>>>>>>> Stashed changes
 
 import DashboardOverview from "./components/modules/DashboardOverview";
 import StudentFeeModule from "./components/modules/StudentFeeModule";
@@ -44,7 +49,12 @@ import TrainerPortalView from "./components/modules/TrainerPortalView";
 import IndustryPortalView from "./components/modules/IndustryPortalView";
 
 function getDefaultModuleForRole(role) {
+<<<<<<< Updated upstream
   if (role === "Student") return "student-installments";
+=======
+  if (role === "Branch Owner") return "bo-dashboard";
+  if (role === "Student") return "student-dashboard";
+>>>>>>> Stashed changes
   if (role === "Trainer / Mentor") return "trainer-payroll";
   if (role === "Industry / Company") return "industry-invoices";
   return "dashboard";
@@ -748,14 +758,21 @@ export default function App() {
 
   const allNavItems = [
     ...ADMIN_NAV_ITEMS,
+    ...BRANCH_OWNER_NAV_ITEMS,
     ...STUDENT_NAV_ITEMS,
     ...TRAINER_NAV_ITEMS,
     ...INDUSTRY_NAV_ITEMS,
   ];
-  const activeNavMeta = allNavItems.find((n) => n.id === activeModule);
+  const roleNavItems =
+    currentRole === "Branch Owner" ? BRANCH_OWNER_NAV_ITEMS : allNavItems;
+  const activeNavMeta =
+    roleNavItems.find((n) => n.id === activeModule) ||
+    allNavItems.find((n) => n.id === activeModule);
   const pageTitle = activeNavMeta
     ? activeNavMeta.label
-    : "Dashboard & Overview";
+    : activeModule === "bo-exam"
+      ? "Examination"
+      : "Dashboard & Overview";
 
   return (
     <div className="flex min-h-screen bg-[#F3F6FB] text-[#142B4A]">
@@ -783,7 +800,7 @@ export default function App() {
         />
 
         {/* Read-Only Banner for Branch Owner */}
-        {isReadOnly && (
+        {isReadOnly && !activeModule.startsWith("bo-") && (
           <div className="bg-[#8EC5F5]/30 border-b border-[#8EC5F5] px-6 py-2 text-xs font-semibold text-[#142B4A]">
             Read-Only Branch Owner Mode — Showing financial data filtered to{" "}
             <span className="underline">Pune Main</span>. Editing & approval
@@ -815,6 +832,12 @@ export default function App() {
               loggedInUser={loggedInUser}
               onPayCorporateInvoice={handlePayCorporateInvoice}
               onAddPlacementDrive={handleAddPlacementDrive}
+            />
+          ) : currentRole === "Branch Owner" && activeModule.startsWith("bo-") ? (
+            <BranchOwnerPages
+              activeModule={activeModule}
+              onSelectModule={setActiveModule}
+              user={loggedInUser}
             />
           ) : (
             <>

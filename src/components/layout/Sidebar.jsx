@@ -14,7 +14,13 @@ import {
   Building2,
   Briefcase,
   BookOpen,
+<<<<<<< Updated upstream
   FileText,
+=======
+  Users,
+  UserCheck,
+  MessageSquare,
+>>>>>>> Stashed changes
   LogOut,
   X,
 } from 'lucide-react';
@@ -55,6 +61,21 @@ export const INDUSTRY_NAV_ITEMS = [
   { id: 'industry-invoices', label: 'Corporate Invoices', icon: FileText },
   { id: 'industry-placements', label: 'Placement Drives', icon: Briefcase },
 ];
+export const BRANCH_OWNER_NAV_ITEMS = [
+  { id: "bo-dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "bo-students", label: "Students", icon: GraduationCap },
+  { id: "bo-trainers", label: "Trainers", icon: UserCheck },
+  { id: "bo-courses", label: "Courses & Batches", icon: BookOpen },
+  { id: "bo-academic", label: "Academic Monitoring", icon: ShieldCheck },
+  { id: "bo-operations", label: "Branch Operations", icon: Building2 },
+  { id: "bo-development", label: "Student Development", icon: Briefcase },
+  { id: "bo-communication", label: "Communication", icon: MessageSquare },
+  { id: "bo-reports", label: "Branch Reports", icon: BarChart3 },
+  { id: "dashboard", label: "Finance Overview", icon: Wallet },
+  ...ADMIN_NAV_ITEMS.filter(
+    (item) => item.id !== "dashboard" && BRANCH_OWNER_NAV_IDS.includes(item.id),
+  ),
+];
 
 export default function Sidebar({
   activeModule,
@@ -69,6 +90,7 @@ export default function Sidebar({
   const navItems =
     currentRole === 'Student'
       ? STUDENT_NAV_ITEMS
+<<<<<<< Updated upstream
       : currentRole === 'Trainer / Mentor'
       ? TRAINER_NAV_ITEMS
       : currentRole === 'Industry / Company'
@@ -76,6 +98,15 @@ export default function Sidebar({
       : currentRole === 'Branch Owner'
       ? ADMIN_NAV_ITEMS.filter((item) => BRANCH_OWNER_NAV_IDS.includes(item.id))
       : ADMIN_NAV_ITEMS;
+=======
+      : currentRole === "Trainer / Mentor"
+        ? TRAINER_NAV_ITEMS
+        : currentRole === "Industry / Company"
+          ? INDUSTRY_NAV_ITEMS
+          : currentRole === "Branch Owner"
+            ? BRANCH_OWNER_NAV_ITEMS
+            : ADMIN_NAV_ITEMS;
+>>>>>>> Stashed changes
 
   return (
     <>
@@ -113,7 +144,11 @@ export default function Sidebar({
           </button>
         </div>
 
+<<<<<<< Updated upstream
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+=======
+        <nav className="flex-1 min-h-0 space-y-1 overflow-y-auto px-3 py-4">
+>>>>>>> Stashed changes
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeModule === item.id;

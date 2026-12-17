@@ -1,0 +1,18 @@
+/* PAGE HEADING  -  title, greeting, and header action buttons
+   Shared shell (Sidebar + Topbar) lives in src/components/layout/ */
+
+.bo-app {
+
+/* ---------- Page heading (title + buttons) ---------- */
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  flex-wrap: wrap;
+}
+.hello { color: var(--primary); font-size: 13px; margin-bottom: 6px; font-weight: 600; }
+.head-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+}
