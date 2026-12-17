@@ -51,6 +51,7 @@ import TrainerCoursesBatches from "./trainer/pages/CoursesBatches";
 import TrainerAttendance from "./trainer/pages/Attendance";
 import TrainerLessons from "./trainer/pages/Lessons";
 import TrainerAssignments from "./trainer/pages/Assignments";
+import TrainerExtraPage, { isTrainerExtraId } from "./trainer/TrainerExtraPages";
 
 function getDefaultModuleForRole(role) {
   if (role === "Branch Owner") return "bo-dashboard";
@@ -933,6 +934,8 @@ export default function App() {
               <TrainerLessons />
                           ) : activeModule === 'trainer-assignments' ? (
               <TrainerAssignments />
+                          ) : isTrainerExtraId(activeModule) ? (
+              <TrainerExtraPage id={activeModule} />
             ) : (
               <TrainerPortalView
                 employee={employees[0]}
