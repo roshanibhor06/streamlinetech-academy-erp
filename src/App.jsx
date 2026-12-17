@@ -1,3 +1,4 @@
+import StudentModule from "./modules/student/StudentModule";
 import React, { useState } from "react";
 import {
   INITIAL_STUDENTS,
@@ -30,10 +31,7 @@ import Footer from "./components/layout/Footer";
 import Toast from "./components/common/Toast";
 import AuthPage from "./components/auth/AuthPage";
 import SuperAdminApp from "./modules/super-admin/SuperAdminApp";
-<<<<<<< Updated upstream
-=======
 import BranchOwnerPages from "./modules/branch-owner/BranchOwnerPages";
->>>>>>> Stashed changes
 
 import DashboardOverview from "./components/modules/DashboardOverview";
 import StudentFeeModule from "./components/modules/StudentFeeModule";
@@ -46,17 +44,15 @@ import ReportsModule from "./components/modules/ReportsModule";
 import ApprovalsAuditCAModule from "./components/modules/ApprovalsAuditCAModule";
 import StudentPortalView from "./components/modules/StudentPortalView";
 import TrainerPortalView from "./components/modules/TrainerPortalView";
-import IndustryPortalView from "./components/modules/IndustryPortalView";
+import IndustryModule from "./modules/industry/IndustryModule";
+import TrainerDashboard from "./trainer/pages/Dashboard";
+import TrainerStudents from "./trainer/pages/Students";
 
 function getDefaultModuleForRole(role) {
-<<<<<<< Updated upstream
-  if (role === "Student") return "student-installments";
-=======
   if (role === "Branch Owner") return "bo-dashboard";
   if (role === "Student") return "student-dashboard";
->>>>>>> Stashed changes
   if (role === "Trainer / Mentor") return "trainer-payroll";
-  if (role === "Industry / Company") return "industry-invoices";
+  if (role === "Industry / Company") return "industry-dashboard";
   return "dashboard";
 }
 
@@ -811,27 +807,34 @@ export default function App() {
         {/* Main Workspace Canvas */}
         <main className="flex-1 p-4 sm:p-6">
           {currentRole === "Student" ? (
-            <StudentPortalView
-              student={students[0]}
-              activeStudentTab={activeModule}
-            />
+            <StudentModule activeModule={activeModule} />
           ) : currentRole === "Trainer / Mentor" ? (
-            <TrainerPortalView
-              employee={employees[0]}
-              trainerBatches={INITIAL_TRAINER_BATCHES}
-              trainerClaims={trainerClaims}
-              activeTrainerTab={activeModule}
-              loggedInUser={loggedInUser}
-              onSubmitClaim={handleSubmitTrainerClaim}
-            />
+            activeModule === "trainer-dashboard" ? (
+              <TrainerDashboard />
+            ) : activeModule === "trainer-students" ? (
+              <TrainerStudents />
+                          ) : activeModule === 'trainer-courses' ? (
+              <TrainerCoursesBatches />
+            ) : (
+              <TrainerPortalView
+                employee={employees[0]}
+                trainerBatches={INITIAL_TRAINER_BATCHES}
+                trainerClaims={trainerClaims}
+                activeTrainerTab={activeModule}
+                loggedInUser={loggedInUser}
+                onSubmitClaim={handleSubmitTrainerClaim}
+              />
+            )
           ) : currentRole === "Industry / Company" ? (
-            <IndustryPortalView
+            <IndustryModule
               corporateInvoices={corporateInvoices}
               placementDrives={placementDrives}
-              activeIndustryTab={activeModule}
+              activeModule={activeModule}
+              onSelectModule={setActiveModule}
               loggedInUser={loggedInUser}
               onPayCorporateInvoice={handlePayCorporateInvoice}
               onAddPlacementDrive={handleAddPlacementDrive}
+              onNotify={showToast}
             />
           ) : currentRole === "Branch Owner" && activeModule.startsWith("bo-") ? (
             <BranchOwnerPages

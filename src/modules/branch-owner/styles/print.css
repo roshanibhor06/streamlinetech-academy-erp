@@ -1,0 +1,24 @@
+/* PRINT  -  what "Print / Save as PDF" on the Reports page looks like */
+
+/* Everything below is automatically limited to the Branch Owner area (.bo-app),
+   so it can never change how the other roles' pages look. */
+.bo-app {
+
+.print-title { display: none; }
+
+@media print {
+  /* the Finance/Account app hides everything when printing - show ours again */
+  &, & * { visibility: visible; }
+  .sidebar,
+  .topbar,
+  .no-print,
+  .scrim,
+  .toast { display: none !important; }
+  .app { display: block; }
+  .content { padding: 0; }
+  .card { border: 1px solid #ccc; break-inside: avoid; }
+  .print-title { display: block; margin-bottom: 12px; }
+  .print-title h2 { margin: 0; }
+  .print-title p { margin: 2px 0 0; color: #555; }
+}
+}

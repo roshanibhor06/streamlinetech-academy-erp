@@ -1,0 +1,528 @@
+/* ---------- Stat card ---------- */
+.student-module .stat-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.1rem 1.25rem;
+  height: 100%;
+}
+
+.student-module .stat-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 1.35rem;
+  flex-shrink: 0;
+}
+
+.student-module .stat-icon.primary {
+  background: rgba(52, 120, 200, 0.12);
+  color: var(--primary);
+}
+.student-module .stat-icon.success {
+  background: rgba(46, 158, 107, 0.12);
+  color: var(--success);
+}
+.student-module .stat-icon.warning {
+  background: rgba(224, 160, 48, 0.15);
+  color: var(--warning);
+}
+.student-module .stat-icon.danger {
+  background: rgba(217, 83, 79, 0.12);
+  color: var(--danger);
+}
+.student-module .stat-icon.navy {
+  background: rgba(20, 43, 74, 0.1);
+  color: var(--navy);
+}
+
+.student-module .stat-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 500;
+}
+.student-module .stat-value {
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: var(--navy);
+  line-height: 1.2;
+}
+.student-module .stat-sub {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+/* ---------- Badges ---------- */
+.student-module .status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.65rem;
+  border-radius: 20px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.student-module .status-badge.success {
+  background: rgba(46, 158, 107, 0.13);
+  color: #217a50;
+}
+.student-module .status-badge.warning {
+  background: rgba(224, 160, 48, 0.16);
+  color: #9a6a10;
+}
+.student-module .status-badge.danger {
+  background: rgba(217, 83, 79, 0.13);
+  color: #b23b37;
+}
+.student-module .status-badge.primary {
+  background: rgba(52, 120, 200, 0.13);
+  color: var(--primary-dark);
+}
+.student-module .status-badge.neutral {
+  background: #eef2f7;
+  color: var(--muted);
+}
+
+/* ---------- Progress bar ---------- */
+.student-module .app-progress-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  margin-bottom: 0.3rem;
+  color: var(--text);
+}
+
+.student-module .app-progress {
+  width: 100%;
+  background: #e8eef6;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.student-module .app-progress-fill {
+  height: 100%;
+  border-radius: 10px;
+  background: var(--primary);
+  transition: width 0.4s ease;
+}
+
+.student-module .app-progress-fill.success {
+  background: var(--success);
+}
+.student-module .app-progress-fill.warning {
+  background: var(--warning);
+}
+.student-module .app-progress-fill.danger {
+  background: var(--danger);
+}
+.student-module .app-progress-fill.navy {
+  background: var(--navy);
+}
+
+/* ---------- Empty state ---------- */
+.student-module .empty-state {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  color: var(--muted);
+}
+
+.student-module .empty-state i {
+  font-size: 2.2rem;
+  color: var(--ice);
+}
+.student-module .empty-state h6 {
+  margin: 0.6rem 0 0.2rem;
+  color: var(--navy);
+}
+
+/* ---------- Tabs ---------- */
+.student-module .app-tabs {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 1.25rem;
+  overflow-x: auto;
+}
+
+.student-module .app-tab {
+  border: 0;
+  background: transparent;
+  padding: 0.7rem 1rem;
+  font-weight: 500;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.student-module .app-tab:hover {
+  color: var(--navy);
+}
+
+.student-module .app-tab.active {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+
+.student-module .app-tab .tab-count {
+  background: #eef2f7;
+  color: var(--muted);
+  border-radius: 10px;
+  padding: 0 0.45rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+/* ---------- Mock data banner ---------- */
+.student-module .mock-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: #fff8e6;
+  border: 1px solid #f3e0a8;
+  color: #7a5a10;
+  border-radius: var(--radius-sm);
+  padding: 0.55rem 0.9rem;
+  font-size: 0.8rem;
+  margin-bottom: 1.25rem;
+}
+
+/* ---------- Data table ---------- */
+.student-module .dt-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.student-module .dt-search {
+  position: relative;
+  flex: 1 1 220px;
+  max-width: 340px;
+}
+
+.student-module .dt-search i {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+}
+
+.student-module .dt-search input {
+  padding-left: 2rem;
+}
+
+.student-module .app-table {
+  margin: 0;
+}
+
+.student-module .app-table thead th {
+  background: #f7f9fc;
+  color: var(--navy);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  padding: 0.75rem 1rem;
+}
+
+.student-module .app-table tbody td {
+  padding: 0.8rem 1rem;
+  vertical-align: middle;
+  border-color: var(--border);
+}
+
+.student-module .app-table tbody tr:hover {
+  background: #fafcff;
+}
+
+.student-module .th-sortable {
+  cursor: pointer;
+  user-select: none;
+}
+.student-module .th-sortable i {
+  font-size: 0.7rem;
+  margin-left: 0.3rem;
+  opacity: 0.5;
+}
+
+.student-module .dt-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.student-module .dt-pager {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.student-module .dt-pager button {
+  min-width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  background: var(--white);
+  border-radius: 6px;
+  color: var(--text);
+}
+
+.student-module .dt-pager button.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--white);
+}
+
+.student-module .dt-pager button:disabled {
+  opacity: 0.45;
+}
+
+.student-module .row-actions {
+  display: flex;
+  gap: 0.3rem;
+  justify-content: flex-end;
+}
+
+.student-module .action-btn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  background: var(--white);
+  border-radius: 6px;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+}
+
+.student-module .action-btn:hover {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+.student-module .action-btn.danger:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+/* ---------- Modal ---------- */
+.student-module .app-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 43, 74, 0.5);
+  z-index: 2000;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 3rem 1rem;
+  overflow-y: auto;
+}
+
+.student-module .app-modal {
+  background: var(--white);
+  border-radius: var(--radius);
+  width: 100%;
+  max-width: 520px;
+  box-shadow: 0 12px 40px rgba(20, 43, 74, 0.25);
+}
+
+.student-module .app-modal.lg {
+  max-width: 780px;
+}
+.student-module .app-modal.sm {
+  max-width: 420px;
+}
+
+.student-module .app-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.student-module .app-modal-header h5 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.student-module .app-modal-close {
+  border: 0;
+  background: transparent;
+  font-size: 1.2rem;
+  color: var(--muted);
+}
+
+.student-module .app-modal-body {
+  padding: 1.25rem;
+}
+
+.student-module .app-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.student-module .confirm-icon {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 0.75rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+  background: rgba(217, 83, 79, 0.12);
+  color: var(--danger);
+}
+
+/* ---------- File upload ---------- */
+.student-module .file-drop {
+  border: 2px dashed #c9d6e6;
+  border-radius: var(--radius);
+  background: #f9fbfe;
+  padding: 1.5rem 1rem;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+
+.student-module .file-drop:hover,
+.student-module .file-drop.dragging {
+  border-color: var(--primary);
+  background: #f1f7fe;
+}
+
+.student-module .file-drop i {
+  font-size: 1.9rem;
+  color: var(--primary);
+}
+
+.student-module .file-list {
+  margin-top: 0.75rem;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.student-module .file-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.75rem;
+  background: var(--white);
+}
+
+.student-module .file-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--bg);
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+  font-size: 1.2rem;
+  flex-shrink: 0;
+}
+
+.student-module .file-meta {
+  flex: 1;
+  min-width: 0;
+}
+.student-module .file-meta .name {
+  font-weight: 500;
+  color: var(--navy);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.student-module .file-meta .size {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+/* ---------- Charts ---------- */
+.student-module .chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-top: 0.75rem;
+  font-size: 0.8rem;
+}
+.student-module .chart-legend .dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 0.4rem;
+}
+
+.student-module .bar-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+  width: 100%;
+}
+.student-module .bar-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  min-width: 0;
+}
+.student-module .bar-value {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+.student-module .bar-fill {
+  width: 100%;
+  max-width: 42px;
+  border-radius: 6px 6px 0 0;
+  transition: height 0.4s ease;
+}
+.student-module .bar-label {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-top: 0.4rem;
+  text-align: center;
+}
+
+.student-module .ring-wrap {
+  position: relative;
+  display: inline-block;
+}
+.student-module .ring-center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+.student-module .ring-center .ring-value {
+  font-weight: 700;
+  color: var(--navy);
+  line-height: 1.1;
+}
+.student-module .ring-center .ring-label {
+  font-size: 0.7rem;
+  color: var(--muted);
+}

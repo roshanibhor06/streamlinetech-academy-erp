@@ -11,11 +11,11 @@ export default function SuperAdminSidebar({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-[#142B4A] text-white transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex h-dvh w-72 shrink-0 flex-col bg-[#142B4A] text-white transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#3478C8] text-white">
               <Building2 className="h-5 w-5" />
@@ -35,7 +35,7 @@ export default function SuperAdminSidebar({
           </button>
         </div>
 
-        <div className="mx-3 mt-4 flex items-center gap-3 rounded-xl bg-white/5 px-3 py-3">
+        <div className="mx-3 mt-4 flex shrink-0 items-center gap-3 rounded-xl bg-white/5 px-3 py-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#3478C8] text-xs font-bold">
             SA
           </div>
@@ -45,7 +45,7 @@ export default function SuperAdminSidebar({
           </div>
         </div>
 
-        <nav className="mt-3 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
+        <nav className="mt-3 flex-1 min-h-0 space-y-1 overflow-y-auto px-3 pb-4">
           {SUPER_ADMIN_NAV.map((item) => {
             const Icon = item.icon;
             const isActive = activeModule === item.id;
@@ -70,7 +70,7 @@ export default function SuperAdminSidebar({
           })}
         </nav>
 
-        <div className="space-y-2 border-t border-white/10 p-4">
+        <div className="shrink-0 space-y-2 border-t border-white/10 p-4">
           <p className="truncate px-1 text-xs text-[#8EC5F5]">{user?.email}</p>
           <button
             type="button"

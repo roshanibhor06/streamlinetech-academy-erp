@@ -1,4 +1,16 @@
-import React from 'react';
+import React from "react";
+import {
+  LayoutDashboard as StudentDashboardIcon,
+  UserRound as StudentProfileIcon,
+  BookOpen as StudentCoursesIcon,
+  CalendarCheck as StudentAttendanceIcon,
+  ClipboardCheck as StudentAssignmentsIcon,
+  FolderKanban as StudentProjectsIcon,
+  ChartNoAxesCombined as StudentPerformanceIcon,
+  BriefcaseBusiness as StudentInternshipIcon,
+  Trophy as StudentChallengesIcon,
+  MessageSquare as StudentCommunicationIcon,
+} from "lucide-react";
 import {
   LayoutDashboard,
   GraduationCap,
@@ -14,52 +26,97 @@ import {
   Building2,
   Briefcase,
   BookOpen,
-<<<<<<< Updated upstream
-  FileText,
-=======
   Users,
   UserCheck,
   MessageSquare,
->>>>>>> Stashed changes
   LogOut,
   X,
-} from 'lucide-react';
+} from "lucide-react";
 
 export const ADMIN_NAV_ITEMS = [
-  { id: 'dashboard', label: 'Dashboard & Overview', icon: LayoutDashboard },
-  { id: 'student-fees', label: 'Student Fee Management', icon: GraduationCap },
-  { id: 'ai-reminders', label: 'AI Fee Reminders', icon: Bot },
-  { id: 'payroll', label: 'Employee Salary & Payroll', icon: Wallet },
-  { id: 'expenses', label: 'Branch Expenses', icon: Receipt },
-  { id: 'budgets', label: 'Budget & Planning', icon: PieChart },
-  { id: 'transactions', label: 'Transactions & Ledger', icon: ArrowLeftRight },
-  { id: 'reports', label: 'Financial Reports', icon: BarChart3 },
-  { id: 'approvals-ca', label: 'Approvals, Audit & CA', icon: ShieldCheck },
+  { id: "dashboard", label: "Dashboard & Overview", icon: LayoutDashboard },
+  { id: "student-fees", label: "Student Fee Management", icon: GraduationCap },
+  { id: "ai-reminders", label: "AI Fee Reminders", icon: Bot },
+  { id: "payroll", label: "Employee Salary & Payroll", icon: Wallet },
+  { id: "expenses", label: "Branch Expenses", icon: Receipt },
+  { id: "budgets", label: "Budget & Planning", icon: PieChart },
+  { id: "transactions", label: "Transactions & Ledger", icon: ArrowLeftRight },
+  { id: "reports", label: "Financial Reports", icon: BarChart3 },
+  { id: "approvals-ca", label: "Approvals, Audit & CA", icon: ShieldCheck },
 ];
 
 export const BRANCH_OWNER_NAV_IDS = [
-  'dashboard',
-  'student-fees',
-  'payroll',
-  'expenses',
-  'budgets',
-  'transactions',
-  'reports',
+  "dashboard",
+  "student-fees",
+  "payroll",
+  "expenses",
+  "budgets",
+  "transactions",
+  "reports",
 ];
 
 export const STUDENT_NAV_ITEMS = [
-  { id: 'student-installments', label: 'My Fee Installments', icon: CalendarClock },
-  { id: 'student-history', label: 'Payment History & Receipts', icon: History },
+  { id: "student-dashboard", label: "Dashboard", icon: StudentDashboardIcon },
+  {
+    id: "student-profile",
+    label: "Profile Management",
+    icon: StudentProfileIcon,
+  },
+  {
+    id: "student-courses",
+    label: "Course & Batch Management",
+    icon: StudentCoursesIcon,
+  },
+  {
+    id: "student-attendance",
+    label: "Attendance Management",
+    icon: StudentAttendanceIcon,
+  },
+  {
+    id: "student-assignments",
+    label: "Assignment & Assessment",
+    icon: StudentAssignmentsIcon,
+  },
+  {
+    id: "student-projects",
+    label: "Project & Contribution",
+    icon: StudentProjectsIcon,
+  },
+  {
+    id: "student-performance",
+    label: "Performance & Skill Tracking",
+    icon: StudentPerformanceIcon,
+  },
+  {
+    id: "student-internship",
+    label: "Internship Management",
+    icon: StudentInternshipIcon,
+  },
+  {
+    id: "student-challenges",
+    label: "Practical Challenge Arena",
+    icon: StudentChallengesIcon,
+  },
+  {
+    id: "student-communication",
+    label: "Communication & Documents",
+    icon: StudentCommunicationIcon,
+  },
 ];
 
 export const TRAINER_NAV_ITEMS = [
+  { id: 'trainer-dashboard', label: 'Dashboard', icon: LayoutDashboard },  { id: 'trainer-students', label: 'Students', icon: GraduationCap },
+    { id: 'trainer-courses', label: 'Courses & Batches', icon: BookOpen },
   { id: 'trainer-payroll', label: 'My Salary & Payslips', icon: Wallet },
   { id: 'trainer-batches', label: 'Batches & Claims', icon: BookOpen },
 ];
 
 export const INDUSTRY_NAV_ITEMS = [
-  { id: 'industry-invoices', label: 'Corporate Invoices', icon: FileText },
-  { id: 'industry-placements', label: 'Placement Drives', icon: Briefcase },
+  { id: "industry-dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "industry-opportunities", label: "Openings", icon: Briefcase },
+  { id: "industry-talent", label: "Talent Pool", icon: Users },
+  { id: "industry-hiring", label: "Hiring Pipeline", icon: UserCheck },
+  { id: "industry-company", label: "Company & Updates", icon: Building2 },
 ];
 export const BRANCH_OWNER_NAV_ITEMS = [
   { id: "bo-dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -88,17 +145,8 @@ export default function Sidebar({
   onCloseMobile,
 }) {
   const navItems =
-    currentRole === 'Student'
+    currentRole === "Student"
       ? STUDENT_NAV_ITEMS
-<<<<<<< Updated upstream
-      : currentRole === 'Trainer / Mentor'
-      ? TRAINER_NAV_ITEMS
-      : currentRole === 'Industry / Company'
-      ? INDUSTRY_NAV_ITEMS
-      : currentRole === 'Branch Owner'
-      ? ADMIN_NAV_ITEMS.filter((item) => BRANCH_OWNER_NAV_IDS.includes(item.id))
-      : ADMIN_NAV_ITEMS;
-=======
       : currentRole === "Trainer / Mentor"
         ? TRAINER_NAV_ITEMS
         : currentRole === "Industry / Company"
@@ -106,7 +154,6 @@ export default function Sidebar({
           : currentRole === "Branch Owner"
             ? BRANCH_OWNER_NAV_ITEMS
             : ADMIN_NAV_ITEMS;
->>>>>>> Stashed changes
 
   return (
     <>
@@ -118,11 +165,11 @@ export default function Sidebar({
       )}
 
       <aside
-        className={`no-print fixed inset-y-0 left-0 z-40 flex w-68 flex-col bg-[#142B4A] text-white transition-transform duration-200 lg:static lg:translate-x-0 ${
-          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+        className={`no-print fixed inset-y-0 left-0 z-40 flex h-dvh w-68 shrink-0 flex-col bg-[#142B4A] text-white transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#8EC5F5] text-[#142B4A]">
               <Building2 className="h-5 w-5" />
@@ -144,11 +191,7 @@ export default function Sidebar({
           </button>
         </div>
 
-<<<<<<< Updated upstream
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-=======
         <nav className="flex-1 min-h-0 space-y-1 overflow-y-auto px-3 py-4">
->>>>>>> Stashed changes
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeModule === item.id;
@@ -163,25 +206,25 @@ export default function Sidebar({
                 }}
                 className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition-all ${
                   isActive
-                    ? 'bg-[#8EC5F5] text-[#142B4A] font-semibold shadow-xs'
-                    : 'text-slate-200 hover:bg-[#8EC5F5]/15 hover:text-white'
+                    ? "bg-[#8EC5F5] text-[#142B4A] font-semibold shadow-xs"
+                    : "text-slate-200 hover:bg-[#8EC5F5]/15 hover:text-white"
                 }`}
               >
                 <span className="flex items-center gap-3">
                   <Icon
                     className={`h-4 w-4 shrink-0 ${
-                      isActive ? 'text-[#142B4A]' : 'text-[#8EC5F5]'
+                      isActive ? "text-[#142B4A]" : "text-[#8EC5F5]"
                     }`}
                   />
                   <span className="truncate">{item.label}</span>
                 </span>
 
-                {item.id === 'approvals-ca' && pendingApprovalsCount > 0 && (
+                {item.id === "approvals-ca" && pendingApprovalsCount > 0 && (
                   <span
                     className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-bold ${
                       isActive
-                        ? 'bg-[#142B4A] text-white'
-                        : 'bg-[#3478C8] text-white'
+                        ? "bg-[#142B4A] text-white"
+                        : "bg-[#3478C8] text-white"
                     }`}
                   >
                     {pendingApprovalsCount}
@@ -192,7 +235,7 @@ export default function Sidebar({
           })}
         </nav>
 
-        <div className="border-t border-white/10 p-4 space-y-2.5">
+        <div className="shrink-0 border-t border-white/10 p-4 space-y-2.5">
           <div className="flex items-center gap-2.5 px-1">
             {loggedInUser?.picture ? (
               <img

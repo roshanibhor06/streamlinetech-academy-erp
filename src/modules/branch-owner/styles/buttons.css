@@ -1,0 +1,33 @@
+/* BUTTONS & LINKS */
+
+/* Everything below is automatically limited to the Branch Owner area (.bo-app),
+   so it can never change how the other roles' pages look. */
+.bo-app {
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: var(--white);
+  font-weight: 600;
+  text-decoration: none;
+}
+.btn:hover { filter: brightness(1.08); }
+.btn:disabled { opacity: 0.6; cursor: default; }
+
+.btn.ghost { background: var(--white); color: var(--text); border: 1px solid var(--border); }
+.btn.danger { background: var(--danger); }
+
+.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+}
