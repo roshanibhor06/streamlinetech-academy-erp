@@ -2,10 +2,11 @@
 import SuperAdminSidebar from './layout/SuperAdminSidebar';
 import SuperAdminTopbar from './layout/SuperAdminTopbar';
 import DashboardPage from './pages/DashboardPage';
-import ComingSoonPage from './pages/ComingSoonPage';
 import UsersRolesPage from './pages/UsersRolesPage';
 import ApprovalsPage from './pages/ApprovalsPage';
 import BranchOperationsPage from './pages/BranchOperationsPage';
+import AcademicsPage from './pages/AcademicsPage';
+import ComingSoonPage from './pages/ComingSoonPage';
 import { SUPER_ADMIN_NAV } from './superAdminNav';
 
 export default function SuperAdminApp({ user, onLogout }) {
@@ -40,6 +41,8 @@ export default function SuperAdminApp({ user, onLogout }) {
             <ApprovalsPage />
           ) : activeModule === 'branch-operations' ? (
             <BranchOperationsPage />
+          ) : activeModule === 'academics' ? (
+            <AcademicsPage />
           ) : (
             <ComingSoonPage title={active?.label} />
           )}
