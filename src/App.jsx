@@ -904,7 +904,6 @@ export default function App() {
           currentRole={currentRole}
           loggedInUser={loggedInUser}
           onUpdateTwoFactor={handleUpdateTwoFactor}
-          onLogout={handleLogout}
           onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
         />
 

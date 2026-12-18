@@ -45,7 +45,7 @@ export default function SuperAdminSidebar({
           </div>
         </div>
 
-        <nav className="mt-3 flex-1 min-h-0 space-y-1 overflow-y-auto px-3 pb-4">
+        <nav className="no-scrollbar mt-3 flex-1 min-h-0 space-y-1 overflow-y-auto px-3 pb-4">
           {SUPER_ADMIN_NAV.map((item) => {
             const Icon = item.icon;
             const isActive = activeModule === item.id;

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import QRCode from 'qrcode';
-import { Menu, LogOut, ShieldCheck } from 'lucide-react';
+import { Menu, ShieldCheck } from 'lucide-react';
 import Modal from '../common/Modal';
 import {
   getOrCreateTotpSecret,
@@ -13,7 +13,6 @@ export default function Topbar({
   currentRole,
   loggedInUser,
   onUpdateTwoFactor,
-  onLogout,
   onOpenMobileSidebar,
 }) {
   const [show2FAModal, setShow2FAModal] = useState(false);
@@ -76,7 +75,7 @@ export default function Topbar({
             <span>{twoFactorEnabled ? '2FA On' : '2FA Off'}</span>
           </button>
 
-          {/* User Chip + Sign Out */}
+          {/* User Chip */}
           <div className="flex items-center gap-2 pl-1">
             {loggedInUser?.picture ? (
               <img
@@ -92,17 +91,6 @@ export default function Topbar({
             <span className="hidden md:inline text-xs font-semibold text-[#142B4A]">
               {loggedInUser?.name || currentRole}
             </span>
-            {onLogout && (
-              <button
-                type="button"
-                onClick={onLogout}
-                title="Sign Out"
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#142B4A] hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition-colors"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Sign Out</span>
-              </button>
-            )}
           </div>
         </div>
       </div>
