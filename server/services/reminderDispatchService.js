@@ -75,6 +75,62 @@ function extractReminderVariables(messageContent) {
   };
 }
 
+function mapTwilioError(errorCode, rawMessage, rawFrom, toPhone) {
+  if (Number(errorCode) === 63015) {
+    return `Recipient ${toPhone} is not linked to your Twilio Sandbox. Send "join <sandbox-code>" to ${rawFrom} on WhatsApp first.`;
+  }
+  if (Number(errorCode) === 63016) {
+    return `Twilio error 63016: Outside the 24-hour WhatsApp session window. Either reply once to ${rawFrom} on WhatsApp or configure an approved WhatsApp Template in TWILIO_CONTENT_SID.`;
+  }
+  if (Number(errorCode) === 21654 || /ContentSid/i.test(rawMessage || '')) {
+    return 'Twilio Trial requires TWILIO_CONTENT_SID (HX...). Copy the ContentSid from Twilio Console -> Try out WhatsApp and add it to .env.';
+  }
+  return rawMessage || `Twilio WhatsApp error (${errorCode})`;
+}
+
+export async function getTwilioMessageStatus(messageSid) {
+  dotenv.config({ override: true });
+  const accountSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
+  const authToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
+  const rawFrom = (process.env.TWILIO_WHATSAPP_FROM || '+17372508034').trim();
+
+  if (!accountSid || !authToken) {
+    return { ok: false, error: 'Twilio credentials are not configured in .env.' };
+  }
+  if (!messageSid) {
+    return { ok: false, error: 'Message SID is required.' };
+  }
+
+  try {
+    const basicAuth = Buffer.from(`${accountSid}:${authToken}`).toString('base64');
+    const resp = await fetch(
+      `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}/Messages/${encodeURIComponent(messageSid)}.json`,
+      { headers: { Authorization: `Basic ${basicAuth}` } }
+    );
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      return { ok: false, error: data?.message || `Twilio HTTP ${resp.status}` };
+    }
+
+    const twilioStatus = String(data.status || '').toLowerCase();
+    const isFailed = twilioStatus === 'failed' || twilioStatus === 'undelivered' || Boolean(data.error_code);
+    const isDelivered = twilioStatus === 'delivered' || twilioStatus === 'read' || twilioStatus === 'sent';
+
+    return {
+      ok: !isFailed,
+      sid: data.sid || messageSid,
+      twilioStatus,
+      mappedStatus: isFailed ? 'Failed' : isDelivered ? 'Delivered' : 'Queued',
+      errorCode: data.error_code || null,
+      errorMessage: isFailed
+        ? mapTwilioError(data.error_code, data.error_message, rawFrom, data.to || '')
+        : null,
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Failed to check Twilio message status.' };
+  }
+}
+
 async function dispatchWhatsAppMessage({ recipient, messageContent }) {
   dotenv.config({ override: true });
 
@@ -88,11 +144,13 @@ async function dispatchWhatsAppMessage({ recipient, messageContent }) {
     };
   }
 
-  // 1. Send via Twilio WhatsApp Sandbox if Twilio credentials are present
+  // 1. Send via Twilio WhatsApp if Twilio credentials are present
   const accountSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
   const authToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
   const rawFrom = (process.env.TWILIO_WHATSAPP_FROM || '+17372508034').trim();
   const contentSid = (process.env.TWILIO_CONTENT_SID || '').trim();
+  const useFreeformBody =
+    String(process.env.TWILIO_USE_FREEFORM_BODY || 'false').toLowerCase() === 'true';
 
   if (accountSid && authToken) {
     const fromWhatsApp = rawFrom.startsWith('whatsapp:') ? rawFrom : `whatsapp:${rawFrom}`;
@@ -104,7 +162,7 @@ async function dispatchWhatsAppMessage({ recipient, messageContent }) {
       To: toWhatsApp,
     };
 
-    if (contentSid) {
+    if (contentSid && !useFreeformBody) {
       formParams.ContentSid = contentSid;
       formParams.ContentVariables = JSON.stringify(extractReminderVariables(messageContent));
     } else {
@@ -128,26 +186,38 @@ async function dispatchWhatsAppMessage({ recipient, messageContent }) {
 
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.error_code) {
-        let friendlyError = data?.message || `Twilio WhatsApp API HTTP ${response.status}`;
-        if (data?.code === 63015) {
-          friendlyError = `Recipient ${e164Phone} is not linked to your Twilio Sandbox. Send "join twilio-trial" to ${rawFrom} on WhatsApp first.`;
-        } else if (data?.code === 21654 || /ContentSid/i.test(friendlyError)) {
-          friendlyError =
-            'Twilio Trial requires TWILIO_CONTENT_SID (HX...). Copy the ContentSid from Twilio Console -> Try out WhatsApp and add it to .env.';
-        }
-
         return {
           status: 'Failed',
           providerName: 'twilio_whatsapp',
           providerRef: null,
-          errorMessage: friendlyError,
+          errorMessage: mapTwilioError(
+            data?.code || data?.error_code,
+            data?.message || `Twilio WhatsApp API HTTP ${response.status}`,
+            rawFrom,
+            e164Phone
+          ),
+        };
+      }
+
+      const sid = data.sid || `TW-WA-${Date.now()}`;
+      // Brief check so immediate Twilio async rejections (e.g. 63016 / 63015) are surfaced accurately
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const check = await getTwilioMessageStatus(sid);
+      if (check.sid && check.mappedStatus) {
+        return {
+          status: check.mappedStatus,
+          twilioStatus: check.twilioStatus,
+          providerName: 'twilio_whatsapp',
+          providerRef: sid,
+          errorMessage: check.errorMessage,
         };
       }
 
       return {
-        status: 'Delivered',
+        status: 'Queued',
+        twilioStatus: data.status || 'queued',
         providerName: 'twilio_whatsapp',
-        providerRef: data.sid || `TW-WA-${Date.now()}`,
+        providerRef: sid,
         errorMessage: null,
       };
     } catch (err) {

@@ -459,7 +459,7 @@ export default function App() {
         channel: "WhatsApp",
         rule: ruleLabel,
         timestamp: new Date().toLocaleString("en-IN"),
-        status: data.ok ? "Delivered" : "Failed",
+        status: data.ok ? (data.status || "Delivered") : "Failed",
       };
       setReminderLogs((prev) => [newLog, ...prev]);
 
@@ -471,14 +471,17 @@ export default function App() {
         return { ok: false, ...data };
       }
 
-      showToast(`WhatsApp reminder sent to ${data.phone}.`);
+      showToast(
+        data.status === "Queued"
+          ? `WhatsApp queued to ${data.phone}. Click Refresh Delivery Status to verify.`
+          : `WhatsApp delivered to ${data.phone}.`,
+      );
       return { ok: true, ...data };
     } catch (err) {
-      showToast(
-        `Failed to reach backend server: ${err?.message || "Network error"}`,
-        "warning",
-      );
-      return { ok: false, error: err?.message || "Network error" };
+      const msg =
+        "Backend server on port 4000 is unreachable. Run 'npm run dev' (not only vite) and retry.";
+      showToast(`${msg} (${err?.message || "Failed to fetch"})`, "warning");
+      return { ok: false, error: msg };
     }
   };
 

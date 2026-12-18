@@ -30,6 +30,16 @@ export default function AiReminderModule({
   const [testTriggerType, setTestTriggerType] = useState('BEFORE_DUE');
   const [isSending, setIsSending] = useState(false);
   const [lastSendResult, setLastSendResult] = useState(null);
+  const [checkingStatus, setCheckingStatus] = useState(false);
+
+  const formattedPreviewAmount = `₹${Number(testAmount || 0).toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+  const messagePreview =
+    testTriggerType === 'ON_DUE'
+      ? `Hello ${testStudentName.trim() || 'Student'}, your fee installment of ${formattedPreviewAmount} is due TODAY (${testDueDate || 'N/A'}). Please complete the payment today to avoid any late fee. - Streamline Tech Academy`
+      : `Hello ${testStudentName.trim() || 'Student'}, gentle reminder that your fee installment of ${formattedPreviewAmount} is due in 3 days on ${testDueDate || 'N/A'}. Please plan your payment on time. - Streamline Tech Academy`;
 
   const handleSendWhatsAppSubmit = async (e) => {
     e.preventDefault();
@@ -46,6 +56,30 @@ export default function AiReminderModule({
       setLastSendResult(result);
     } finally {
       setIsSending(false);
+    }
+  };
+
+  const handleRefreshDeliveryStatus = async () => {
+    if (!lastSendResult?.providerRef?.startsWith('MM') && !lastSendResult?.providerRef?.startsWith('SM')) {
+      return;
+    }
+    setCheckingStatus(true);
+    try {
+      const res = await fetch(
+        `/api/reminders/whatsapp-status/${encodeURIComponent(lastSendResult.providerRef)}`
+      );
+      const data = await res.json();
+      setLastSendResult((prev) => ({
+        ...prev,
+        liveStatus: data,
+      }));
+    } catch (err) {
+      setLastSendResult((prev) => ({
+        ...prev,
+        liveStatus: { ok: false, error: err?.message || 'Status lookup failed' },
+      }));
+    } finally {
+      setCheckingStatus(false);
     }
   };
 
@@ -93,13 +127,26 @@ export default function AiReminderModule({
           onSubmit={handleSendWhatsAppSubmit}
           className="mb-5 rounded-xl border border-slate-200 bg-[#F3F6FB] p-4"
         >
-          <div className="mb-3">
-            <p className="text-xs font-bold uppercase tracking-wide text-[#142B4A]">
-              WhatsApp Fee Reminder Dispatch
-            </p>
-            <p className="text-xs text-slate-500">
-              Send a WhatsApp reminder (3 days before due date or on due date) to any student phone number
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wide text-[#142B4A]">
+                WhatsApp Fee Reminder Dispatch
+              </p>
+              <p className="text-xs text-slate-500">
+                Send a WhatsApp reminder (3 days before due date or on due date) to any student phone number
+              </p>
+            </div>
+            {(lastSendResult?.providerRef?.startsWith('MM') ||
+              lastSendResult?.providerRef?.startsWith('SM')) && (
+              <button
+                type="button"
+                onClick={handleRefreshDeliveryStatus}
+                disabled={checkingStatus}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#142B4A] hover:bg-slate-50 disabled:opacity-60"
+              >
+                {checkingStatus ? 'Checking...' : 'Refresh Delivery Status'}
+              </button>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
@@ -175,6 +222,11 @@ export default function AiReminderModule({
             </div>
           </div>
 
+          <div className="mt-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-700">
+            <span className="font-semibold text-[#142B4A]">Message Preview: </span>
+            {messagePreview}
+          </div>
+
           {lastSendResult && (
             <div
               className={`mt-3 rounded-lg border px-3.5 py-2.5 text-xs ${
@@ -186,12 +238,27 @@ export default function AiReminderModule({
               {lastSendResult.ok ? (
                 <div className="space-y-1">
                   <p className="font-semibold">
-                    WhatsApp reminder {lastSendResult.sandbox ? 'logged (Sandbox Mode)' : 'sent'} to{' '}
-                    {lastSendResult.phone} (Ref:{' '}
-                    <span className="font-mono">{lastSendResult.providerRef}</span>)
+                    WhatsApp reminder{' '}
+                    {lastSendResult.sandbox
+                      ? 'logged (Sandbox Mode)'
+                      : lastSendResult.status === 'Queued'
+                      ? 'queued with Twilio'
+                      : 'delivered'}{' '}
+                    to {lastSendResult.phone} (Ref:{' '}
+                    <span className="font-mono">{lastSendResult.providerRef}</span>
+                    {lastSendResult.twilioStatus ? ` • Twilio: ${lastSendResult.twilioStatus}` : ''})
                   </p>
                   {lastSendResult.messageContent && (
                     <p className="text-emerald-800">{lastSendResult.messageContent}</p>
+                  )}
+                  {lastSendResult.liveStatus && (
+                    <p className="font-medium">
+                      Live Twilio Status:{' '}
+                      <strong>{lastSendResult.liveStatus.twilioStatus || 'unknown'}</strong>
+                      {lastSendResult.liveStatus.errorMessage
+                        ? ` — ${lastSendResult.liveStatus.errorMessage}`
+                        : ''}
+                    </p>
                   )}
                 </div>
               ) : (

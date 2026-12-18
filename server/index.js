@@ -6,6 +6,7 @@ import nodemailer from 'nodemailer';
 import {
   buildWhatsAppReminderMessage,
   dispatchReminderChannel,
+  getTwilioMessageStatus,
   isWhatsAppConfigured,
   normalizePhoneE164,
 } from './services/reminderDispatchService.js';
@@ -107,6 +108,14 @@ app.post('/api/reminders/send-whatsapp', async (req, res) => {
     messageContent,
     ...result,
   });
+});
+
+app.get('/api/reminders/whatsapp-status/:sid', async (req, res) => {
+  const result = await getTwilioMessageStatus(req.params.sid);
+  if (!result.sid && !result.ok) {
+    return res.status(400).json(result);
+  }
+  return res.json(result);
 });
 
 app.post('/api/2fa/send-email-otp', async (req, res) => {
