@@ -1,3 +1,4 @@
+﻿import { TRAINER_EXTRA_NAV } from '../../trainer/data/extraModules';
 import React from "react";
 import {
   LayoutDashboard as StudentDashboardIcon,
@@ -106,6 +107,8 @@ export const TRAINER_NAV_ITEMS = [
     { id: 'trainer-courses', label: 'Courses & Batches', icon: BookOpen },
       { id: 'trainer-attendance', label: 'Attendance & Leave', icon: UserCheck },
         { id: 'trainer-lessons', label: 'Lessons & Syllabus', icon: BookOpen },
+          { id: 'trainer-assignments', label: 'Assignments & Assessments', icon: BookOpen },
+            ...TRAINER_EXTRA_NAV,
   { id: 'trainer-payroll', label: 'My Salary & Payslips', icon: Wallet },
   { id: 'trainer-batches', label: 'Batches & Claims', icon: BookOpen },
 ];
@@ -190,7 +193,7 @@ export default function Sidebar({
           </button>
         </div>
 
-        <nav className="flex-1 min-h-0 space-y-1 overflow-y-auto px-3 py-4">
+        <nav className="no-scrollbar flex-1 min-h-0 space-y-1 overflow-y-auto px-3 py-4">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeModule === item.id;

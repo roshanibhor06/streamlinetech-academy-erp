@@ -35,17 +35,7 @@ export default function SuperAdminSidebar({
           </button>
         </div>
 
-        <div className="mx-3 mt-4 flex shrink-0 items-center gap-3 rounded-xl bg-white/5 px-3 py-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#3478C8] text-xs font-bold">
-            SA
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">Super Admin</p>
-            <p className="text-[11px] text-[#8EC5F5]">All branches</p>
-          </div>
-        </div>
-
-        <nav className="mt-3 flex-1 min-h-0 space-y-1 overflow-y-auto px-3 pb-4">
+        <nav className="no-scrollbar mt-4 flex-1 min-h-0 space-y-1 overflow-y-auto px-3 pb-4">
           {SUPER_ADMIN_NAV.map((item) => {
             const Icon = item.icon;
             const isActive = activeModule === item.id;
