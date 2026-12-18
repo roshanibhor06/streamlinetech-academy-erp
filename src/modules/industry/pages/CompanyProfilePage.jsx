@@ -4,11 +4,27 @@ import { useIndustry } from "../context/IndustryContext";
 import IndustryHeader from "../components/IndustryHeader";
 import StatusPill from "../components/StatusPill";
 
-export default function CompanyProfilePage({ embedded = false }) {
+export default function CompanyProfilePage({
+  embedded = false,
+  editing: controlledEditing,
+  onEditingChange,
+}) {
   const { profile, updateProfile } = useIndustry();
-  const [editing, setEditing] = useState(false);
+  const [internalEditing, setInternalEditing] = useState(false);
   const [form, setForm] = useState(profile);
   const [error, setError] = useState("");
+
+  const isControlled =
+    typeof controlledEditing === "boolean" &&
+    typeof onEditingChange === "function";
+  const editing = isControlled ? controlledEditing : internalEditing;
+  const setEditing = (val) => {
+    if (isControlled) {
+      onEditingChange(val);
+    } else {
+      setInternalEditing(val);
+    }
+  };
 
   if (!profile) return null;
 
@@ -52,19 +68,6 @@ export default function CompanyProfilePage({ embedded = false }) {
             )
           }
         />
-      )}
-
-      {embedded && !editing && (
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={startEdit}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#3478C8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#142B4A]"
-          >
-            <Edit3 className="h-3.5 w-3.5" />
-            Edit Profile
-          </button>
-        </div>
       )}
 
       {/* Organization Summary Banner */}
@@ -245,7 +248,11 @@ export default function CompanyProfilePage({ embedded = false }) {
           <div className="flex justify-end gap-2">
             <button
               type="button"
-              onClick={() => setEditing(false)}
+              onClick={() => {
+                setForm(profile);
+                setError("");
+                setEditing(false);
+              }}
               className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600"
             >
               Cancel
@@ -363,7 +370,7 @@ export default function CompanyProfilePage({ embedded = false }) {
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-800 flex items-start gap-2 mt-3">
                 <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
-                  Verified SkillBridge Employer Account with consent-based candidate access.
+                  Verified Streamline Tech Employer Account with consent-based candidate access.
                 </span>
               </div>
             </div>

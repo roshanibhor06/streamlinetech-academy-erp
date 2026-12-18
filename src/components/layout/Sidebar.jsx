@@ -102,6 +102,16 @@ export const STUDENT_NAV_ITEMS = [
     label: "Communication & Documents",
     icon: StudentCommunicationIcon,
   },
+  {
+    id: "student-fees-payments",
+    label: "Fees & Payments",
+    icon: Wallet,
+  },
+  {
+    id: "student-industry-internship",
+    label: "Industry & Internship",
+    icon: Building2,
+  },
 ];
 
 export const TRAINER_NAV_ITEMS = [
@@ -168,7 +178,13 @@ export default function Sidebar({
               <h1 className="text-sm font-bold tracking-wide text-white">
                 Streamline Tech Erp
               </h1>
-              <p className="text-[11px] text-[#8EC5F5]">Finance Portal</p>
+              <p className="text-[11px] text-[#8EC5F5]">
+                {currentRole === "Student"
+                  ? "Student Portal"
+                  : currentRole === "Industry / Company"
+                    ? "Industry Portal"
+                    : "Finance Portal"}
+              </p>
             </div>
           </div>
           <button
@@ -195,7 +211,11 @@ export default function Sidebar({
           </div>
         )}
 
-        <nav className="flex-1 min-h-0 space-y-1 overflow-y-auto px-3 py-4">
+        <nav
+          className={`flex-1 min-h-0 space-y-1 overflow-y-auto px-3 py-4${
+            currentRole === "Student" ? " no-scrollbar" : ""
+          }`}
+        >
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeModule === item.id;

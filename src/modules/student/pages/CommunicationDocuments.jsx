@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 
-import PageHeader from "../components/layout/PageHeader";
-import MockDataBanner from "../components/common/MockDataBanner";
 import StatCard from "../components/common/StatCard";
 import Tabs from "../components/common/Tabs";
 import Toast from "../components/common/Toast";
@@ -39,6 +38,7 @@ const TABS = [
 
 export default function CommunicationDocuments() {
   const { student } = useStudent();
+  const location = useLocation();
 
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
@@ -47,7 +47,7 @@ export default function CommunicationDocuments() {
   const [queries, setQueries] = useState([]);
   const [certificates, setCertificates] = useState([]);
   const [reports, setReports] = useState([]);
-  const [tab, setTab] = useState("notifications");
+  const [tab, setTab] = useState(() => location.state?.tab || "notifications");
   const [toast, setToast] = useState("");
 
   useEffect(() => {
@@ -135,13 +135,6 @@ export default function CommunicationDocuments() {
 
   return (
     <>
-      <PageHeader
-        title="Communication & Documents"
-        subtitle="Notifications, announcements, queries, certificates and reports."
-      />
-
-      <MockDataBanner />
-
       <div className="row g-3 mb-4">
         <div className="col-6 col-xl-3">
           <StatCard

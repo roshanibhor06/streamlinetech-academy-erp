@@ -17,6 +17,8 @@ import PerformanceTracking from "./pages/PerformanceTracking";
 import InternshipManagement from "./pages/InternshipManagement";
 import PracticalChallengeArena from "./pages/PracticalChallengeArena";
 import CommunicationDocuments from "./pages/CommunicationDocuments";
+import FeesPayments from "./pages/FeesPayments";
+import IndustryInternship from "./pages/IndustryInternship";
 
 const PAGES = {
   "/dashboard": <Dashboard />,
@@ -29,6 +31,8 @@ const PAGES = {
   "/internship": <InternshipManagement />,
   "/challenge-arena": <PracticalChallengeArena />,
   "/communication": <CommunicationDocuments />,
+  "/fees": <FeesPayments />,
+  "/industry-internship": <IndustryInternship />,
 };
 
 export default function App() {

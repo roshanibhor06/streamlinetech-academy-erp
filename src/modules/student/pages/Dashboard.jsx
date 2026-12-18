@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import PageHeader from "../components/layout/PageHeader";
-import MockDataBanner from "../components/common/MockDataBanner";
 import StatCard from "../components/common/StatCard";
 import ProgressBar from "../components/common/ProgressBar";
 import StatusBadge from "../components/common/StatusBadge";
@@ -122,13 +120,6 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHeader
-        title="Student Dashboard"
-        subtitle="Your academic overview at a glance."
-      />
-
-      <MockDataBanner />
-
       {/* Welcome + profile completion */}
       <div className="welcome-banner">
         <div>
