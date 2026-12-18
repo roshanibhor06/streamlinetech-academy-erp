@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import {
   LayoutDashboard as StudentDashboardIcon,
   UserRound as StudentProfileIcon,
@@ -49,9 +49,7 @@ export const BRANCH_OWNER_NAV_IDS = [
   "student-fees",
   "payroll",
   "expenses",
-  "budgets",
   "transactions",
-  "reports",
 ];
 
 export const STUDENT_NAV_ITEMS = [
