@@ -52,19 +52,6 @@ export default function NotificationsPage({ embedded = false }) {
         />
       )}
 
-      {embedded && unreadCount > 0 && (
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={markAllNotificationsRead}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#142B4A] hover:bg-slate-50"
-          >
-            <CheckCheck className="h-3.5 w-3.5 text-[#3478C8]" />
-            Mark All Read ({unreadCount})
-          </button>
-        </div>
-      )}
-
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Notifications Feed */}
         <div className="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4">
@@ -162,7 +149,7 @@ export default function NotificationsPage({ embedded = false }) {
               required
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              placeholder="Write your message to the SkillBridge placement coordinator..."
+              placeholder="Write your message to the Streamline Tech placement coordinator..."
               className="w-full rounded-xl border border-slate-200 bg-[#F3F6FB] px-3 py-2 text-xs text-[#142B4A]"
             />
             <div className="flex justify-end">

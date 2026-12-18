@@ -38,15 +38,40 @@
   display: none;
 }
 
+/* Visible subtle scrollbar for the navy left sidebar */
+.sidebar-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(142, 197, 245, 0.35) transparent;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(142, 197, 245, 0.35);
+  border-radius: 9999px;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(142, 197, 245, 0.6);
+}
+
 /* Clean print formatting for Fee Receipts and Salary Slips */
 @media print {
   body * {
     visibility: hidden;
   }
+
   .printable-document,
   .printable-document * {
     visibility: visible;
   }
+
   .printable-document {
     position: absolute;
     left: 0;
@@ -55,6 +80,7 @@
     box-shadow: none !important;
     border: none !important;
   }
+
   .no-print {
     display: none !important;
   }

@@ -1,6 +1,6 @@
 import { Bell, Menu } from 'lucide-react';
 
-export default function SuperAdminTopbar({ pageTitle, user, onOpenMobileSidebar }) {
+export default function SuperAdminTopbar({ user, onOpenMobileSidebar }) {
   const initials = (user?.name || 'SA')
     .split(' ')
     .map((w) => w[0])
@@ -19,10 +19,6 @@ export default function SuperAdminTopbar({ pageTitle, user, onOpenMobileSidebar 
         >
           <Menu className="h-5 w-5" />
         </button>
-        <p className="text-sm text-slate-400">
-          Workspace <span className="mx-1">/</span>
-          <span className="font-semibold text-[#142B4A]">{pageTitle}</span>
-        </p>
       </div>
 
       <div className="flex items-center gap-4">

@@ -46,23 +46,6 @@ export default function CandidateComparisonPage({ embedded = false }) {
         />
       )}
 
-      {embedded && availableToAdd.length > 0 && selected.length < 4 && (
-        <div className="flex justify-end">
-          <select
-            value=""
-            onChange={(e) => e.target.value && toggleCompare(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#142B4A]"
-          >
-            <option value="">+ Add Candidate to Compare...</option>
-            {availableToAdd.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({c.course} · {c.academicScore}%)
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
       {selected.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center space-y-3">
           <p className="text-sm font-bold text-[#142B4A]">

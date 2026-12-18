@@ -1,11 +1,7 @@
-import PageHeader from "../layout/PageHeader";
-
 // Temporary page used until each module is built in its own step.
 export default function ModulePlaceholder({ item }) {
   return (
     <>
-      <PageHeader title={item.label} subtitle={item.description} />
-
       <div className="card">
         <div className="card-header">Features in this module</div>
         <div className="card-body">

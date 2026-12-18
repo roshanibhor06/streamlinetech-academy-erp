@@ -922,7 +922,10 @@ export default function App() {
         {/* Main Workspace Canvas */}
         <main className="flex-1 p-4 sm:p-6">
           {currentRole === "Student" ? (
-            <StudentModule activeModule={activeModule} />
+            <StudentModule
+              activeModule={activeModule}
+              onSelectModule={setActiveModule}
+            />
           ) : currentRole === "Trainer / Mentor" ? (
             activeModule === "trainer-dashboard" ? (
               <TrainerDashboard />
@@ -1024,7 +1027,7 @@ export default function App() {
                 />
               )}
 
-              {activeModule === "budgets" && (
+              {activeModule === "budgets" && !isReadOnly && (
                 <BudgetModule
                   budgets={budgets}
                   selectedBranch={effectiveBranch}
@@ -1042,7 +1045,7 @@ export default function App() {
                 />
               )}
 
-              {activeModule === "reports" && (
+              {activeModule === "reports" && !isReadOnly && (
                 <ReportsModule
                   students={students}
                   employees={employees}

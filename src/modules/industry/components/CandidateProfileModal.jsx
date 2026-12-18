@@ -342,7 +342,7 @@ export default function CandidateProfileModal({ onRequestScheduleInterview }) {
                     Education &amp; Academic Standing
                   </p>
                   <p className="text-slate-600">
-                    {candidate.course} — SkillBridge Training Academy ({candidate.branch}) ·{" "}
+                    {candidate.course} — Streamline Tech Academy ({candidate.branch}) ·{" "}
                     <strong>{candidate.academicScore}%</strong> ({candidate.cgpa})
                   </p>
                 </div>

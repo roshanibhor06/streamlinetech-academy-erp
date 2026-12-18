@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 
-import PageHeader from "../components/layout/PageHeader";
-import MockDataBanner from "../components/common/MockDataBanner";
 import StatCard from "../components/common/StatCard";
 import Tabs from "../components/common/Tabs";
 import StatusBadge from "../components/common/StatusBadge";
@@ -1487,13 +1485,6 @@ export default function AssignmentManagement() {
 
   return (
     <>
-      <PageHeader
-        title="Assignments & Assessments"
-        subtitle="Assignments, submissions, online tests and marks."
-      />
-
-      <MockDataBanner />
-
       <div className="row g-3 mb-4">
         <div className="col-6 col-xl-3">
           <StatCard
