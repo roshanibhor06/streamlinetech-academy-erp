@@ -28,6 +28,7 @@
   background: #8EC5F5;
 }
 
+/* Hide visible scrollbar on left sidebar while preserving scroll behavior */
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -42,10 +43,12 @@
   body * {
     visibility: hidden;
   }
+
   .printable-document,
   .printable-document * {
     visibility: visible;
   }
+
   .printable-document {
     position: absolute;
     left: 0;
@@ -54,6 +57,7 @@
     box-shadow: none !important;
     border: none !important;
   }
+
   .no-print {
     display: none !important;
   }

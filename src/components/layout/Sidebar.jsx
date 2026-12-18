@@ -1,3 +1,4 @@
+import { TRAINER_EXTRA_NAV } from '../../trainer/data/extraModules';
 import React from "react";
 import {
   LayoutDashboard as StudentDashboardIcon,
@@ -29,7 +30,6 @@ import {
   Users,
   UserCheck,
   LogOut,
-  ArrowLeft,
   X,
 } from "lucide-react";
 
@@ -115,10 +115,12 @@ export const STUDENT_NAV_ITEMS = [
 ];
 
 export const TRAINER_NAV_ITEMS = [
-  { id: 'trainer-dashboard', label: 'Dashboard', icon: LayoutDashboard },  { id: 'trainer-students', label: 'Students', icon: GraduationCap },
-    { id: 'trainer-courses', label: 'Courses & Batches', icon: BookOpen },
-      { id: 'trainer-attendance', label: 'Attendance & Leave', icon: UserCheck },
-        { id: 'trainer-lessons', label: 'Lessons & Syllabus', icon: BookOpen },
+  { id: 'trainer-dashboard', label: 'Dashboard', icon: LayoutDashboard }, { id: 'trainer-students', label: 'Students', icon: GraduationCap },
+  { id: 'trainer-courses', label: 'Courses & Batches', icon: BookOpen },
+  { id: 'trainer-attendance', label: 'Attendance & Leave', icon: UserCheck },
+  { id: 'trainer-lessons', label: 'Lessons & Syllabus', icon: BookOpen },
+  { id: 'trainer-assignments', label: 'Assignments & Assessments', icon: BookOpen },
+  ...TRAINER_EXTRA_NAV,
   { id: 'trainer-payroll', label: 'My Salary & Payslips', icon: Wallet },
   { id: 'trainer-batches', label: 'Batches & Claims', icon: BookOpen },
 ];
@@ -130,6 +132,21 @@ export const INDUSTRY_NAV_ITEMS = [
   { id: "industry-hiring", label: "Hiring Pipeline", icon: UserCheck },
   { id: "industry-company", label: "Company & Updates", icon: Building2 },
 ];
+export const BRANCH_OWNER_NAV_ITEMS = [
+  { id: "bo-dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "bo-students", label: "Students", icon: GraduationCap },
+  { id: "bo-trainers", label: "Trainers", icon: UserCheck },
+  { id: "bo-courses", label: "Courses & Batches", icon: BookOpen },
+  { id: "bo-academic", label: "Academic Monitoring", icon: ShieldCheck },
+  { id: "bo-operations", label: "Branch Operations", icon: Building2 },
+  { id: "bo-development", label: "Student Development", icon: Briefcase },
+  { id: "bo-communication", label: "Communication", icon: MessageSquare },
+  { id: "bo-reports", label: "Branch Reports", icon: BarChart3 },
+  { id: "dashboard", label: "Finance Overview", icon: Wallet },
+  ...ADMIN_NAV_ITEMS.filter(
+    (item) => item.id !== "dashboard" && BRANCH_OWNER_NAV_IDS.includes(item.id),
+  ),
+];
 
 export default function Sidebar({
   activeModule,
@@ -137,7 +154,6 @@ export default function Sidebar({
   currentRole,
   loggedInUser,
   onLogout,
-  onBackToOwner,
   pendingApprovalsCount,
   mobileOpen,
   onCloseMobile,
@@ -150,9 +166,7 @@ export default function Sidebar({
         : currentRole === "Industry / Company"
           ? INDUSTRY_NAV_ITEMS
           : currentRole === "Branch Owner"
-            ? ADMIN_NAV_ITEMS.filter((item) =>
-                BRANCH_OWNER_NAV_IDS.includes(item.id),
-              )
+            ? BRANCH_OWNER_NAV_ITEMS
             : ADMIN_NAV_ITEMS;
 
   return (
@@ -165,9 +179,8 @@ export default function Sidebar({
       )}
 
       <aside
-        className={`no-print fixed inset-y-0 left-0 z-40 flex h-dvh w-68 shrink-0 flex-col bg-[#142B4A] text-white transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
+        className={`no-print fixed inset-y-0 left-0 z-40 flex h-dvh w-68 shrink-0 flex-col bg-[#142B4A] text-white transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 ${mobileOpen ? "translate-x-0" : "-translate-x-full"
+          }`}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-4">
           <div className="flex items-center gap-3">
@@ -197,25 +210,7 @@ export default function Sidebar({
           </button>
         </div>
 
-        {/* Branch Owner only: go back to the Branch Owner module */}
-        {onBackToOwner && (
-          <div className="shrink-0 px-3 pt-4">
-            <button
-              type="button"
-              onClick={onBackToOwner}
-              className="flex w-full items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-left text-sm font-semibold text-white hover:bg-[#8EC5F5]/20 transition-colors"
-            >
-              <ArrowLeft className="h-4 w-4 shrink-0 text-[#8EC5F5]" />
-              <span className="truncate">Back to Branch Owner</span>
-            </button>
-          </div>
-        )}
-
-        <nav
-          className={`flex-1 min-h-0 space-y-1 overflow-y-auto px-3 py-4${
-            currentRole === "Student" ? " no-scrollbar" : ""
-          }`}
-        >
+        <nav className="no-scrollbar flex-1 min-h-0 space-y-1 overflow-y-auto px-3 py-4">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeModule === item.id;
@@ -228,28 +223,25 @@ export default function Sidebar({
                   onSelectModule(item.id);
                   onCloseMobile();
                 }}
-                className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition-all ${
-                  isActive
+                className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition-all ${isActive
                     ? "bg-[#8EC5F5] text-[#142B4A] font-semibold shadow-xs"
                     : "text-slate-200 hover:bg-[#8EC5F5]/15 hover:text-white"
-                }`}
+                  }`}
               >
                 <span className="flex items-center gap-3">
                   <Icon
-                    className={`h-4 w-4 shrink-0 ${
-                      isActive ? "text-[#142B4A]" : "text-[#8EC5F5]"
-                    }`}
+                    className={`h-4 w-4 shrink-0 ${isActive ? "text-[#142B4A]" : "text-[#8EC5F5]"
+                      }`}
                   />
                   <span className="truncate">{item.label}</span>
                 </span>
 
                 {item.id === "approvals-ca" && pendingApprovalsCount > 0 && (
                   <span
-                    className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                      isActive
+                    className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-bold ${isActive
                         ? "bg-[#142B4A] text-white"
                         : "bg-[#3478C8] text-white"
-                    }`}
+                      }`}
                   >
                     {pendingApprovalsCount}
                   </span>
