@@ -79,7 +79,7 @@ export default function InternshipManagementPage() {
       ...form,
       title: form.title.trim(),
       department: form.department || "Engineering",
-      qualifications: form.qualifications.trim() || "SkillBridge Track Graduate",
+      qualifications: form.qualifications.trim() || "Streamline Tech Track Graduate",
       technicalSkills: form.technicalSkills
         .split(",")
         .map((s) => s.trim())
@@ -101,7 +101,7 @@ export default function InternshipManagementPage() {
     <div className="space-y-5">
       <IndustryHeader
         title="Job & Internship Openings"
-        subtitle="Create, publish, edit, and close opportunities for SkillBridge students."
+        subtitle="Create, publish, edit, and close opportunities for Streamline Tech students."
         actions={
           <button
             type="button"

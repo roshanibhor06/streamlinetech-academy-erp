@@ -203,7 +203,7 @@ export function IndustryProvider({
               internshipProgress: 10,
               mentorName: profile?.contactPerson || "Assigned Mentor",
               lastCheckIn: todayIso(),
-              remarks: "Joined via SkillBridge Industry Portal.",
+              remarks: "Joined via Streamline Tech Industry Portal.",
             },
             ...prev,
           ];

@@ -1,4 +1,4 @@
-// Isolated mock dataset for the SkillBridge Industry / Company Module.
+// Isolated mock dataset for the Streamline Tech Industry / Company Module.
 // Only industry-approved & student-consented candidate fields are included.
 
 export const initialCompanyProfile = {
@@ -20,7 +20,7 @@ export const initialCompanyProfile = {
   academyPartnerSince: "2024",
   verificationStatus: "Verified",
   about:
-    "TechNova Solutions builds scalable cloud platforms, enterprise SaaS products, and applied AI workflows. Through SkillBridge Academy, we sponsor upskilling cohorts, mentor interns, and hire job-ready graduates across Pune, Mumbai, and Bangalore.",
+    "TechNova Solutions builds scalable cloud platforms, enterprise SaaS products, and applied AI workflows. Through Streamline Tech Academy, we sponsor upskilling cohorts, mentor interns, and hire job-ready graduates across Pune, Mumbai, and Bangalore.",
 };
 
 export const initialOpportunities = [
@@ -173,7 +173,7 @@ export const approvedCandidates = [
     technicalSkills: ["Python", "React", "SQL", "REST APIs", "Git", "Tailwind CSS"],
     softSkills: ["Team Leadership", "Technical Presentation", "Problem Solving"],
     certifications: [
-      "SkillBridge Full Stack Python Honors",
+      "Streamline Tech Full Stack Python Honors",
       "PostgreSQL Query Optimization",
       "Aptitude Quiz League Winner",
     ],
@@ -287,7 +287,7 @@ export const approvedCandidates = [
     ],
     internships: [
       {
-        company: "SkillBridge Cloud Sandbox",
+        company: "Streamline Tech Cloud Sandbox",
         role: "DevOps Apprentice",
         duration: "Aug 2026 – Nov 2026",
         verified: true,
@@ -511,7 +511,7 @@ export const initialApplications = [
     matchScore: 94,
     remarks: "Strong React + Python portfolio and verified backend internship.",
     history: [
-      { date: "2026-12-01", stage: "New Application", note: "Applied via SkillBridge Student Portal", actor: "System" },
+      { date: "2026-12-01", stage: "New Application", note: "Applied via Streamline Tech Student Portal", actor: "System" },
       { date: "2026-12-02", stage: "Under Review", note: "Profile & verified projects reviewed by HR", actor: "Anjali Kulkarni" },
       { date: "2026-12-04", stage: "Shortlisted", note: "Shortlisted for Technical Panel Round 1", actor: "Anjali Kulkarni" },
       { date: "2026-12-06", stage: "Interview Scheduled", note: "Video interview booked with Engineering Lead", actor: "Anjali Kulkarni" },
@@ -819,7 +819,7 @@ export const initialNotifications = [
   {
     id: "NTF-805",
     type: "Announcement",
-    title: "SkillBridge Winter Placement Week · Dec 21–24",
+    title: "Streamline Tech Winter Placement Week · Dec 21–24",
     detail: "Academy branches in Pune Main, Mumbai, and Bangalore are open for final drives.",
     timestamp: "2026-12-12 11:00 AM",
     read: true,
@@ -830,7 +830,7 @@ export const initialNotifications = [
 export const initialMessages = [
   {
     id: "MSG-901",
-    sender: "SkillBridge Placement Cell (Pune Main)",
+    sender: "Streamline Tech Placement Cell (Pune Main)",
     role: "Academy Coordinator",
     subject: "Shortlisted batch profiles for Dec 18 Pune Drive",
     body: "Hi Anjali, all 4 shortlisted Full Stack Python candidates have active industry-sharing consent and updated verified project portfolios.",

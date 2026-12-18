@@ -230,7 +230,7 @@ export default function PlacementTrackingPage({
               Campus Placement &amp; Apprentice Drives
             </h3>
             <p className="text-xs text-slate-500">
-              Scheduled hiring drives across SkillBridge Academy branches
+              Scheduled hiring drives across Streamline Tech Academy branches
             </p>
           </div>
           {onAddPlacementDrive && (
