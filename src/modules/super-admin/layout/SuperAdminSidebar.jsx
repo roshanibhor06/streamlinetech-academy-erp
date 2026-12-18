@@ -21,7 +21,7 @@ export default function SuperAdminSidebar({
               <Building2 className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-sm font-bold tracking-wide">Streamline Tech Erp</h1>
+              <h1 className="text-base font-bold tracking-wide">Streamline Tech Erp</h1>
               <p className="text-[11px] uppercase tracking-widest text-[#8EC5F5]">Academy ERP</p>
             </div>
           </div>
@@ -47,7 +47,7 @@ export default function SuperAdminSidebar({
                   onSelectModule(item.id);
                   onCloseMobile();
                 }}
-                className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition-colors ${
+                className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-base font-medium transition-colors ${
                   isActive
                     ? 'bg-[#3478C8] font-semibold text-white'
                     : 'text-slate-200 hover:bg-white/10 hover:text-white'

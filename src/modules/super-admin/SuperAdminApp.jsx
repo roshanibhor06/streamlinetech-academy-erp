@@ -8,13 +8,10 @@ import BranchOperationsPage from './pages/BranchOperationsPage';
 import AcademicsPage from './pages/AcademicsPage';
 import OperationsPage from './pages/OperationsPage';
 import Footer from '../../components/layout/Footer';
-import { SUPER_ADMIN_NAV } from './superAdminNav';
 
 export default function SuperAdminApp({ user, onLogout }) {
   const [activeModule, setActiveModule] = useState('dashboard');
   const [mobileOpen, setMobileOpen] = useState(false);
-
-  const active = SUPER_ADMIN_NAV.find((n) => n.id === activeModule);
 
   return (
     <div className="flex min-h-screen bg-[#F3F6FB] text-[#142B4A]">
@@ -29,7 +26,6 @@ export default function SuperAdminApp({ user, onLogout }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <SuperAdminTopbar
-          pageTitle={active?.label || 'Dashboard'}
           user={user}
           onOpenMobileSidebar={() => setMobileOpen(true)}
         />
