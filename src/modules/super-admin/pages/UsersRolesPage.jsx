@@ -137,7 +137,6 @@ export default function UsersRolesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-[#142B4A]">Users &amp; Roles</h2>
           <p className="text-sm text-slate-500">
             {users.length} users • {activeCount} active
           </p>

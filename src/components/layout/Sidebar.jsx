@@ -157,8 +157,9 @@ export default function Sidebar({
   pendingApprovalsCount,
   mobileOpen,
   onCloseMobile,
+  navItemsOverride,
 }) {
-  const navItems =
+  const navItems = navItemsOverride || (
     currentRole === "Student"
       ? STUDENT_NAV_ITEMS
       : currentRole === "Trainer / Mentor"
@@ -167,7 +168,8 @@ export default function Sidebar({
           ? INDUSTRY_NAV_ITEMS
           : currentRole === "Branch Owner"
             ? BRANCH_OWNER_NAV_ITEMS
-            : ADMIN_NAV_ITEMS;
+            : ADMIN_NAV_ITEMS
+  );
 
   return (
     <>
@@ -196,7 +198,9 @@ export default function Sidebar({
                   ? "Student Portal"
                   : currentRole === "Industry / Company"
                     ? "Industry Portal"
-                    : "Finance Portal"}
+                    : currentRole === "Super Admin"
+                      ? "Super Admin Portal"
+                      : "Finance Portal"}
               </p>
             </div>
           </div>

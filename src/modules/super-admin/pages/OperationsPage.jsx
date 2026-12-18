@@ -294,7 +294,6 @@ export default function OperationsPage({ moduleId }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-[#142B4A]">{config.title}</h2>
           <p className="text-sm text-slate-500">{config.subtitle}</p>
         </div>
         <div className="flex gap-2">
