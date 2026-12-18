@@ -50,9 +50,7 @@ export const BRANCH_OWNER_NAV_IDS = [
   "student-fees",
   "payroll",
   "expenses",
-  "budgets",
   "transactions",
-  "reports",
 ];
 
 export const STUDENT_NAV_ITEMS = [
@@ -210,7 +208,7 @@ export default function Sidebar({
           </button>
         </div>
 
-        <nav className="no-scrollbar flex-1 min-h-0 space-y-1 overflow-y-auto px-3 py-4">
+        <nav className="sidebar-scrollbar flex-1 min-h-0 space-y-1 overflow-y-auto px-3 py-4">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeModule === item.id;

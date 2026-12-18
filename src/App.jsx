@@ -1024,7 +1024,7 @@ export default function App() {
                 />
               )}
 
-              {activeModule === "budgets" && (
+              {activeModule === "budgets" && !isReadOnly && (
                 <BudgetModule
                   budgets={budgets}
                   selectedBranch={effectiveBranch}
@@ -1042,7 +1042,7 @@ export default function App() {
                 />
               )}
 
-              {activeModule === "reports" && (
+              {activeModule === "reports" && !isReadOnly && (
                 <ReportsModule
                   students={students}
                   employees={employees}
