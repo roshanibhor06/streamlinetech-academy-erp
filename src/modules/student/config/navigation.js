@@ -144,4 +144,28 @@ export const NAV_ITEMS = [
       "Downloadable reports",
     ],
   },
+  {
+    id: 11,
+    path: "/fees",
+    label: "Fees & Payments",
+    icon: "bi-wallet2",
+    description: "Course fee structure, installments, payments and receipts.",
+    submodules: [
+      "Fee overview",
+      "Fee schedule",
+      "Payments & receipts",
+    ],
+  },
+  {
+    id: 12,
+    path: "/industry-internship",
+    label: "Industry & Internship",
+    icon: "bi-building",
+    description: "Partner openings, applications, interviews and offer letters.",
+    submodules: [
+      "Openings",
+      "My applications",
+      "Offer letters",
+    ],
+  },
 ];

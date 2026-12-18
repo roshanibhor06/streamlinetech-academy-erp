@@ -43,10 +43,12 @@
   body * {
     visibility: hidden;
   }
+
   .printable-document,
   .printable-document * {
     visibility: visible;
   }
+
   .printable-document {
     position: absolute;
     left: 0;
@@ -55,6 +57,7 @@
     box-shadow: none !important;
     border: none !important;
   }
+
   .no-print {
     display: none !important;
   }

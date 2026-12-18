@@ -1,5 +1,12 @@
-import { useEffect } from "react";
-import { MemoryRouter, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import {
+  MemoryRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import "./styles/bootstrap.scoped.css";
 import "bootstrap-icons/font/bootstrap-icons.css";
 
@@ -28,6 +35,8 @@ import PerformanceTracking from "./pages/PerformanceTracking";
 import InternshipManagement from "./pages/InternshipManagement";
 import PracticalChallengeArena from "./pages/PracticalChallengeArena";
 import CommunicationDocuments from "./pages/CommunicationDocuments";
+import FeesPayments from "./pages/FeesPayments";
+import IndustryInternship from "./pages/IndustryInternship";
 
 const MODULE_TO_PATH = {
   "student-dashboard": "/dashboard",
@@ -40,15 +49,38 @@ const MODULE_TO_PATH = {
   "student-internship": "/internship",
   "student-challenges": "/challenge-arena",
   "student-communication": "/communication",
+  "student-fees-payments": "/fees",
+  "student-industry-internship": "/industry-internship",
 };
 
-function StudentRoutes({ activeModule }) {
+const PATH_TO_MODULE = Object.fromEntries(
+  Object.entries(MODULE_TO_PATH).map(([mod, path]) => [path, mod]),
+);
+
+function StudentRoutes({ activeModule, onSelectModule }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const prevActiveModuleRef = useRef(activeModule);
+  const prevPathnameRef = useRef(location.pathname);
 
   useEffect(() => {
+    if (prevActiveModuleRef.current === activeModule) return;
+    prevActiveModuleRef.current = activeModule;
     const targetPath = MODULE_TO_PATH[activeModule] || "/dashboard";
-    navigate(targetPath, { replace: true });
-  }, [activeModule, navigate]);
+    if (location.pathname !== targetPath) {
+      navigate(targetPath, { replace: true });
+    }
+  }, [activeModule, location.pathname, navigate]);
+
+  useEffect(() => {
+    if (prevPathnameRef.current === location.pathname) return;
+    prevPathnameRef.current = location.pathname;
+    const targetModule = PATH_TO_MODULE[location.pathname];
+    if (targetModule && targetModule !== activeModule && onSelectModule) {
+      prevActiveModuleRef.current = targetModule;
+      onSelectModule(targetModule);
+    }
+  }, [activeModule, location.pathname, onSelectModule]);
 
   return (
     <Routes>
@@ -62,19 +94,24 @@ function StudentRoutes({ activeModule }) {
       <Route path="/internship" element={<InternshipManagement />} />
       <Route path="/challenge-arena" element={<PracticalChallengeArena />} />
       <Route path="/communication" element={<CommunicationDocuments />} />
+      <Route path="/fees" element={<FeesPayments />} />
+      <Route path="/industry-internship" element={<IndustryInternship />} />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );
 }
 
-export default function StudentModule({ activeModule }) {
+export default function StudentModule({ activeModule, onSelectModule }) {
   const initialPath = MODULE_TO_PATH[activeModule] || "/dashboard";
 
   return (
     <div className="student-module">
       <MemoryRouter initialEntries={[initialPath]}>
         <StudentProvider>
-          <StudentRoutes activeModule={activeModule} />
+          <StudentRoutes
+            activeModule={activeModule}
+            onSelectModule={onSelectModule}
+          />
         </StudentProvider>
       </MemoryRouter>
     </div>

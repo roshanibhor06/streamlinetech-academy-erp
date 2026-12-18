@@ -919,7 +919,10 @@ export default function App() {
         {/* Main Workspace Canvas */}
         <main className="flex-1 p-4 sm:p-6">
           {currentRole === "Student" ? (
-            <StudentModule activeModule={activeModule} />
+            <StudentModule
+              activeModule={activeModule}
+              onSelectModule={setActiveModule}
+            />
           ) : currentRole === "Trainer / Mentor" ? (
             activeModule === "trainer-dashboard" ? (
               <TrainerDashboard />

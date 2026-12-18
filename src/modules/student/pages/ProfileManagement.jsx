@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import PageHeader from "../components/layout/PageHeader";
-import MockDataBanner from "../components/common/MockDataBanner";
 import Tabs from "../components/common/Tabs";
 import DataTable from "../components/common/DataTable";
 import ProgressRing from "../components/charts/ProgressRing";
@@ -151,7 +149,11 @@ function PhotoTab({ student }) {
                 : "No photo was recorded at admission yet."}
             </p>
             <div className="small text-muted mt-2">
-              To change your photo, send a request from Student queries.
+              To change your photo, send a request from{" "}
+              <Link to="/communication" state={{ tab: "queries" }}>
+                Student queries
+              </Link>
+              .
             </div>
           </div>
         </div>
@@ -186,13 +188,6 @@ export default function ProfileManagement() {
 
   return (
     <>
-      <PageHeader
-        title="My Profile"
-        subtitle="Your admission details, as recorded by the academy."
-      />
-
-      <MockDataBanner />
-
       <div className="alert alert-info d-flex gap-2 align-items-start">
         <i className="bi bi-lock-fill mt-1" />
         <div>
@@ -200,8 +195,10 @@ export default function ProfileManagement() {
           {student.recordedBy} when you were admitted on{" "}
           {formatDate(student.enrollmentDate)}, and students cannot change them.
           If something is wrong, send a correction request from{" "}
-          <Link to="/communication">Communication & Documents</Link> (Student
-          queries, category Administrative).
+          <Link to="/communication" state={{ tab: "queries" }}>
+            Communication & Documents
+          </Link>{" "}
+          (Student queries, category Administrative).
         </div>
       </div>
 

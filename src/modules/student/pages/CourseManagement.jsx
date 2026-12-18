@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 
-import PageHeader from "../components/layout/PageHeader";
-import MockDataBanner from "../components/common/MockDataBanner";
 import Tabs from "../components/common/Tabs";
 import StatusBadge from "../components/common/StatusBadge";
 import ProgressBar from "../components/common/ProgressBar";
@@ -780,10 +778,6 @@ export default function CourseManagement() {
   if (batches.length === 0) {
     return (
       <>
-        <PageHeader
-          title="My Courses & Batches"
-          subtitle="Your enrolled batch, course modules, timetable and trainers."
-        />
         <div className="card">
           <EmptyState
             icon="bi-people"
@@ -828,13 +822,6 @@ export default function CourseManagement() {
 
   return (
     <>
-      <PageHeader
-        title="My Courses & Batches"
-        subtitle="Your batch details, course modules, timetable and trainers."
-      />
-
-      <MockDataBanner />
-
       <BatchHeroSection
         batches={batches}
         courses={allCourses}
