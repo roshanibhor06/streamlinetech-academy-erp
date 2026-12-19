@@ -47,13 +47,13 @@ function AttendanceBar({ value }) {
   );
 }
 
-export default function AcademicsPage() {
+export default function AcademicsPage({ branchId }) {
   const [data, setData] = useState(null);
   const [branches, setBranches] = useState([]);
   const [error, setError] = useState('');
 
   const [tab, setTab] = useState('Students');
-  const [branchFilter, setBranchFilter] = useState('All');
+  const [branchFilter, setBranchFilter] = useState(branchId == null ? 'All' : String(branchId));
   const [statusFilter, setStatusFilter] = useState('All');
   const [query, setQuery] = useState('');
 
@@ -79,21 +79,30 @@ export default function AcademicsPage() {
     setQuery('');
   };
 
+  const branchData = useMemo(() => {
+    if (!data || branchId == null) return data;
+    return {
+      students: data.students.filter((item) => Number(item.branch_id) === Number(branchId)),
+      trainers: data.trainers.filter((item) => Number(item.branch_id) === Number(branchId)),
+      courses: data.courses.filter((item) => item.branch_ids.some((id) => Number(id) === Number(branchId))),
+    };
+  }, [data, branchId]);
+
   const summary = useMemo(() => {
     if (!data) return [];
-    const activeStudents = data.students.filter((s) => s.status === 'Active');
+    const activeStudents = branchData.students.filter((s) => s.status === 'Active');
     const avgAttendance = activeStudents.length
       ? Math.round(activeStudents.reduce((sum, s) => sum + s.attendance, 0) / activeStudents.length)
       : 0;
     const lowAttendance = activeStudents.filter((s) => s.attendance < 75).length;
     return [
       { label: 'Active Students', value: activeStudents.length },
-      { label: 'Active Trainers', value: data.trainers.filter((t) => t.status === 'Active').length },
-      { label: 'Active Courses', value: data.courses.filter((c) => c.status === 'Active').length },
+      { label: 'Active Trainers', value: branchData.trainers.filter((t) => t.status === 'Active').length },
+      { label: 'Active Courses', value: branchData.courses.filter((c) => c.status === 'Active').length },
       { label: 'Avg. Attendance', value: `${avgAttendance}%` },
       { label: 'Low Attendance (<75%)', value: lowAttendance },
     ];
-  }, [data]);
+  }, [data, branchData]);
 
   const rows = useMemo(() => {
     if (!data) return [];
@@ -109,7 +118,7 @@ export default function AcademicsPage() {
       if (!q) return true;
       const text =
         tab === 'Students'
-          ? `${item.name} ${item.email} ${item.course} ${item.batch}`
+          ? `${item.name} ${item.email} ${item.course}`
           : tab === 'Trainers'
           ? `${item.name} ${item.email} ${item.specialization}`
           : item.name;
@@ -128,7 +137,6 @@ export default function AcademicsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-[#142B4A]">Academics</h2>
         <p className="text-sm text-slate-500">
           Students, trainers and courses across all branches.
         </p>
@@ -160,8 +168,8 @@ export default function AcademicsPage() {
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm">
-        <div className="relative min-w-[220px] flex-1">
+      <div className="flex w-fit max-w-full flex-wrap items-center gap-2 rounded-2xl border border-[#E2E8F0] bg-white p-3 shadow-sm">
+        <div className="relative w-[260px] max-w-full flex-none">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             value={query}
@@ -170,22 +178,24 @@ export default function AcademicsPage() {
             className={`${inputClass} pl-9`}
           />
         </div>
-        <select
-          value={branchFilter}
-          onChange={(e) => setBranchFilter(e.target.value)}
-          className={`${inputClass} w-auto`}
-        >
-          <option value="All">All branches</option>
-          {branches.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </select>
+        {branchId == null && (
+          <select
+            value={branchFilter}
+            onChange={(e) => setBranchFilter(e.target.value)}
+            className="w-[150px] max-w-full flex-none rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#142B4A] outline-none focus:border-[#3478C8]"
+          >
+            <option value="All">All branches</option>
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        )}
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className={`${inputClass} w-auto`}
+          className="w-[135px] max-w-full flex-none rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#142B4A] outline-none focus:border-[#3478C8]"
         >
           <option value="All">All status</option>
           {STATUS_OPTIONS[tab].map((s) => (
@@ -203,7 +213,6 @@ export default function AcademicsPage() {
               <tr>
                 <th className={th}>Student</th>
                 <th className={th}>Course</th>
-                <th className={th}>Batch</th>
                 <th className={th}>Branch</th>
                 <th className={th}>Attendance</th>
                 <th className={th}>Status</th>
@@ -214,7 +223,6 @@ export default function AcademicsPage() {
                 <th className={th}>Trainer</th>
                 <th className={th}>Specialization</th>
                 <th className={th}>Branch</th>
-                <th className={th}>Batches</th>
                 <th className={th}>Students</th>
                 <th className={th}>Rating</th>
                 <th className={th}>Status</th>
@@ -226,7 +234,6 @@ export default function AcademicsPage() {
                 <th className={th}>Duration</th>
                 <th className={th}>Fee</th>
                 <th className={th}>Students</th>
-                <th className={th}>Batches</th>
                 <th className={th}>Branches</th>
                 <th className={th}>Status</th>
               </tr>
@@ -235,7 +242,7 @@ export default function AcademicsPage() {
           <tbody className="divide-y divide-[#E2E8F0]">
             {rows.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-5 py-10 text-center text-slate-400">
+                <td colSpan={tab === 'Students' ? 5 : tab === 'Trainers' ? 6 : 6} className="px-5 py-10 text-center text-slate-400">
                   No records match your filters.
                 </td>
               </tr>
@@ -249,7 +256,6 @@ export default function AcademicsPage() {
                     <p className="text-xs text-slate-400">{s.email}</p>
                   </td>
                   <td className={`${td} text-slate-600`}>{s.course}</td>
-                  <td className={`${td} text-slate-600`}>{s.batch}</td>
                   <td className={`${td} text-slate-600`}>{branchName(s.branch_id)}</td>
                   <td className={td}>
                     <AttendanceBar value={s.attendance} />
@@ -269,7 +275,6 @@ export default function AcademicsPage() {
                   </td>
                   <td className={`${td} text-slate-600`}>{t.specialization}</td>
                   <td className={`${td} text-slate-600`}>{branchName(t.branch_id)}</td>
-                  <td className={`${td} text-slate-600`}>{t.batches}</td>
                   <td className={`${td} text-slate-600`}>{t.students}</td>
                   <td className={`${td} font-semibold text-[#142B4A]`}>{t.rating.toFixed(1)}</td>
                   <td className={td}>
@@ -285,7 +290,6 @@ export default function AcademicsPage() {
                   <td className={`${td} text-slate-600`}>{c.duration_weeks} weeks</td>
                   <td className={`${td} text-slate-600`}>{inr(c.fee)}</td>
                   <td className={`${td} text-slate-600`}>{c.students.toLocaleString('en-IN')}</td>
-                  <td className={`${td} text-slate-600`}>{c.batches}</td>
                   <td className={`${td} text-slate-600`}>
                     {c.branch_ids.length ? c.branch_ids.map(branchName).join(', ') : '-'}
                   </td>

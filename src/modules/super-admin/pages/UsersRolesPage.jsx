@@ -29,7 +29,7 @@ const ROLE_STYLES = {
 const inputClass =
   'w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#142B4A] outline-none focus:border-[#3478C8]';
 
-export default function UsersRolesPage() {
+export default function UsersRolesPage({ branchId }) {
   const [users, setUsers] = useState([]);
   const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -68,11 +68,12 @@ export default function UsersRolesPage() {
         !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
       const matchRole = roleFilter === 'All' || u.role === roleFilter;
       const matchStatus = statusFilter === 'All' || u.status === statusFilter;
-      return matchQuery && matchRole && matchStatus;
+      const matchBranch = branchId == null || Number(u.branch_id) === Number(branchId);
+      return matchQuery && matchRole && matchStatus && matchBranch;
     });
-  }, [users, query, roleFilter, statusFilter]);
+  }, [users, query, roleFilter, statusFilter, branchId]);
 
-  const activeCount = users.filter((u) => u.status === 'Active').length;
+  const activeCount = filtered.filter((u) => u.status === 'Active').length;
 
   const openAdd = () => {
     setFormError('');
@@ -137,10 +138,7 @@ export default function UsersRolesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-[#142B4A]">Users &amp; Roles</h2>
-          <p className="text-sm text-slate-500">
-            {users.length} users • {activeCount} active
-          </p>
+          <p className="text-sm text-slate-500">{filtered.length} users • {activeCount} active</p>
         </div>
         <button
           type="button"
@@ -152,8 +150,8 @@ export default function UsersRolesPage() {
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm">
-        <div className="relative min-w-[220px] flex-1">
+      <div className="flex w-fit max-w-full flex-wrap items-center gap-2 rounded-2xl border border-[#E2E8F0] bg-white p-3 shadow-sm">
+        <div className="relative w-[260px] max-w-full flex-none">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             value={query}
@@ -165,7 +163,7 @@ export default function UsersRolesPage() {
         <select
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value)}
-          className={`${inputClass} w-auto`}
+          className="w-[170px] max-w-full flex-none rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#142B4A] outline-none focus:border-[#3478C8]"
         >
           <option value="All">All roles</option>
           {ROLES.map((r) => (
@@ -177,7 +175,7 @@ export default function UsersRolesPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className={`${inputClass} w-auto`}
+          className="w-[130px] max-w-full flex-none rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#142B4A] outline-none focus:border-[#3478C8]"
         >
           <option value="All">All status</option>
           <option value="Active">Active</option>

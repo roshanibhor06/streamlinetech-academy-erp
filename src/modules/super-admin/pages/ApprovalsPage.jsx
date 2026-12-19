@@ -24,7 +24,7 @@ const inputClass =
 
 const inr = (n) => '₹' + Number(n).toLocaleString('en-IN');
 
-export default function ApprovalsPage() {
+export default function ApprovalsPage({ branchId }) {
   const [items, setItems] = useState([]);
   const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -59,17 +59,22 @@ export default function ApprovalsPage() {
   const branchName = (id) =>
     id == null ? 'All Branches' : branches.find((b) => b.id === id)?.name || '-';
 
+  const branchItems = useMemo(
+    () => items.filter((item) => branchId == null || Number(item.branch_id) === Number(branchId)),
+    [items, branchId],
+  );
+
   const counts = useMemo(() => {
-    const c = { Pending: 0, Approved: 0, Rejected: 0, All: items.length };
-    items.forEach((i) => {
+    const c = { Pending: 0, Approved: 0, Rejected: 0, All: branchItems.length };
+    branchItems.forEach((i) => {
       c[i.status] += 1;
     });
     return c;
-  }, [items]);
+  }, [branchItems]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return items.filter((i) => {
+    return branchItems.filter((i) => {
       const matchTab = tab === 'All' || i.status === tab;
       const matchType = typeFilter === 'All' || i.type === typeFilter;
       const createdDate = String(i.created_at || '').slice(0, 10);
@@ -82,7 +87,7 @@ export default function ApprovalsPage() {
         String(i.details || '').toLowerCase().includes(q);
       return matchTab && matchType && matchFrom && matchTo && matchQuery;
     });
-  }, [items, tab, typeFilter, dateFrom, dateTo, query]);
+  }, [branchItems, tab, typeFilter, dateFrom, dateTo, query]);
 
   const openDecision = (item, decision) => {
     setRemarks('');
@@ -115,7 +120,6 @@ export default function ApprovalsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-[#142B4A]">Approvals</h2>
         <p className="text-sm text-slate-500">
           Review requests from branches, trainers and finance.
         </p>
@@ -140,8 +144,8 @@ export default function ApprovalsPage() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm">
-        <div className="relative min-w-[220px] flex-1">
+      <div className="flex w-fit max-w-full flex-wrap items-center gap-2 rounded-2xl border border-[#E2E8F0] bg-white p-3 shadow-sm">
+        <div className="relative w-[260px] max-w-full flex-none">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             value={query}
@@ -153,7 +157,7 @@ export default function ApprovalsPage() {
         <select
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
-          className={`${inputClass} w-auto`}
+          className="w-[190px] max-w-full flex-none rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#142B4A] outline-none focus:border-[#3478C8]"
         >
           <option value="All">All types</option>
           {APPROVAL_TYPES.map((t) => (
@@ -167,14 +171,14 @@ export default function ApprovalsPage() {
           aria-label="From date"
           value={dateFrom}
           onChange={(e) => setDateFrom(e.target.value)}
-          className={`${inputClass} w-auto`}
+          className="w-[145px] max-w-full flex-none rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#142B4A] outline-none focus:border-[#3478C8]"
         />
         <input
           type="date"
           aria-label="To date"
           value={dateTo}
           onChange={(e) => setDateTo(e.target.value)}
-          className={`${inputClass} w-auto`}
+          className="w-[145px] max-w-full flex-none rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#142B4A] outline-none focus:border-[#3478C8]"
         />
       </div>
 
