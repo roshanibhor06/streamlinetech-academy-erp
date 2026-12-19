@@ -128,7 +128,6 @@ export default function AcademicsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-[#142B4A]">Academics</h2>
         <p className="text-sm text-slate-500">
           Students, trainers and courses across all branches.
         </p>

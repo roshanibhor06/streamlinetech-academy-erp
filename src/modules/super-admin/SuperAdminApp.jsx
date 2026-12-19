@@ -1,6 +1,6 @@
 ﻿import { useState } from 'react';
-import SuperAdminSidebar from './layout/SuperAdminSidebar';
-import SuperAdminTopbar from './layout/SuperAdminTopbar';
+import Sidebar from '../../components/layout/Sidebar';
+import Topbar from '../../components/layout/Topbar';
 import DashboardPage from './pages/DashboardPage';
 import UsersRolesPage from './pages/UsersRolesPage';
 import ApprovalsPage from './pages/ApprovalsPage';
@@ -8,25 +8,32 @@ import BranchOperationsPage from './pages/BranchOperationsPage';
 import AcademicsPage from './pages/AcademicsPage';
 import OperationsPage from './pages/OperationsPage';
 import Footer from '../../components/layout/Footer';
+import { SUPER_ADMIN_NAV } from './superAdminNav';
 
-export default function SuperAdminApp({ user, onLogout }) {
+export default function SuperAdminApp({ user, onLogout, onUpdateTwoFactor }) {
   const [activeModule, setActiveModule] = useState('dashboard');
   const [mobileOpen, setMobileOpen] = useState(false);
+  const active = SUPER_ADMIN_NAV.find((item) => item.id === activeModule);
 
   return (
     <div className="flex min-h-screen bg-[#F3F6FB] text-[#142B4A]">
-      <SuperAdminSidebar
+      <Sidebar
         activeModule={activeModule}
         onSelectModule={setActiveModule}
-        user={user}
+        currentRole="Super Admin"
+        loggedInUser={user}
         onLogout={onLogout}
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
+        navItemsOverride={SUPER_ADMIN_NAV}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <SuperAdminTopbar
-          user={user}
+        <Topbar
+          pageTitle={active?.label || 'Dashboard'}
+          currentRole="Super Admin"
+          loggedInUser={user}
+          onUpdateTwoFactor={onUpdateTwoFactor}
           onOpenMobileSidebar={() => setMobileOpen(true)}
         />
         <main className="flex-1 p-4 sm:p-6">

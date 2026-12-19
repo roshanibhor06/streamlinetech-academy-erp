@@ -1056,7 +1056,13 @@ export default function App() {
     );
   }
   if (loggedInUser.role === "Super Admin") {
-    return <SuperAdminApp user={loggedInUser} onLogout={handleLogout} />;
+    return (
+      <SuperAdminApp
+        user={loggedInUser}
+        onLogout={handleLogout}
+        onUpdateTwoFactor={handleUpdateTwoFactor}
+      />
+    );
   }
 
   const pendingApprovalsCount = approvals.filter(
