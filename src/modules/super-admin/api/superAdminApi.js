@@ -5,6 +5,7 @@ import { BRANCH_DETAILS_SEED } from '../data/branchesMock';
 import { apiRequest, getAuthToken } from '../../../utils/apiClient';
 
 const GOV_STORAGE_KEY = 'erp_governance_state_v1';
+const USERS_STORAGE_KEY = 'erp_super_admin_users_v1';
 
 export function loadGovernanceState() {
   try {
@@ -27,10 +28,30 @@ export function saveGovernanceState(state) {
 const wait = (ms = 180) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /* ---------------- Users ---------------- */
-let users = [...USERS_SEED];
+function loadUsers() {
+  try {
+    const stored = localStorage.getItem(USERS_STORAGE_KEY);
+    if (!stored) return [...USERS_SEED];
+    const parsed = JSON.parse(stored);
+    return Array.isArray(parsed) ? parsed : [...USERS_SEED];
+  } catch {
+    return [...USERS_SEED];
+  }
+}
+
+function persistUsers(nextUsers) {
+  try {
+    localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(nextUsers));
+  } catch {
+    throw new Error('Could not save users in this browser. Check available storage.');
+  }
+}
+
+let users = loadUsers();
 
 export async function getUsers() {
   await wait();
+  users = loadUsers();
   return users.map((u) => ({ ...u }));
 }
 
@@ -42,7 +63,9 @@ export async function createUser(payload) {
   }
   const nextId = users.reduce((max, u) => Math.max(max, u.id), 0) + 1;
   const user = { ...payload, email, name: payload.name.trim(), id: nextId };
-  users = [user, ...users];
+  const nextUsers = [user, ...users];
+  persistUsers(nextUsers);
+  users = nextUsers;
   return { ...user };
 }
 
@@ -52,15 +75,19 @@ export async function updateUser(id, payload) {
   if (users.some((u) => u.id !== id && u.email.toLowerCase() === email)) {
     throw new Error('A user with this email already exists.');
   }
-  users = users.map((u) =>
+  const nextUsers = users.map((u) =>
     u.id === id ? { ...u, ...payload, email, name: payload.name.trim(), id } : u
   );
+  persistUsers(nextUsers);
+  users = nextUsers;
   return users.find((u) => u.id === id);
 }
 
 export async function setUserStatus(id, status) {
   await wait(120);
-  users = users.map((u) => (u.id === id ? { ...u, status } : u));
+  const nextUsers = users.map((u) => (u.id === id ? { ...u, status } : u));
+  persistUsers(nextUsers);
+  users = nextUsers;
   return users.find((u) => u.id === id);
 }
 
@@ -183,6 +210,29 @@ export async function getBranches() {
 }
 
 export async function getBranchDetails() {
+  if (getAuthToken()) {
+    try {
+      const data = await apiRequest('/api/branches');
+      if (data?.ok) {
+        branchDetails = data.branches.map((branch) => {
+          const fallback = branchDetails.find((item) => Number(item.id) === Number(branch.id)) || {};
+          return {
+            ...fallback,
+            ...branch,
+            manager: branch.manager_name || branch.manager || fallback.manager || '',
+            status: branch.status || (branch.is_active ? 'Active' : 'Inactive'),
+            students: fallback.students || 0,
+            courses: fallback.courses || fallback.batches || 0,
+            trainers: fallback.trainers || 0,
+            revenue: fallback.revenue || 0,
+          };
+        });
+        return branchDetails.map((branch) => ({ ...branch }));
+      }
+    } catch {
+      // Use the bundled branch details when the branch endpoint is unavailable.
+    }
+  }
   await wait();
   return branchDetails.map((b) => ({ ...b }));
 }
@@ -199,7 +249,7 @@ export async function createBranch(payload) {
     name,
     id: nextId,
     students: 0,
-    batches: 0,
+    courses: 0,
     trainers: 0,
     revenue: 0,
   };

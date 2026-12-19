@@ -1,6 +1,6 @@
 export const DASHBOARD_STATS = [
   { id: 'students', label: 'Total Students', value: '2,486', note: '+12.5% this month' },
-  { id: 'batches', label: 'Active Batches', value: '84', note: '+6 new batches' },
+  { id: 'courses', label: 'Active Courses', value: '7', note: 'Across active branches' },
   { id: 'revenue', label: 'Total Revenue', value: '₹48.6L', note: '+8.2% this month' },
   { id: 'approvals', label: 'Pending Approvals', value: '12', note: '3 urgent' },
 ];

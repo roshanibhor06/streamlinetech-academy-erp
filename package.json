@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k \"vite\" \"python -m backend.main\"",
+    "dev": "concurrently -k -n client,api,otp \"vite\" \"python -m backend.main\" \"node server/index.js\"",
     "dev:client": "vite",
     "server": "python -m backend.main",
     "build": "vite build",

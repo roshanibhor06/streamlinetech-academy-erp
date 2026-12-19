@@ -7,7 +7,7 @@ load_dotenv(ROOT_DIR / ".env")
 
 
 class Settings:
-    API_PORT: int = int(os.getenv("API_PORT") or os.getenv("PORT") or 4000)
+    API_PORT: int = int(os.getenv("API_PORT") or os.getenv("PORT") or 8000)
     MYSQL_HOST: str = (os.getenv("MYSQL_HOST") or "localhost").strip()
     MYSQL_PORT: int = int(os.getenv("MYSQL_PORT") or 3306)
     MYSQL_USER: str = (os.getenv("MYSQL_USER") or "root").strip()

@@ -21,7 +21,7 @@ const inputClass =
 
 const lakh = (n) => '₹' + (n / 100000).toFixed(1) + 'L';
 
-export default function BranchOperationsPage() {
+export default function BranchOperationsPage({ branchId }) {
   const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -41,17 +41,20 @@ export default function BranchOperationsPage() {
     };
   }, []);
 
-  const totals = useMemo(
-    () => ({
-      count: branches.length,
-      active: branches.filter((b) => b.status === 'Active').length,
-      students: branches.reduce((s, b) => s + b.students, 0),
-      revenue: branches.reduce((s, b) => s + b.revenue, 0),
-    }),
-    [branches]
+  const visibleBranches = useMemo(
+    () => branches.filter((branch) => branchId == null || Number(branch.id) === Number(branchId)),
+    [branches, branchId],
   );
 
-  const refresh = async () => setBranches(await getBranchDetails());
+  const totals = useMemo(
+    () => ({
+      count: visibleBranches.length,
+      active: visibleBranches.filter((b) => b.status === 'Active').length,
+      students: visibleBranches.reduce((s, b) => s + b.students, 0),
+      revenue: visibleBranches.reduce((s, b) => s + b.revenue, 0),
+    }),
+    [visibleBranches]
+  );
 
   const openAdd = () => {
     setFormError('');
@@ -88,9 +91,12 @@ export default function BranchOperationsPage() {
         address: form.address.trim(),
         status: form.status,
       };
-      if (mode === 'add') await createBranch(payload);
-      else await updateBranch(form.id, payload);
-      await refresh();
+      const savedBranch = mode === 'add'
+        ? await createBranch(payload)
+        : await updateBranch(form.id, payload);
+      setBranches((current) => mode === 'add'
+        ? [...current, savedBranch]
+        : current.map((branch) => branch.id === savedBranch.id ? savedBranch : branch));
       closeModal();
     } catch (err) {
       setFormError(err.message);
@@ -100,8 +106,8 @@ export default function BranchOperationsPage() {
   };
 
   const toggleStatus = async (b) => {
-    await setBranchStatus(b.id, b.status === 'Active' ? 'Inactive' : 'Active');
-    await refresh();
+    const updatedBranch = await setBranchStatus(b.id, b.status === 'Active' ? 'Inactive' : 'Active');
+    setBranches((current) => current.map((branch) => branch.id === updatedBranch.id ? updatedBranch : branch));
   };
 
   if (loading) return <p className="text-sm text-slate-500">Loading branches...</p>;
@@ -120,14 +126,16 @@ export default function BranchOperationsPage() {
         <div>
           <p className="text-sm text-slate-500">Monitor and manage all training center branches.</p>
         </div>
-        <button
-          type="button"
-          onClick={openAdd}
-          className="flex items-center gap-2 rounded-xl bg-[#3478C8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#2b66ad]"
-        >
-          <Plus className="h-4 w-4" />
-          Add branch
-        </button>
+        {branchId == null && (
+          <button
+            type="button"
+            onClick={openAdd}
+            className="flex items-center gap-2 rounded-xl bg-[#3478C8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#2b66ad]"
+          >
+            <Plus className="h-4 w-4" />
+            Add branch
+          </button>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -140,7 +148,7 @@ export default function BranchOperationsPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        {branches.map((b) => {
+        {visibleBranches.map((b) => {
           const share = totals.revenue ? Math.round((b.revenue / totals.revenue) * 100) : 0;
           return (
             <div
@@ -180,7 +188,7 @@ export default function BranchOperationsPage() {
               <div className="mt-4 grid grid-cols-4 gap-2">
                 {[
                   ['Students', b.students.toLocaleString('en-IN')],
-                  ['Batches', b.batches],
+                  ['Courses', b.courses],
                   ['Trainers', b.trainers],
                   ['Revenue', lakh(b.revenue)],
                 ].map(([label, value]) => (

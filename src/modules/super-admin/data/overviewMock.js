@@ -1,9 +1,9 @@
 export const OVERVIEW_SEED = {
   kpis: {
     students: 2486,
-    activeBatches: 84,
+    activeCourses: 6,
     trainers: 41,
-    branches: 4,
+    branches: 3,
     revenue: 4860000,
     pendingApprovals: 12,
   },
@@ -22,10 +22,10 @@ export const OVERVIEW_SEED = {
     {
       id: 'trainers',
       title: 'Trainer Module',
-      navTo: 'batches',
+      navTo: 'courses',
       stats: [
         { label: 'Active trainers', value: '41' },
-        { label: 'Batches running', value: '84' },
+        { label: 'Courses available', value: '6' },
         { label: 'Pending leave requests', value: '5' },
         { label: 'Pending claims', value: '3' },
       ],
@@ -73,20 +73,20 @@ export const OVERVIEW_SEED = {
     { month: 'Dec', amount: 840000 },
   ],
   branches: [
-    { id: 1, name: 'Pune', students: 1020, batches: 36, revenue: 2100000, status: 'Active' },
-    { id: 2, name: 'Nashik', students: 745, batches: 24, revenue: 1550000, status: 'Active' },
-    { id: 3, name: 'Bangalore', students: 721, batches: 24, revenue: 1210000, status: 'Active' },
+    { id: 1, name: 'Pune', students: 1020, courses: 5, trainers: 16, revenue: 2100000, status: 'Active' },
+    { id: 2, name: 'Nashik', students: 745, courses: 4, trainers: 12, revenue: 1550000, status: 'Active' },
+    { id: 3, name: 'Bangalore', students: 721, courses: 4, trainers: 13, revenue: 1210000, status: 'Active' },
   ],
   approvals: [
-    { id: 1, type: 'Branch Expense', title: 'Lab equipment purchase', requested_by: 'Neha Kulkarni', amount: 45000 },
-    { id: 2, type: 'Trainer Claim', title: 'Weekend workshop claim', requested_by: 'Siddharth Gokhale', amount: 8000 },
-    { id: 3, type: 'New CA Details', title: 'CA Meera Joshi (Joshi & Partners LLP)', requested_by: 'Rajeshwari Patil', amount: null },
-    { id: 4, type: 'Leave', title: 'Trainer leave: 3 days', requested_by: 'Amit Kale', amount: null },
+    { id: 1, branch_id: 1, type: 'Branch Expense', title: 'Lab equipment purchase', requested_by: 'Neha Kulkarni', amount: 45000 },
+    { id: 2, branch_id: 2, type: 'Trainer Claim', title: 'Weekend workshop claim', requested_by: 'Siddharth Gokhale', amount: 8000 },
+    { id: 3, branch_id: 2, type: 'New CA Details', title: 'CA Meera Joshi (Joshi & Partners LLP)', requested_by: 'Rajeshwari Patil', amount: null },
+    { id: 4, branch_id: 3, type: 'Leave', title: 'Trainer leave: 3 days', requested_by: 'Amit Kale', amount: null },
   ],
   activity: [
-    { id: 1, title: 'Fee payment received', meta: 'Ananya Sharma • ₹18,500', time: '1h' },
-    { id: 2, title: 'Assignment submitted', meta: 'React Fundamentals • Karan', time: '2h' },
-    { id: 3, title: 'New admission confirmed', meta: 'Meera Iyer • UI/UX Design', time: '3h' },
-    { id: 4, title: 'Interview scheduled', meta: 'Hexaware • 4 candidates', time: '4h' },
+    { id: 1, branch_id: 1, title: 'Fee payment received', meta: 'Ananya Sharma • ₹18,500', time: '1h' },
+    { id: 2, branch_id: 1, title: 'Assignment submitted', meta: 'React Fundamentals • Karan', time: '2h' },
+    { id: 3, branch_id: 2, title: 'New admission confirmed', meta: 'Meera Iyer • UI/UX Design', time: '3h' },
+    { id: 4, branch_id: 3, title: 'Interview scheduled', meta: 'Hexaware • 4 candidates', time: '4h' },
   ],
 };
