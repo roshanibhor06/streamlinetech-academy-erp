@@ -1,4 +1,4 @@
-import { TRAINER_EXTRA_NAV } from '../../trainer/data/extraModules';
+﻿import { TRAINER_EXTRA_NAV } from '../../trainer/data/extraModules';
 import React from "react";
 import {
   LayoutDashboard as StudentDashboardIcon,
@@ -110,13 +110,11 @@ export const STUDENT_NAV_ITEMS = [
 
 export const TRAINER_NAV_ITEMS = [
   { id: 'trainer-dashboard', label: 'Dashboard', icon: LayoutDashboard }, { id: 'trainer-students', label: 'Students', icon: GraduationCap },
-  { id: 'trainer-courses', label: 'Courses & Batches', icon: BookOpen },
   { id: 'trainer-attendance', label: 'Attendance & Leave', icon: UserCheck },
   { id: 'trainer-lessons', label: 'Lessons & Syllabus', icon: BookOpen },
   { id: 'trainer-assignments', label: 'Assignments & Assessments', icon: BookOpen },
   ...TRAINER_EXTRA_NAV,
   { id: 'trainer-payroll', label: 'My Salary & Payslips', icon: Wallet },
-  { id: 'trainer-batches', label: 'Batches & Claims', icon: BookOpen },
 ];
 
 export const INDUSTRY_NAV_ITEMS = [

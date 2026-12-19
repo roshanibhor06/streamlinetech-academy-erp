@@ -1,9 +1,17 @@
 import React from 'react';
 
+const GREEN = 'bg-emerald-50 text-emerald-700';
+const AMBER = 'bg-amber-50 text-amber-700';
+const RED = 'bg-rose-50 text-rose-700';
+
 const STYLES = {
-  Active: 'bg-emerald-50 text-emerald-700',
-  Pending: 'bg-amber-50 text-amber-700',
-  Inactive: 'bg-rose-50 text-rose-700',
+  Active: GREEN,
+  Present: GREEN,
+  Pending: AMBER,
+  Late: AMBER,
+  Inactive: RED,
+  Absent: RED,
+  Important: RED,
 };
 
 export default function StatusPill({ status }) {
