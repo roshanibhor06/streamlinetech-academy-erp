@@ -1,23 +1,31 @@
 import StudentModule from "./modules/student/StudentModule";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { MapPin } from "lucide-react";
 import {
+  BRANCH_LIST,
   INITIAL_STUDENTS,
   INITIAL_REMINDER_RULES,
   INITIAL_REMINDER_LOGS,
   INITIAL_CALLBACK_QUEUE,
   INITIAL_EMPLOYEES,
   INITIAL_EXPENSES,
-  INITIAL_BUDGETS,
   INITIAL_TRANSACTIONS,
   INITIAL_APPROVALS,
   INITIAL_AUDIT_LOGS,
   INITIAL_CA_DATA,
+  INITIAL_CA_DETAILS,
   INITIAL_USERS,
   INITIAL_TRAINER_BATCHES,
   INITIAL_TRAINER_CLAIMS,
   INITIAL_CORPORATE_INVOICES,
   INITIAL_PLACEMENT_DRIVES,
 } from "./data/mockData";
+import { APPROVALS_SEED } from "./modules/super-admin/data/approvalsMock";
+import {
+  loadGovernanceState,
+  saveGovernanceState,
+} from "./modules/super-admin/api/superAdminApi";
+import { apiRequest, getAuthToken, setAuthToken } from "./utils/apiClient";
 
 import Sidebar, {
   ADMIN_NAV_ITEMS,
@@ -38,10 +46,10 @@ import StudentFeeModule from "./components/modules/StudentFeeModule";
 import AiReminderModule from "./components/modules/AiReminderModule";
 import PayrollModule from "./components/modules/PayrollModule";
 import ExpenseModule from "./components/modules/ExpenseModule";
-import BudgetModule from "./components/modules/BudgetModule";
 import TransactionModule from "./components/modules/TransactionModule";
 import ReportsModule from "./components/modules/ReportsModule";
 import ApprovalsAuditCAModule from "./components/modules/ApprovalsAuditCAModule";
+import BranchOwnerFinanceOverview from "./components/modules/BranchOwnerFinanceOverview";
 import StudentPortalView from "./components/modules/StudentPortalView";
 import TrainerPortalView from "./components/modules/TrainerPortalView";
 import IndustryModule from "./modules/industry/IndustryModule";
@@ -139,14 +147,30 @@ export default function App() {
   const [selectedBranch, setSelectedBranch] = useState(
     initialSession
       ? initialSession.role === "Branch Owner"
-        ? "Pune Main"
-        : initialSession.branch || "All Branches"
+        ? initialSession.branch || "Pune"
+        : "All Branches"
       : "All Branches",
   );
   const [activeModule, setActiveModule] = useState(
     initialSession ? getDefaultModuleForRole(initialSession.role) : "dashboard",
   );
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
+  const [dbBranches, setDbBranches] = useState(
+    BRANCH_LIST.map((name, idx) => ({ id: idx + 1, name })),
+  );
+  const [caDetails, setCaDetails] = useState(() => {
+    const gov = loadGovernanceState();
+    return gov?.caDetails || INITIAL_CA_DETAILS;
+  });
+  const [branchAccessRequests, setBranchAccessRequests] = useState(() => {
+    const gov = loadGovernanceState();
+    return gov?.branchAccessRequests || [];
+  });
+  const [branchAccessGrants, setBranchAccessGrants] = useState(() => {
+    const gov = loadGovernanceState();
+    return gov?.branchAccessGrants || [];
+  });
 
   // Core ERP Module States (React useState + Mock JSON)
   const [students, setStudents] = useState(INITIAL_STUDENTS);
@@ -155,7 +179,6 @@ export default function App() {
   const [callbacks, setCallbacks] = useState(INITIAL_CALLBACK_QUEUE);
   const [employees, setEmployees] = useState(INITIAL_EMPLOYEES);
   const [expenses, setExpenses] = useState(INITIAL_EXPENSES);
-  const [budgets, setBudgets] = useState(INITIAL_BUDGETS);
   const [transactions, setTransactions] = useState(INITIAL_TRANSACTIONS);
   const [approvals, setApprovals] = useState(INITIAL_APPROVALS);
   const [auditLogs, setAuditLogs] = useState(INITIAL_AUDIT_LOGS);
@@ -172,6 +195,42 @@ export default function App() {
 
   // Toast feedback state
   const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    if (!loggedInUser || !getAuthToken()) return;
+    let cancelled = false;
+    apiRequest("/api/branches")
+      .then((res) => {
+        if (!cancelled && res?.ok && Array.isArray(res.branches) && res.branches.length > 0) {
+          setDbBranches(res.branches);
+        }
+      })
+      .catch(() => {});
+
+    if (loggedInUser.role === "Accountant" || loggedInUser.role === "Super Admin") {
+      apiRequest("/api/ca/details")
+        .then((res) => {
+          if (!cancelled && res?.ok && Array.isArray(res.ca_details)) {
+            setCaDetails(res.ca_details);
+          }
+        })
+        .catch(() => {});
+    }
+
+    if (loggedInUser.role === "Branch Owner") {
+      apiRequest("/api/branch-access/my-requests")
+        .then((res) => {
+          if (!cancelled && res?.ok) {
+            setBranchAccessRequests(res.requests || []);
+            setBranchAccessGrants(res.grants || []);
+          }
+        })
+        .catch(() => {});
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [loggedInUser]);
 
   const showToast = (message, type = "success") => {
     setToast({ message, type });
@@ -213,8 +272,8 @@ export default function App() {
     setCurrentRole(safeUser.role);
     setSelectedBranch(
       safeUser.role === "Branch Owner"
-        ? "Pune Main"
-        : safeUser.branch || "All Branches",
+        ? safeUser.branch || "Pune"
+        : "All Branches",
     );
     setActiveModule(getDefaultModuleForRole(safeUser.role));
     showToast(
@@ -247,6 +306,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    setAuthToken("");
     persistSessionUser(null);
     setLoggedInUser(null);
     setToast(null);
@@ -279,8 +339,29 @@ export default function App() {
 
   // Derived RBAC flags
   const isReadOnly = currentRole === "Branch Owner";
+  const accountantAssignedBranches =
+    loggedInUser?.assignedBranches ||
+    (getAuthToken() && dbBranches.length > 0
+      ? dbBranches.map((b) => b.name)
+      : ["Pune", "Nashik"]);
   const effectiveBranch =
-    currentRole === "Branch Owner" ? "Pune Main" : selectedBranch;
+    currentRole === "Branch Owner"
+      ? loggedInUser?.branch || "Pune"
+      : selectedBranch;
+
+  const isVisibleToAccountant = (branchName) =>
+    currentRole !== "Accountant" ||
+    branchName === "All Branches" ||
+    accountantAssignedBranches.includes(branchName);
+
+  const scopedStudents = students.filter((s) => isVisibleToAccountant(s.branch));
+  const scopedEmployees = employees.filter((e) => isVisibleToAccountant(e.branch));
+  const scopedExpenses = expenses.filter((ex) => isVisibleToAccountant(ex.branch));
+  const scopedTransactions = transactions.filter((t) => isVisibleToAccountant(t.branch));
+  const scopedApprovals = approvals.filter((a) => isVisibleToAccountant(a.branch));
+  const scopedAuditLogs = auditLogs.filter((l) => isVisibleToAccountant(l.branch));
+  const scopedReminderLogs = reminderLogs.filter((l) => isVisibleToAccountant(l.branch));
+  const scopedCallbacks = callbacks.filter((cb) => isVisibleToAccountant(cb.branch));
 
   // Helper: Append Audit Log entry
   const addAuditLog = (
@@ -410,17 +491,6 @@ export default function App() {
     showToast("Callback request marked as Resolved.");
   };
 
-  const handleToggleConsent = (studentId, channel) => {
-    setStudents((prev) =>
-      prev.map((s) =>
-        s.id === studentId
-          ? { ...s, consent: { ...s.consent, [channel]: !s.consent[channel] } }
-          : s,
-      ),
-    );
-    showToast("Student communication consent preference updated.");
-  };
-
   const handleSendWhatsAppReminder = async ({
     phone,
     studentName,
@@ -455,7 +525,7 @@ export default function App() {
         studentId: "WA-MSG",
         studentName: `${studentName} (${data.phone || phone})`,
         branch:
-          effectiveBranch === "All Branches" ? "Pune Main" : effectiveBranch,
+          effectiveBranch === "All Branches" ? "Pune" : effectiveBranch,
         channel: "WhatsApp",
         rule: ruleLabel,
         timestamp: new Date().toLocaleString("en-IN"),
@@ -498,7 +568,6 @@ export default function App() {
 
     const matches = [];
     for (const student of students) {
-      if (!student.consent?.whatsapp) continue;
       for (const inst of student.installments || []) {
         if (inst.status === "Paid") continue;
         const due = new Date(`${inst.dueDate}T00:00:00`);
@@ -516,9 +585,7 @@ export default function App() {
     if (matches.length === 0) {
       const fallbackStudent =
         students.find(
-          (s) =>
-            s.consent?.whatsapp &&
-            (s.installments || []).some((i) => i.status !== "Paid"),
+          (s) => (s.installments || []).some((i) => i.status !== "Paid"),
         ) || students[0];
       const fallbackInst =
         (fallbackStudent.installments || []).find((i) => i.status !== "Paid") || {
@@ -661,29 +728,6 @@ export default function App() {
     }
   };
 
-  // Module 6 Handler: Submit Budget Revision Request
-  const handleBudgetRevisionRequest = ({
-    branch,
-    category,
-    requestedIncrease,
-    reason,
-  }) => {
-    const newApr = {
-      id: `APR-${705 + approvals.length}`,
-      type: "Budget Revision",
-      title: `Increase ${category} Cap (+₹${requestedIncrease.toLocaleString("en-IN")})`,
-      branch,
-      requestedBy: loggedInUser?.name || currentRole,
-      amount: requestedIncrease,
-      date: "2026-12-03",
-      details: reason,
-      status: "Pending",
-    };
-    setApprovals((prev) => [newApr, ...prev]);
-    addAuditLog("Requested Budget Revision", `${branch} - ${category}`, branch);
-    showToast("Budget revision request sent to Approvals Queue.");
-  };
-
   // Module 9 Handlers: Approvals, Audit & CA Reporting
   const handleApprovalAction = (approvalId, decision) => {
     const target = approvals.find((a) => a.id === approvalId);
@@ -695,20 +739,6 @@ export default function App() {
       setExpenses((prev) =>
         prev.map((ex) =>
           ex.id === target.linkedExpenseId ? { ...ex, status: decision } : ex,
-        ),
-      );
-    }
-
-    if (decision === "Approved" && target?.type === "Budget Revision") {
-      setBudgets((prev) =>
-        prev.map((b) =>
-          b.branch === target.branch
-            ? {
-                ...b,
-                monthlyBudget: b.monthlyBudget + target.amount,
-                yearlyBudget: b.yearlyBudget + target.amount * 12,
-              }
-            : b,
         ),
       );
     }
@@ -730,7 +760,35 @@ export default function App() {
     }));
   };
 
-  const handleSendCAEmail = (isResend) => {
+  const handleSendCAEmail = async (isResend, caId) => {
+    const approvedCA =
+      caDetails.find((c) => (caId ? c.id === caId : c.status === "APPROVED")) || null;
+    if (!approvedCA || approvedCA.status !== "APPROVED") {
+      showToast(
+        "CA report submission blocked: Super Admin must approve CA details first.",
+        "warning",
+      );
+      return;
+    }
+
+    if (getAuthToken()) {
+      try {
+        await apiRequest("/api/ca/submissions", {
+          method: "POST",
+          body: JSON.stringify({
+            ca_id: approvedCA.id,
+            period_label: caData.currentPeriod,
+            remarks: isResend
+              ? "Resent consolidated package via email"
+              : "Dispatched monthly statements package",
+          }),
+        });
+      } catch (err) {
+        showToast(err.message, "warning");
+        return;
+      }
+    }
+
     setCaData((prev) => ({
       ...prev,
       deliveryStatus: "Sent",
@@ -738,7 +796,7 @@ export default function App() {
         {
           id: `CA-SUB-${11 + prev.pastSubmissions.length}`,
           month: prev.currentPeriod,
-          sentOn: "2026-12-03 Just Now",
+          sentOn: "2026-12-19 Just Now",
           sentBy: loggedInUser?.name || currentRole,
           status: "Sent",
           remarks: isResend
@@ -755,9 +813,146 @@ export default function App() {
     );
     showToast(
       isResend
-        ? `CA Report resent to ${caData.profile.email}!`
-        : `Monthly CA Report sent to ${caData.profile.email}!`,
+        ? `CA Report resent to ${approvedCA.email || caData.profile.email}!`
+        : `Monthly CA Report sent to ${approvedCA.email || caData.profile.email}!`,
     );
+  };
+
+  const handleAddCADetails = async (formPayload) => {
+    let createdCA = null;
+    if (getAuthToken()) {
+      const res = await apiRequest("/api/ca/details", {
+        method: "POST",
+        body: JSON.stringify({
+          name: formPayload.name,
+          firm_name: formPayload.firm_name,
+          reg_number: formPayload.reg_number,
+          email: formPayload.email,
+          phone: formPayload.phone,
+          branch_id: formPayload.branch_id || null,
+          notes: formPayload.notes || "",
+        }),
+      });
+      createdCA = res.ca_detail;
+    } else {
+      const nextId = caDetails.reduce((m, c) => Math.max(m, Number(c.id) || 0), 0) + 1;
+      createdCA = {
+        id: nextId,
+        ca_code: `CA-${String(nextId).padStart(3, "0")}`,
+        name: formPayload.name.trim(),
+        firm_name: formPayload.firm_name.trim(),
+        reg_number: formPayload.reg_number.trim().toUpperCase(),
+        email: formPayload.email.trim().toLowerCase(),
+        phone: formPayload.phone.trim(),
+        branch_name: formPayload.branch || "All Branches",
+        notes: formPayload.notes || "",
+        status: "PENDING",
+        review_remark: "",
+        requested_by_name: loggedInUser?.name || currentRole,
+      };
+    }
+
+    const nextCADetails = [createdCA, ...caDetails];
+    setCaDetails(nextCADetails);
+
+    const gov = loadGovernanceState() || {};
+    const currentSuperApprovals = gov.superAdminApprovals || [...APPROVALS_SEED];
+    const nextAprId = currentSuperApprovals.reduce((m, a) => Math.max(m, Number(a.id) || 0), 0) + 1;
+    const newSuperApr = {
+      id: nextAprId,
+      type: "New CA Details",
+      title: `New CA Registration: ${createdCA.name} (${createdCA.firm_name})`,
+      requested_by: loggedInUser?.name || currentRole,
+      branch_id: formPayload.branch_id || null,
+      amount: null,
+      details: `Membership: ${createdCA.reg_number} | ${createdCA.email} | ${createdCA.phone}`,
+      status: "Pending",
+      created_at: new Date().toISOString().slice(0, 10),
+      remarks: "",
+      entity_id: createdCA.id,
+      entity_code: createdCA.ca_code,
+    };
+    saveGovernanceState({
+      ...gov,
+      caDetails: nextCADetails,
+      superAdminApprovals: [newSuperApr, ...currentSuperApprovals],
+    });
+
+    addAuditLog(
+      "Added CA Details (PENDING)",
+      `${createdCA.name} (${createdCA.reg_number})`,
+      createdCA.branch_name || "All Branches",
+    );
+    showToast("CA details saved as PENDING and sent to Super Admin for approval.");
+  };
+
+  const handleRequestBranchAccess = async ({ targetBranch, targetBranchId, reason }) => {
+    if (getAuthToken() && targetBranchId) {
+      try {
+        const res = await apiRequest("/api/branch-access/requests", {
+          method: "POST",
+          body: JSON.stringify({ target_branch_id: targetBranchId, reason }),
+        });
+        const nextReqs = [
+          {
+            id: Date.now(),
+            ownerEmail: loggedInUser?.email,
+            targetBranch,
+            targetBranchId,
+            reason,
+            status: "PENDING",
+            reviewRemark: "",
+          },
+          ...branchAccessRequests,
+        ];
+        setBranchAccessRequests(nextReqs);
+        showToast(res.message || "Access request sent to Super Admin, awaiting approval.");
+        return;
+      } catch (err) {
+        showToast(err.message, "warning");
+        return;
+      }
+    }
+
+    const reqId = Date.now();
+    const newReq = {
+      id: reqId,
+      ownerEmail: loggedInUser?.email,
+      ownerName: loggedInUser?.name || "Branch Owner",
+      targetBranch,
+      targetBranchId: targetBranchId || null,
+      reason,
+      status: "PENDING",
+      reviewRemark: "",
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    const nextReqs = [newReq, ...branchAccessRequests];
+    setBranchAccessRequests(nextReqs);
+
+    const gov = loadGovernanceState() || {};
+    const currentSuperApprovals = gov.superAdminApprovals || [...APPROVALS_SEED];
+    const nextAprId = currentSuperApprovals.reduce((m, a) => Math.max(m, Number(a.id) || 0), 0) + 1;
+    const newSuperApr = {
+      id: nextAprId,
+      type: "Branch Access Request",
+      title: `Branch Access: ${loggedInUser?.name || "Branch Owner"} -> ${targetBranch}`,
+      requested_by: loggedInUser?.name || "Branch Owner",
+      branch_id: targetBranchId || null,
+      amount: null,
+      details: reason,
+      status: "Pending",
+      created_at: new Date().toISOString().slice(0, 10),
+      remarks: "",
+      entity_id: reqId,
+    };
+    saveGovernanceState({
+      ...gov,
+      branchAccessRequests: nextReqs,
+      superAdminApprovals: [newSuperApr, ...currentSuperApprovals],
+    });
+
+    addAuditLog("Requested Cross-Branch Access", `${targetBranch} (${reason})`, targetBranch);
+    showToast("Access request sent to Super Admin, awaiting approval.");
   };
 
   const handleUpdateCAStatus = (nextStatus) => {
@@ -787,7 +982,7 @@ export default function App() {
         id: `APR-${705 + prev.length}`,
         type: "Trainer Claim",
         title,
-        branch: "Pune Main",
+        branch: "Pune",
         requestedBy: loggedInUser?.name || "Prof. Siddharth Gokhale",
         amount,
         date: "2026-12-03",
@@ -911,11 +1106,44 @@ export default function App() {
         />
 
         {/* Read-Only Banner for Branch Owner */}
-        {isReadOnly && !activeModule.startsWith("bo-") && (
+        {isReadOnly && !activeModule.startsWith("bo-") && activeModule !== "dashboard" && (
           <div className="bg-[#8EC5F5]/30 border-b border-[#8EC5F5] px-6 py-2 text-xs font-semibold text-[#142B4A]">
             Read-Only Branch Owner Mode — Showing financial data filtered to{" "}
-            <span className="underline">Pune Main</span>. Editing & approval
+            <span className="underline">{effectiveBranch}</span>. Editing & approval
             actions are hidden.
+          </div>
+        )}
+
+        {/* Accountant Branch Filter Bar (Database / Assigned Branches + All Branches) */}
+        {currentRole === "Accountant" && (
+          <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/80 px-4 py-2.5 sm:px-6">
+            <div className="flex items-center gap-2 text-xs text-slate-600">
+              <MapPin className="h-4 w-4 text-[#3478C8]" />
+              <span className="font-semibold text-[#142B4A]">Assigned Branches Scope:</span>
+              <span>
+                {selectedBranch === "All Branches"
+                  ? `Combined (${accountantAssignedBranches.join(", ")})`
+                  : selectedBranch}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <label htmlFor="accountant-branch-filter" className="text-xs font-semibold text-[#142B4A]">
+                Branch Filter:
+              </label>
+              <select
+                id="accountant-branch-filter"
+                value={selectedBranch}
+                onChange={(e) => setSelectedBranch(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-[#F3F6FB] px-3 py-1.5 text-xs font-semibold text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
+              >
+                <option value="All Branches">All Branches</option>
+                {accountantAssignedBranches.map((branchName) => (
+                  <option key={branchName} value={branchName}>
+                    {branchName}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         )}
 
@@ -970,15 +1198,33 @@ export default function App() {
             />
           ) : (
             <>
-              {activeModule === "dashboard" && (
-                <DashboardOverview
+              {activeModule === "dashboard" && currentRole === "Branch Owner" && (
+                <BranchOwnerFinanceOverview
+                  loggedInUser={loggedInUser}
+                  branches={dbBranches}
                   students={students}
                   employees={employees}
                   expenses={expenses}
                   transactions={transactions}
                   approvals={approvals}
                   caData={caData}
+                  branchAccessRequests={branchAccessRequests}
+                  branchAccessGrants={branchAccessGrants}
+                  onRequestBranchAccess={handleRequestBranchAccess}
+                  onNavigate={setActiveModule}
+                />
+              )}
+
+              {activeModule === "dashboard" && currentRole !== "Branch Owner" && (
+                <DashboardOverview
+                  students={scopedStudents}
+                  employees={scopedEmployees}
+                  expenses={scopedExpenses}
+                  transactions={scopedTransactions}
+                  approvals={scopedApprovals}
+                  caData={caData}
                   selectedBranch={effectiveBranch}
+                  availableBranches={accountantAssignedBranches}
                   isReadOnly={isReadOnly}
                   onNavigate={setActiveModule}
                 />
@@ -986,7 +1232,7 @@ export default function App() {
 
               {activeModule === "student-fees" && (
                 <StudentFeeModule
-                  students={students}
+                  students={scopedStudents}
                   selectedBranch={effectiveBranch}
                   isReadOnly={isReadOnly}
                   onRecordPayment={handleRecordPayment}
@@ -996,13 +1242,12 @@ export default function App() {
               {activeModule === "ai-reminders" && !isReadOnly && (
                 <AiReminderModule
                   rules={reminderRules}
-                  logs={reminderLogs}
-                  callbacks={callbacks}
-                  students={students}
+                  logs={scopedReminderLogs}
+                  callbacks={scopedCallbacks}
+                  students={scopedStudents}
                   selectedBranch={effectiveBranch}
                   onToggleRule={handleToggleRule}
                   onResolveCallback={handleResolveCallback}
-                  onToggleConsent={handleToggleConsent}
                   onTriggerTestReminder={handleTriggerTestReminder}
                   onSendWhatsAppReminder={handleSendWhatsAppReminder}
                 />
@@ -1010,7 +1255,7 @@ export default function App() {
 
               {activeModule === "payroll" && (
                 <PayrollModule
-                  employees={employees}
+                  employees={scopedEmployees}
                   selectedBranch={effectiveBranch}
                   isReadOnly={isReadOnly}
                   onUpdateSalary={handleUpdateSalary}
@@ -1020,25 +1265,17 @@ export default function App() {
 
               {activeModule === "expenses" && (
                 <ExpenseModule
-                  expenses={expenses}
+                  expenses={scopedExpenses}
                   selectedBranch={effectiveBranch}
+                  availableBranches={accountantAssignedBranches}
                   isReadOnly={isReadOnly}
                   onSaveExpense={handleSaveExpense}
                 />
               )}
 
-              {activeModule === "budgets" && !isReadOnly && (
-                <BudgetModule
-                  budgets={budgets}
-                  selectedBranch={effectiveBranch}
-                  isReadOnly={isReadOnly}
-                  onSubmitRevisionRequest={handleBudgetRevisionRequest}
-                />
-              )}
-
               {activeModule === "transactions" && (
                 <TransactionModule
-                  transactions={transactions}
+                  transactions={scopedTransactions}
                   selectedBranch={effectiveBranch}
                   isReadOnly={isReadOnly}
                   onNotify={showToast}
@@ -1047,11 +1284,11 @@ export default function App() {
 
               {activeModule === "reports" && !isReadOnly && (
                 <ReportsModule
-                  students={students}
-                  employees={employees}
-                  expenses={expenses}
-                  budgets={budgets}
+                  students={scopedStudents}
+                  employees={scopedEmployees}
+                  expenses={scopedExpenses}
                   selectedBranch={effectiveBranch}
+                  availableBranches={accountantAssignedBranches}
                   isReadOnly={isReadOnly}
                   onNotify={showToast}
                 />
@@ -1059,14 +1296,17 @@ export default function App() {
 
               {activeModule === "approvals-ca" && !isReadOnly && (
                 <ApprovalsAuditCAModule
-                  approvals={approvals}
-                  auditLogs={auditLogs}
+                  approvals={scopedApprovals}
+                  auditLogs={scopedAuditLogs}
                   caData={caData}
+                  caDetails={caDetails}
+                  branches={dbBranches}
                   selectedBranch={effectiveBranch}
                   onApprovalAction={handleApprovalAction}
                   onToggleChecklist={handleToggleChecklist}
                   onSendCAEmail={handleSendCAEmail}
                   onUpdateCAStatus={handleUpdateCAStatus}
+                  onAddCADetails={handleAddCADetails}
                 />
               )}
             </>
@@ -1081,5 +1321,3 @@ export default function App() {
     </div>
   );
 }
-
-// create an array of 5 stud display all stud name using a loop add one new student at the end remove the first stud display the updated array

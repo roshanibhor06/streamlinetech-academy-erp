@@ -68,26 +68,20 @@ const MODULES = {
   },
   finance: {
     title: 'Finance',
-    subtitle: 'Monitor collections, expenses, budgets and payouts.',
+    subtitle: 'Monitor collections, expenses and payouts.',
     kpis: [
       ['Total Revenue', '₹42.8L'], ['Fee Collected', '₹28.4L'], ['Outstanding', '₹9.2L'], ['Expenses', '₹12.6L'],
     ],
-    tabs: ['Transactions', 'Budgets'],
+    tabs: ['Transactions'],
     tabData: {
       Transactions: [
-        ['TXN-4412', 'Student Fee', 'Pune Main', '₹48,000', 'Credit', 'Completed'],
-        ['TXN-4411', 'Trainer Payout', 'Mumbai Central', '₹62,500', 'Debit', 'Completed'],
-        ['TXN-4410', 'Lab Equipment', 'Nashik', '₹1,18,000', 'Debit', 'Pending'],
-      ],
-      Budgets: [
-        ['Marketing', 'Pune Main', '₹4.0L', '₹3.2L', '80%', 'Active'],
-        ['Infrastructure', 'Mumbai Central', '₹6.5L', '₹4.8L', '74%', 'Active'],
-        ['Learning Assets', 'All Branches', '₹3.8L', '₹2.1L', '55%', 'Active'],
+        ['TXN-4412', 'Student Fee', 'Pune', '₹48,000', 'Credit', 'Completed'],
+        ['TXN-4411', 'Trainer Payout', 'Nashik', '₹62,500', 'Debit', 'Completed'],
+        ['TXN-4410', 'Lab Equipment', 'Bangalore', '₹1,18,000', 'Debit', 'Pending'],
       ],
     },
     tabColumns: {
       Transactions: ['Transaction', 'Category', 'Branch', 'Amount', 'Type', 'Status'],
-      Budgets: ['Category', 'Branch', 'Allocated', 'Used', 'Utilization', 'Status'],
     },
   },
   industry: {

@@ -6,9 +6,10 @@ import { getApprovals, getBranches, decideApproval } from '../api/superAdminApi'
 const TABS = ['Pending', 'Approved', 'Rejected', 'All'];
 
 const TYPE_STYLES = {
+  'New CA Details': 'bg-indigo-100 text-indigo-700',
+  'Branch Access Request': 'bg-sky-100 text-sky-700',
   'Branch Expense': 'bg-[#3478C8]/15 text-[#3478C8]',
   'Trainer Claim': 'bg-violet-100 text-violet-700',
-  'Budget Revision': 'bg-amber-100 text-amber-700',
   Leave: 'bg-emerald-100 text-emerald-700',
 };
 
@@ -31,6 +32,8 @@ export default function ApprovalsPage() {
 
   const [tab, setTab] = useState('Pending');
   const [typeFilter, setTypeFilter] = useState('All');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [query, setQuery] = useState('');
 
   const [modal, setModal] = useState(null); // null | { item, decision }
@@ -69,11 +72,17 @@ export default function ApprovalsPage() {
     return items.filter((i) => {
       const matchTab = tab === 'All' || i.status === tab;
       const matchType = typeFilter === 'All' || i.type === typeFilter;
+      const createdDate = String(i.created_at || '').slice(0, 10);
+      const matchFrom = !dateFrom || (createdDate && createdDate >= dateFrom);
+      const matchTo = !dateTo || (createdDate && createdDate <= dateTo);
       const matchQuery =
-        !q || i.title.toLowerCase().includes(q) || i.requested_by.toLowerCase().includes(q);
-      return matchTab && matchType && matchQuery;
+        !q ||
+        i.title.toLowerCase().includes(q) ||
+        String(i.requested_by || '').toLowerCase().includes(q) ||
+        String(i.details || '').toLowerCase().includes(q);
+      return matchTab && matchType && matchFrom && matchTo && matchQuery;
     });
-  }, [items, tab, typeFilter, query]);
+  }, [items, tab, typeFilter, dateFrom, dateTo, query]);
 
   const openDecision = (item, decision) => {
     setRemarks('');
@@ -88,9 +97,6 @@ export default function ApprovalsPage() {
 
   const confirmDecision = async () => {
     const { item, decision } = modal;
-    if (decision === 'Rejected' && !remarks.trim()) {
-      return setFormError('Remarks are required when rejecting a request.');
-    }
     setSaving(true);
     try {
       await decideApproval(item.id, decision, remarks.trim());
@@ -156,6 +162,20 @@ export default function ApprovalsPage() {
             </option>
           ))}
         </select>
+        <input
+          type="date"
+          aria-label="From date"
+          value={dateFrom}
+          onChange={(e) => setDateFrom(e.target.value)}
+          className={`${inputClass} w-auto`}
+        />
+        <input
+          type="date"
+          aria-label="To date"
+          value={dateTo}
+          onChange={(e) => setDateTo(e.target.value)}
+          className={`${inputClass} w-auto`}
+        />
       </div>
 
       {/* List */}
@@ -236,7 +256,7 @@ export default function ApprovalsPage() {
             <p className="mt-1 text-sm text-slate-500">{modal.item.title}</p>
 
             <label className="mb-1 mt-4 block text-xs font-semibold text-slate-500">
-              Remarks {modal.decision === 'Rejected' ? '(required)' : '(optional)'}
+              Remarks (optional)
             </label>
             <textarea
               rows={3}

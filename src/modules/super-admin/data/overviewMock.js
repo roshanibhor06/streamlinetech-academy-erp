@@ -35,10 +35,10 @@ export const OVERVIEW_SEED = {
       title: 'Branch Operations',
       navTo: 'branch-operations',
       stats: [
-        { label: 'Active branches', value: '4' },
-        { label: 'Top branch', value: 'Pune Main' },
+        { label: 'Active branches', value: '3' },
+        { label: 'Top branch', value: 'Pune' },
         { label: 'Open expense requests', value: '7' },
-        { label: 'Budget revisions pending', value: '2' },
+        { label: 'Pending CA reviews', value: '1' },
       ],
     },
     {
@@ -73,15 +73,14 @@ export const OVERVIEW_SEED = {
     { month: 'Dec', amount: 840000 },
   ],
   branches: [
-    { id: 1, name: 'Pune Main', students: 1020, batches: 36, revenue: 2100000, status: 'Active' },
-    { id: 2, name: 'Mumbai Central', students: 745, batches: 24, revenue: 1550000, status: 'Active' },
-    { id: 3, name: 'Nashik', students: 410, batches: 14, revenue: 720000, status: 'Active' },
-    { id: 4, name: 'Nagpur', students: 311, batches: 10, revenue: 490000, status: 'Active' },
+    { id: 1, name: 'Pune', students: 1020, batches: 36, revenue: 2100000, status: 'Active' },
+    { id: 2, name: 'Nashik', students: 745, batches: 24, revenue: 1550000, status: 'Active' },
+    { id: 3, name: 'Bangalore', students: 721, batches: 24, revenue: 1210000, status: 'Active' },
   ],
   approvals: [
     { id: 1, type: 'Branch Expense', title: 'Lab equipment purchase', requested_by: 'Neha Kulkarni', amount: 45000 },
     { id: 2, type: 'Trainer Claim', title: 'Weekend workshop claim', requested_by: 'Siddharth Gokhale', amount: 8000 },
-    { id: 3, type: 'Budget Revision', title: 'Increase marketing cap', requested_by: 'Neha Kulkarni', amount: 20000 },
+    { id: 3, type: 'New CA Details', title: 'CA Meera Joshi (Joshi & Partners LLP)', requested_by: 'Rajeshwari Patil', amount: null },
     { id: 4, type: 'Leave', title: 'Trainer leave: 3 days', requested_by: 'Amit Kale', amount: null },
   ],
   activity: [

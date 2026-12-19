@@ -2,12 +2,29 @@ import { USERS_SEED } from '../data/usersMock';
 import { OVERVIEW_SEED } from '../data/overviewMock';
 import { APPROVALS_SEED } from '../data/approvalsMock';
 import { BRANCH_DETAILS_SEED } from '../data/branchesMock';
+import { apiRequest, getAuthToken } from '../../../utils/apiClient';
 
-// Abhi ye file dummy data se kaam karti hai.
-// Backend ready hone par sirf in functions ke andar fetch('/api/super-admin/...') lagana hai.
-// Pages ka code same rahega.
+const GOV_STORAGE_KEY = 'erp_governance_state_v1';
 
-const wait = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
+export function loadGovernanceState() {
+  try {
+    const raw = localStorage.getItem(GOV_STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function saveGovernanceState(state) {
+  try {
+    localStorage.setItem(GOV_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota issues
+  }
+}
+
+const wait = (ms = 180) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /* ---------------- Users ---------------- */
 let users = [...USERS_SEED];
@@ -42,36 +59,125 @@ export async function updateUser(id, payload) {
 }
 
 export async function setUserStatus(id, status) {
-  await wait(150);
+  await wait(120);
   users = users.map((u) => (u.id === id ? { ...u, status } : u));
   return users.find((u) => u.id === id);
 }
 
 /* ---------------- Dashboard overview ---------------- */
 export async function getOverview() {
-  await wait(300);
+  await wait(200);
   return JSON.parse(JSON.stringify(OVERVIEW_SEED));
 }
 
 /* ---------------- Approvals ---------------- */
-let approvals = [...APPROVALS_SEED];
+export async function getApprovals(filters = {}) {
+  if (getAuthToken()) {
+    try {
+      const qs = new URLSearchParams();
+      if (filters.type && filters.type !== 'All') qs.set('type', filters.type);
+      if (filters.status && filters.status !== 'All') qs.set('status', filters.status);
+      if (filters.dateFrom) qs.set('date_from', filters.dateFrom);
+      if (filters.dateTo) qs.set('date_to', filters.dateTo);
+      if (filters.q) qs.set('q', filters.q);
+      const data = await apiRequest(`/api/super-admin/approvals?${qs.toString()}`);
+      if (data?.ok) return data.approvals;
+    } catch {
+      // Fallback to local governance state if backend unavailable
+    }
+  }
 
-export async function getApprovals() {
   await wait();
-  return approvals.map((a) => ({ ...a }));
+  const gov = loadGovernanceState();
+  const localApprovals = gov?.superAdminApprovals || APPROVALS_SEED;
+  return localApprovals.map((a) => ({ ...a }));
 }
 
 export async function decideApproval(id, status, remarks = '') {
-  await wait(200);
-  approvals = approvals.map((a) => (a.id === id ? { ...a, status, remarks } : a));
-  return { ...approvals.find((a) => a.id === id) };
+  if (getAuthToken()) {
+    try {
+      const data = await apiRequest(`/api/super-admin/approvals/${id}/decide`, {
+        method: 'POST',
+        body: JSON.stringify({ decision: status, remarks }),
+      });
+      if (data?.ok) return data.approval;
+    } catch (err) {
+      if (err.status && err.status < 500) throw err;
+    }
+  }
+
+  await wait(150);
+  const gov = loadGovernanceState() || {};
+  const currentApprovals = gov.superAdminApprovals || [...APPROVALS_SEED];
+  const target = currentApprovals.find((a) => a.id === id);
+
+  const nextApprovals = currentApprovals.map((a) =>
+    a.id === id ? { ...a, status, remarks } : a
+  );
+
+  let nextCADetails = gov.caDetails;
+  if (target?.type === 'New CA Details' && Array.isArray(nextCADetails)) {
+    const mapped = status === 'Approved' ? 'APPROVED' : 'REJECTED';
+    nextCADetails = nextCADetails.map((c) =>
+      c.id === target.entity_id || c.ca_code === target.entity_code
+        ? { ...c, status: mapped, review_remark: remarks }
+        : c
+    );
+  }
+
+  let nextBranchReqs = gov.branchAccessRequests;
+  let nextBranchGrants = gov.branchAccessGrants || [];
+  if (target?.type === 'Branch Access Request' && Array.isArray(nextBranchReqs)) {
+    const mapped = status === 'Approved' ? 'APPROVED' : 'REJECTED';
+    nextBranchReqs = nextBranchReqs.map((r) =>
+      r.id === target.entity_id
+        ? { ...r, status: mapped, reviewRemark: remarks }
+        : r
+    );
+    const reqObj = nextBranchReqs.find((r) => r.id === target.entity_id);
+    if (status === 'Approved' && reqObj) {
+      nextBranchGrants = [
+        ...nextBranchGrants.filter(
+          (g) =>
+            !(
+              g.ownerEmail?.toLowerCase() === reqObj.ownerEmail?.toLowerCase() &&
+              g.branch === reqObj.targetBranch
+            )
+        ),
+        {
+          ownerEmail: reqObj.ownerEmail,
+          branch: reqObj.targetBranch,
+          approvedBy: 'Super Admin',
+          approvedAt: new Date().toISOString(),
+          expiresAt: null,
+        },
+      ];
+    }
+  }
+
+  saveGovernanceState({
+    ...gov,
+    superAdminApprovals: nextApprovals,
+    caDetails: nextCADetails,
+    branchAccessRequests: nextBranchReqs,
+    branchAccessGrants: nextBranchGrants,
+  });
+
+  return { ...nextApprovals.find((a) => a.id === id) };
 }
 
 /* ---------------- Branches ---------------- */
 let branchDetails = [...BRANCH_DETAILS_SEED];
 
-// Dropdowns (Users & Roles, Approvals) ke liye: sirf id aur name
 export async function getBranches() {
+  if (getAuthToken()) {
+    try {
+      const data = await apiRequest('/api/branches');
+      if (data?.ok) return data.branches;
+    } catch {
+      // Fallback to local seed
+    }
+  }
   await wait();
   return branchDetails.map(({ id, name }) => ({ id, name }));
 }
@@ -112,7 +218,7 @@ export async function updateBranch(id, payload) {
 }
 
 export async function setBranchStatus(id, status) {
-  await wait(150);
+  await wait(120);
   branchDetails = branchDetails.map((b) => (b.id === id ? { ...b, status } : b));
   return { ...branchDetails.find((b) => b.id === id) };
 }

@@ -10,7 +10,10 @@ import {
   Eye,
   Clock,
   Paperclip,
+  UserPlus,
+  Lock,
 } from 'lucide-react';
+import { BRANCH_LIST } from '../../data/mockData';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import StatusBadge from '../common/StatusBadge';
 import Modal from '../common/Modal';
@@ -19,15 +22,74 @@ export default function ApprovalsAuditCAModule({
   approvals,
   auditLogs,
   caData,
+  caDetails = [],
+  branches = [],
   selectedBranch,
   onApprovalAction,
   onToggleChecklist,
   onSendCAEmail,
   onUpdateCAStatus,
+  onAddCADetails,
 }) {
   const [activeTab, setActiveTab] = useState('approvals'); // 'approvals' | 'audit' | 'ca'
   const [showCAPreviewModal, setShowCAPreviewModal] = useState(false);
+  const [showAddCAModal, setShowAddCAModal] = useState(false);
   const [selectedAuditInvoice, setSelectedAuditInvoice] = useState(null);
+  const [caForm, setCaForm] = useState({
+    name: '',
+    firm_name: '',
+    reg_number: '',
+    email: '',
+    phone: '',
+    branch: '',
+    notes: '',
+  });
+  const [caFormError, setCaFormError] = useState('');
+  const [savingCA, setSavingCA] = useState(false);
+
+  const branchChoices =
+    branches.length > 0 ? branches : BRANCH_LIST.map((name, i) => ({ id: i + 1, name }));
+
+  const activeApprovedCA = caDetails.find((c) => c.status === 'APPROVED');
+  const latestCA = caDetails[0] || activeApprovedCA;
+  const canSubmitCA = Boolean(activeApprovedCA);
+
+  const handleAddCASubmit = async (e) => {
+    e.preventDefault();
+    setCaFormError('');
+    if (
+      !caForm.name.trim() ||
+      !caForm.firm_name.trim() ||
+      !caForm.reg_number.trim() ||
+      !caForm.email.trim() ||
+      !caForm.phone.trim()
+    ) {
+      setCaFormError('Name, Firm Name, Registration/Membership Number, Email, and Phone are required.');
+      return;
+    }
+    setSavingCA(true);
+    try {
+      const selectedBranchObj = branchChoices.find((b) => b.name === caForm.branch);
+      await onAddCADetails({
+        ...caForm,
+        branch_id: selectedBranchObj?.id || null,
+      });
+      setCaForm({
+        name: '',
+        firm_name: '',
+        reg_number: '',
+        email: '',
+        phone: '',
+        branch: '',
+        notes: '',
+      });
+      setShowAddCAModal(false);
+    } catch (err) {
+      setCaFormError(err?.message || 'Failed to add CA details.');
+    } finally {
+      setSavingCA(false);
+    }
+  };
 
   const matchesBranch = (branch) =>
     selectedBranch === 'All Branches' ||
@@ -74,7 +136,7 @@ export default function ApprovalsAuditCAModule({
               Pending Approval Requests ({pendingApprovals.length})
             </h3>
             <p className="text-xs text-slate-500 mb-4">
-              Review Branch Expenses, Salary Runs, Student Refunds, and Budget Revisions
+              Review Branch Expenses, Salary Runs, and Student Refunds
             </p>
 
             <div className="space-y-3">
@@ -234,6 +296,91 @@ export default function ApprovalsAuditCAModule({
       {/* Sub-Tab 3: Monthly CA Report Submission */}
       {activeTab === 'ca' && (
         <div className="space-y-6">
+          {/* CA Details Directory & Super Admin Approval Status */}
+          <div className="rounded-2xl bg-white p-5 shadow-sm border border-slate-200/80">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <h3 className="text-base font-bold text-[#142B4A]">
+                  CA Details & Approval Status
+                </h3>
+                <p className="text-xs text-slate-500">
+                  New Chartered Accountant profiles require Super Admin approval before they can submit monthly reports
+                </p>
+              </div>
+              {onAddCADetails && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCaFormError('');
+                    setShowAddCAModal(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#142B4A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#3478C8] transition-colors"
+                >
+                  <UserPlus className="h-4 w-4" />
+                  Add CA Details
+                </button>
+              )}
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-[#F3F6FB] text-xs font-semibold uppercase text-[#142B4A]">
+                    <th className="px-4 py-2.5">CA Name & Code</th>
+                    <th className="px-4 py-2.5">Firm & Reg No</th>
+                    <th className="px-4 py-2.5">Contact</th>
+                    <th className="px-4 py-2.5">Branch</th>
+                    <th className="px-4 py-2.5">Status</th>
+                    <th className="px-4 py-2.5">Super Admin Remark</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {caDetails.map((ca) => (
+                    <tr key={ca.id || ca.ca_code} className="hover:bg-[#8EC5F5]/10">
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-[#142B4A]">{ca.name}</p>
+                        <p className="text-xs text-slate-500">{ca.ca_code}</p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="font-medium text-slate-800">{ca.firm_name}</p>
+                        <p className="text-xs font-mono text-slate-500">{ca.reg_number}</p>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-600">
+                        <p>{ca.email}</p>
+                        <p>{ca.phone}</p>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-700">
+                        {ca.branch_name || ca.branch || 'All Branches'}
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusBadge status={ca.status} />
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-600">
+                        {ca.review_remark || (ca.status === 'PENDING' ? 'Awaiting Super Admin approval' : '—')}
+                      </td>
+                    </tr>
+                  ))}
+                  {caDetails.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-6 text-center text-xs text-slate-500">
+                        No CA details registered yet. Click &quot;Add CA Details&quot; to submit one for approval.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {!canSubmitCA && (
+            <div className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
+              <Lock className="h-4 w-4 text-amber-600 shrink-0" />
+              <span>
+                No APPROVED CA profile is active ({latestCA ? `latest: ${latestCA.name} — ${latestCA.status}` : 'none registered'}). Report submission is blocked by the backend until Super Admin approves a CA.
+              </span>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             {/* CA Profile Card */}
             <div className="rounded-2xl bg-white p-5 shadow-sm border border-slate-200/80 space-y-4">
@@ -243,9 +390,11 @@ export default function ApprovalsAuditCAModule({
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-[#142B4A]">
-                    {caData.profile.name}
+                    {activeApprovedCA?.firm_name || caData.profile.name}
                   </h3>
-                  <p className="text-xs text-slate-500">{caData.profile.firmRegNo}</p>
+                  <p className="text-xs text-slate-500">
+                    {activeApprovedCA?.reg_number || caData.profile.firmRegNo}
+                  </p>
                 </div>
               </div>
 
@@ -277,8 +426,9 @@ export default function ApprovalsAuditCAModule({
                 {caData.deliveryStatus === 'Failed' ? (
                   <button
                     type="button"
-                    onClick={() => onSendCAEmail(true)}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-rose-700"
+                    disabled={!canSubmitCA}
+                    onClick={() => onSendCAEmail(true, activeApprovedCA?.id)}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
                   >
                     <RefreshCw className="h-4 w-4" />
                     Delivery Failed — Resend to CA
@@ -286,8 +436,8 @@ export default function ApprovalsAuditCAModule({
                 ) : (
                   <button
                     type="button"
-                    disabled={!allChecklistReady}
-                    onClick={() => onSendCAEmail(false)}
+                    disabled={!allChecklistReady || !canSubmitCA}
+                    onClick={() => onSendCAEmail(false, activeApprovedCA?.id)}
                     className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#3478C8] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#142B4A] disabled:opacity-50"
                   >
                     <Send className="h-4 w-4" />
@@ -428,6 +578,126 @@ export default function ApprovalsAuditCAModule({
             Format: Consolidated ZIP containing Excel Ledgers, PDF Vouchers, and GST B2C Summary.
           </p>
         </div>
+      </Modal>
+
+      {/* Add CA Details Modal */}
+      <Modal
+        isOpen={showAddCAModal}
+        onClose={() => setShowAddCAModal(false)}
+        title="Add CA Details"
+        subtitle="Submitted CA profiles start as PENDING until approved by Super Admin"
+        maxWidth="max-w-lg"
+      >
+        <form onSubmit={handleAddCASubmit} className="space-y-3.5 text-xs">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="block font-semibold text-[#142B4A] mb-1">CA Name *</label>
+              <input
+                type="text"
+                required
+                value={caForm.name}
+                onChange={(e) => setCaForm((p) => ({ ...p, name: e.target.value }))}
+                placeholder="CA Rajesh Kulkarni"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-[#142B4A] mb-1">Firm Name *</label>
+              <input
+                type="text"
+                required
+                value={caForm.firm_name}
+                onChange={(e) => setCaForm((p) => ({ ...p, firm_name: e.target.value }))}
+                placeholder="Kulkarni & Co. Chartered Accountants"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-[#142B4A] mb-1">
+                Registration / Membership No *
+              </label>
+              <input
+                type="text"
+                required
+                value={caForm.reg_number}
+                onChange={(e) => setCaForm((p) => ({ ...p, reg_number: e.target.value }))}
+                placeholder="FRN-310940W"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-[#142B4A] mb-1">Branch</label>
+              <select
+                value={caForm.branch}
+                onChange={(e) => setCaForm((p) => ({ ...p, branch: e.target.value }))}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
+              >
+                <option value="">All Branches</option>
+                {branchChoices.map((b) => (
+                  <option key={b.id || b.name} value={b.name}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold text-[#142B4A] mb-1">Email *</label>
+              <input
+                type="email"
+                required
+                value={caForm.email}
+                onChange={(e) => setCaForm((p) => ({ ...p, email: e.target.value }))}
+                placeholder="ca.firm@example.in"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-[#142B4A] mb-1">Phone *</label>
+              <input
+                type="tel"
+                required
+                value={caForm.phone}
+                onChange={(e) => setCaForm((p) => ({ ...p, phone: e.target.value }))}
+                placeholder="+91 98230 00000"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-[#142B4A] mb-1">Notes</label>
+            <textarea
+              rows={2}
+              value={caForm.notes}
+              onChange={(e) => setCaForm((p) => ({ ...p, notes: e.target.value }))}
+              placeholder="Audit scope or GST filing notes"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
+            />
+          </div>
+
+          {caFormError && (
+            <p className="rounded-lg bg-rose-50 px-3 py-2 font-medium text-rose-700">
+              {caFormError}
+            </p>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setShowAddCAModal(false)}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingCA}
+              className="rounded-xl bg-[#3478C8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#142B4A] disabled:opacity-60"
+            >
+              {savingCA ? 'Submitting...' : 'Submit for Super Admin Approval'}
+            </button>
+          </div>
+        </form>
       </Modal>
 
       {/* Audit Invoice Attachment Preview Modal */}

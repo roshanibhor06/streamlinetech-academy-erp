@@ -19,6 +19,7 @@ export default function DashboardOverview({
   approvals,
   caData,
   selectedBranch,
+  availableBranches,
   isReadOnly,
   onNavigate,
 }) {
@@ -58,8 +59,13 @@ export default function DashboardOverview({
     .filter((e) => e.status !== 'Rejected')
     .reduce((sum, e) => sum + e.amount, 0);
 
+  const allowedBranches =
+    Array.isArray(availableBranches) && availableBranches.length > 0
+      ? availableBranches
+      : BRANCH_LIST;
+
   const visibleBranches =
-    selectedBranch === 'All Branches' ? BRANCH_LIST : [selectedBranch];
+    selectedBranch === 'All Branches' ? allowedBranches : [selectedBranch];
 
   const branchSummaryRows = visibleBranches.map((branchName) => {
     const bStudents = students.filter((s) => s.branch === branchName);

@@ -17,9 +17,14 @@ const STATUS_TABS = ['All', 'Pending', 'Approved', 'Rejected', 'Paid'];
 export default function ExpenseModule({
   expenses,
   selectedBranch,
+  availableBranches,
   isReadOnly,
   onSaveExpense,
 }) {
+  const allowedBranches =
+    Array.isArray(availableBranches) && availableBranches.length > 0
+      ? availableBranches
+      : BRANCH_LIST;
   const [statusFilter, setStatusFilter] = useState('All');
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [editingExpense, setEditingExpense] = useState(null);
@@ -27,7 +32,7 @@ export default function ExpenseModule({
   const [previewReceiptExpense, setPreviewReceiptExpense] = useState(null);
 
   const [formData, setFormData] = useState({
-    branch: 'Pune Main',
+    branch: allowedBranches[0] || 'Pune',
     category: 'Infrastructure',
     vendor: '',
     description: '',
@@ -49,7 +54,7 @@ export default function ExpenseModule({
   });
 
   // Branch-wise comparison calculations (excluding rejected)
-  const branchTotals = BRANCH_LIST.map((branchName) => {
+  const branchTotals = allowedBranches.map((branchName) => {
     const total = expenses
       .filter((e) => e.branch === branchName && e.status !== 'Rejected')
       .reduce((sum, e) => sum + e.amount, 0);
@@ -63,7 +68,10 @@ export default function ExpenseModule({
   const openAddModal = () => {
     setEditingExpense(null);
     setFormData({
-      branch: selectedBranch === 'All Branches' ? 'Pune Main' : selectedBranch,
+      branch:
+        selectedBranch === 'All Branches'
+          ? allowedBranches[0] || 'Pune'
+          : selectedBranch,
       category: 'Infrastructure',
       vendor: '',
       description: '',
@@ -127,7 +135,7 @@ export default function ExpenseModule({
               Branch-wise Expense Comparison
             </h3>
             <p className="text-xs text-slate-500">
-              Approved, pending & paid operational spend across Pune Main, Mumbai, and Bangalore
+              Approved, pending & paid operational spend across {allowedBranches.join(', ')}
             </p>
           </div>
           {!isReadOnly && (
@@ -311,7 +319,7 @@ export default function ExpenseModule({
                 onChange={(e) => setFormData({ ...formData, branch: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 bg-[#F3F6FB] px-3 py-2 text-sm text-[#142B4A]"
               >
-                {BRANCH_LIST.map((b) => (
+                {allowedBranches.map((b) => (
                   <option key={b} value={b}>
                     {b}
                   </option>

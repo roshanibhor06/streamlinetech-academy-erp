@@ -18,6 +18,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import { ROLES, BRANCH_LIST } from '../../data/mockData';
+import { setAuthToken } from '../../utils/apiClient';
 import {
   getOrCreateTotpSecret,
   buildOtpAuthUri,
@@ -196,6 +197,43 @@ export default function AuthPage({
     setSuccessMsg('');
 
     const normalizedEmail = loginEmail.trim().toLowerCase();
+
+    // Try Python FastAPI + MySQL login first
+    try {
+      const apiRes = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: normalizedEmail, password: loginPassword }),
+      });
+      if (apiRes.ok) {
+        const data = await apiRes.json();
+        if (data?.ok && data?.token && data?.user) {
+          setAuthToken(data.token, rememberMe);
+          const apiUser = data.user;
+          await startTwoFactorOrComplete(
+            {
+              ...apiUser,
+              branch:
+                apiUser.primary_branch_id === 2
+                  ? 'Nashik'
+                  : apiUser.primary_branch_id === 3
+                  ? 'Bangalore'
+                  : apiUser.primary_branch_id === 1
+                  ? 'Pune'
+                  : 'All Branches',
+              rememberMe,
+            },
+            false
+          );
+          return;
+        }
+      } else if (apiRes.status === 401) {
+        // Fall through to local demo users if matching local seed; otherwise show error
+      }
+    } catch {
+      // Backend offline — fall back to local registeredUsers
+    }
+
     const matchedUser = registeredUsers.find(
       (u) => u.email.toLowerCase() === normalizedEmail
     );
@@ -219,6 +257,7 @@ export default function AuthPage({
       return;
     }
 
+    setAuthToken('');
     await startTwoFactorOrComplete(
       {
         ...matchedUser,

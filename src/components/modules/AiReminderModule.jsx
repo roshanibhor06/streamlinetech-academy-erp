@@ -18,7 +18,6 @@ export default function AiReminderModule({
   selectedBranch,
   onToggleRule,
   onResolveCallback,
-  onToggleConsent,
   onTriggerTestReminder,
   onSendWhatsAppReminder,
 }) {
@@ -92,7 +91,6 @@ export default function AiReminderModule({
       (logStatusFilter === 'All' || log.status === logStatusFilter)
   );
   const filteredCallbacks = callbacks.filter((cb) => matchesBranch(cb.branch));
-  const filteredStudents = students.filter((s) => matchesBranch(s.branch));
 
   const getRuleIcon = (index) => {
     const icons = [MessageSquare, CalendarClock, BellRing, CheckCircle2, RotateCcw];
@@ -421,62 +419,6 @@ export default function AiReminderModule({
         </div>
       </div>
 
-      {/* Reminder Consent Toggles */}
-      <div className="rounded-2xl bg-white p-5 shadow-sm border border-slate-200/80">
-        <h3 className="text-base font-bold text-[#142B4A] mb-1">
-          Student Reminder Consent Preferences
-        </h3>
-        <p className="text-xs text-slate-500 mb-4">
-          DND & communication channel opt-in settings synced with WhatsApp & SMS Reminder Engine
-        </p>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 bg-[#F3F6FB] text-xs font-semibold uppercase text-[#142B4A]">
-                <th className="px-4 py-2.5 rounded-l-lg">Student</th>
-                <th className="px-4 py-2.5">Branch</th>
-                <th className="px-4 py-2.5">SMS Consent</th>
-                <th className="px-4 py-2.5 rounded-r-lg">WhatsApp Consent</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredStudents.map((student) => (
-                <tr key={student.id} className="hover:bg-[#8EC5F5]/10">
-                  <td className="px-4 py-3">
-                    <p className="font-semibold text-[#142B4A]">{student.name}</p>
-                    <p className="text-xs text-slate-500">{student.phone}</p>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-slate-600">{student.branch}</td>
-                  {(['sms', 'whatsapp']).map((channel) => {
-                    const enabled = student.consent[channel];
-                    return (
-                      <td key={channel} className="px-4 py-3">
-                        <button
-                          type="button"
-                          onClick={() => onToggleConsent(student.id, channel)}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                            enabled
-                              ? 'bg-[#8EC5F5]/35 text-[#142B4A]'
-                              : 'bg-slate-100 text-slate-500'
-                          }`}
-                        >
-                          <span
-                            className={`h-2 w-2 rounded-full ${
-                              enabled ? 'bg-[#3478C8]' : 'bg-slate-400'
-                            }`}
-                          />
-                          {enabled ? 'Opted In' : 'Opted Out'}
-                        </button>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
     </div>
   );
 }

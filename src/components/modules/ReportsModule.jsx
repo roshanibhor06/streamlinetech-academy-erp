@@ -4,7 +4,6 @@ import {
   GraduationCap,
   Users,
   Building2,
-  PieChart,
   Download,
   FileSpreadsheet,
 } from 'lucide-react';
@@ -34,14 +33,8 @@ const REPORT_TYPES = [
   {
     id: 'branch-pnl',
     title: 'Branch P&L Summary',
-    desc: 'Profit & loss statement comparing Pune Main, Mumbai, and Bangalore.',
+    desc: 'Profit & loss statement comparing Pune, Nashik, and Bangalore.',
     icon: Building2,
-  },
-  {
-    id: 'budget-util',
-    title: 'Budget Utilization',
-    desc: 'Allocated vs. actual spend and variance across all branches.',
-    icon: PieChart,
   },
 ];
 
@@ -49,8 +42,8 @@ export default function ReportsModule({
   students,
   employees,
   expenses,
-  budgets,
   selectedBranch,
+  availableBranches,
   isReadOnly,
   onNotify,
 }) {
@@ -62,10 +55,14 @@ export default function ReportsModule({
 
   const filteredStudents = students.filter((s) => matchesBranch(s.branch));
   const filteredEmployees = employees.filter((e) => matchesBranch(e.branch));
-  const filteredBudgets = budgets.filter((b) => matchesBranch(b.branch));
+
+  const allowedBranches =
+    Array.isArray(availableBranches) && availableBranches.length > 0
+      ? availableBranches
+      : BRANCH_LIST;
 
   const visibleBranches =
-    selectedBranch === 'All Branches' ? BRANCH_LIST : [selectedBranch];
+    selectedBranch === 'All Branches' ? allowedBranches : [selectedBranch];
 
   const getReportTableData = () => {
     if (activeReport === 'financial') {
@@ -127,53 +124,34 @@ export default function ReportsModule({
       };
     }
 
-    if (activeReport === 'branch-pnl') {
-      return {
-        headers: ['Branch', 'Fee Revenue', 'Payroll Cost', 'Branch Expenses', 'Net P&L'],
-        rows: visibleBranches.map((branchName) => {
-          const rev = students
-            .filter((s) => s.branch === branchName)
-            .reduce((sum, s) => sum + s.paidAmount, 0);
-          const pay = employees
-            .filter((e) => e.branch === branchName)
-            .reduce(
-              (sum, e) =>
-                sum +
-                (e.basic +
-                  e.allowances +
-                  e.bonuses -
-                  e.deductions -
-                  e.leaveDeduction -
-                  e.salaryAdvance),
-              0
-            );
-          const exp = expenses
-            .filter((x) => x.branch === branchName && x.status !== 'Rejected')
-            .reduce((sum, x) => sum + x.amount, 0);
-          return [
-            branchName,
-            formatCurrency(rev),
-            formatCurrency(pay),
-            formatCurrency(exp),
-            formatCurrency(rev - (pay + exp)),
-          ];
-        }),
-      };
-    }
-
-    // budget-util
     return {
-      headers: ['Branch', 'Monthly Budget', 'Actual Spend', 'Remaining', 'Utilization %'],
-      rows: filteredBudgets.map((b) => {
-        const actual = b.monthlyCategories.reduce((sum, c) => sum + c.actual, 0);
-        const rem = b.monthlyBudget - actual;
-        const pct = Math.round((actual / b.monthlyBudget) * 100);
+      headers: ['Branch', 'Fee Revenue', 'Payroll Cost', 'Branch Expenses', 'Net P&L'],
+      rows: visibleBranches.map((branchName) => {
+        const rev = students
+          .filter((s) => s.branch === branchName)
+          .reduce((sum, s) => sum + s.paidAmount, 0);
+        const pay = employees
+          .filter((e) => e.branch === branchName)
+          .reduce(
+            (sum, e) =>
+              sum +
+              (e.basic +
+                e.allowances +
+                e.bonuses -
+                e.deductions -
+                e.leaveDeduction -
+                e.salaryAdvance),
+            0
+          );
+        const exp = expenses
+          .filter((x) => x.branch === branchName && x.status !== 'Rejected')
+          .reduce((sum, x) => sum + x.amount, 0);
         return [
-          b.branch,
-          formatCurrency(b.monthlyBudget),
-          formatCurrency(actual),
-          formatCurrency(rem),
-          `${pct}%`,
+          branchName,
+          formatCurrency(rev),
+          formatCurrency(pay),
+          formatCurrency(exp),
+          formatCurrency(rev - (pay + exp)),
         ];
       }),
     };
@@ -184,8 +162,8 @@ export default function ReportsModule({
 
   return (
     <div className="space-y-6">
-      {/* 5 Report Generator Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      {/* 4 Report Generator Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {REPORT_TYPES.map((rep) => {
           const Icon = rep.icon;
           const isSelected = activeReport === rep.id;

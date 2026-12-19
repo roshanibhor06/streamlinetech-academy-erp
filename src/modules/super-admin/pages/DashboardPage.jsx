@@ -15,7 +15,8 @@ function getGreeting() {
 const TYPE_STYLES = {
   'Branch Expense': 'bg-[#3478C8]/15 text-[#3478C8]',
   'Trainer Claim': 'bg-violet-100 text-violet-700',
-  'Budget Revision': 'bg-amber-100 text-amber-700',
+  'New CA Details': 'bg-indigo-100 text-indigo-700',
+  'Branch Access Request': 'bg-sky-100 text-sky-700',
   Leave: 'bg-emerald-100 text-emerald-700',
 };
 
