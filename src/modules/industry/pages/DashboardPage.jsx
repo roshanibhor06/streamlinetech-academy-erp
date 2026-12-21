@@ -125,43 +125,9 @@ export default function DashboardPage() {
         />
       </div>
 
-      {/* 2 Charts Side-by-Side */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-          <h3 className="text-sm font-bold text-[#142B4A] mb-1">
-            Hiring &amp; Application Trend
-          </h3>
-          <p className="text-xs text-slate-500 mb-2">
-            Monthly applications, interviews, and selections
-          </p>
-          <RecruitmentTrendChart data={RECRUITMENT_MONTHLY_TREND} />
-        </div>
-
-        <div className="lg:col-span-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h3 className="text-sm font-bold text-[#142B4A]">
-                Pipeline Summary
-              </h3>
-              <p className="text-xs text-slate-500">
-                Current applicants by stage
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate("industry-hiring")}
-              className="text-xs font-semibold text-[#3478C8] hover:underline"
-            >
-              Open Pipeline
-            </button>
-          </div>
-          <HorizontalBarList items={stageCounts} />
-        </div>
-      </div>
-
-      {/* 2 Clean Action Lists */}
+      {/* 2 Clean Action Lists First */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
           <div className="mb-3 flex items-center justify-between">
             <h3 className="text-sm font-bold text-[#142B4A]">
               Recent Applications
@@ -207,7 +173,7 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
           <div className="mb-3 flex items-center justify-between">
             <h3 className="text-sm font-bold text-[#142B4A]">
               Upcoming Interviews &amp; Updates
@@ -226,7 +192,7 @@ export default function DashboardPage() {
               return (
                 <div
                   key={intv.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[#F3F6FB] p-3 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-[#F3F6FB] p-3 text-xs"
                 >
                   <div>
                     <p className="font-bold text-[#142B4A]">
@@ -251,13 +217,47 @@ export default function DashboardPage() {
                   markNotificationRead(n.id);
                   navigate("industry-company");
                 }}
-                className="w-full rounded-xl border border-slate-200 bg-white p-3 text-left text-xs hover:bg-[#F3F6FB]"
+                className="w-full rounded-lg border border-slate-200 bg-white p-3 text-left text-xs hover:bg-[#F3F6FB]"
               >
                 <p className="font-bold text-[#142B4A]">{n.title}</p>
                 <p className="text-slate-500 mt-0.5">{n.detail}</p>
               </button>
             ))}
           </div>
+        </div>
+      </div>
+
+      {/* 2 Summary Charts Below */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-white p-5">
+          <h3 className="text-sm font-bold text-[#142B4A] mb-1">
+            Hiring &amp; Application Trend
+          </h3>
+          <p className="text-xs text-slate-500 mb-2">
+            Monthly applications, interviews, and selections
+          </p>
+          <RecruitmentTrendChart data={RECRUITMENT_MONTHLY_TREND} />
+        </div>
+
+        <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-5">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h3 className="text-sm font-bold text-[#142B4A]">
+                Pipeline Summary
+              </h3>
+              <p className="text-xs text-slate-500">
+                Current applicants by stage
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("industry-hiring")}
+              className="text-xs font-semibold text-[#3478C8] hover:underline"
+            >
+              Open Pipeline
+            </button>
+          </div>
+          <HorizontalBarList items={stageCounts} />
         </div>
       </div>
     </div>

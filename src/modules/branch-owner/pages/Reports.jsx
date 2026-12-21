@@ -3,16 +3,16 @@ import { useNavigate } from 'react-router-dom';
 import DatePicker from '../components/DatePicker.jsx';
 import { BarChart, HBars, LineChart } from '../components/Charts.jsx';
 import { useToast } from '../components/Toast.jsx';
+import { useOwner } from '../components/OwnerContext.jsx';
 import { api } from '../services/api.js';
 import { pillClass } from '../config.js';
-import { LOW_ATT, attendanceByStudent, overallAttendance, read, avg, sum } from '../data/analytics.js';
+import { attendanceByStudent, read, avg, sum } from '../data/analytics.js';
 import { downloadCSV } from '../utils/csv.js';
-import { fmt, inRange, monthKey, monthLabel, inr } from '../utils/dates.js';
+import { fmt, inRange, inr } from '../utils/dates.js';
 import { COLORS } from '../styles/colors.js';
 
 const V = (key, label, o = {}) => ({ key, label, ...o });
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
-const round1 = (n) => Math.round(n * 10) / 10;
 
 // Each report returns { kpis, chart, cols, rows }. Examination data is READ from the Examination
 // module (Academic Monitoring > Examinations); nothing is duplicated here.
@@ -39,25 +39,6 @@ const REPORTS = [
         kpis: [['Students tracked', rows.length], ['Average score', rows.length ? `${Math.round(avg(rows.map((r) => r.avgScore)))}%` : '-'], ['Top performer', rows[0]?.studentName || '-'], ['Poor performers', rows.filter((r) => r.status === 'Poor').length]],
         chart: { type: 'hbars', title: 'Average score by student', data: rows.map((r) => ({ label: r.studentName, value: r.avgScore, color: r.status === 'Poor' ? COLORS.danger : r.status === 'Average' ? COLORS.warning : COLORS.primary })), max: 100, format: (v) => `${v}%` },
         cols: [V('studentCode', 'Student ID'), V('studentName', 'Student'), V('batch', 'Batch'), V('avgScore', 'Avg. score', { suffix: '%' }), V('attendance', 'Attendance', { suffix: '%' }), V('grade', 'Grade'), V('status', 'Status')],
-        rows
-      };
-    }
-  },
-  {
-    id: 'attendance', name: 'Attendance Reports', dateField: 'date',
-    build({ get, from, to, batchSet }) {
-      const recs = read(get, 'attendance').filter((r) => batchSet.has(r.batch) && inRange(r.date, from, to));
-      const batches = [...new Set(recs.map((r) => r.batch))].sort();
-      const rows = batches.map((b) => {
-        const x = recs.filter((r) => r.batch === b);
-        const present = x.filter((r) => r.status === 'Present').length, late = x.filter((r) => r.status === 'Late').length, absent = x.filter((r) => r.status === 'Absent').length;
-        return { batch: b, sessions: x.length, present, late, absent, pct: pct(present + late, x.length), status: pct(present + late, x.length) >= LOW_ATT ? 'Good' : 'Low Attendance' };
-      });
-      const low = attendanceByStudent(get, from, to).filter((a) => a.pct < LOW_ATT).length;
-      return {
-        kpis: [['Overall attendance', overallAttendance(get, from, to) === null ? '-' : `${overallAttendance(get, from, to)}%`], ['Attendance records', recs.length], ['Absences', recs.filter((r) => r.status === 'Absent').length], [`Students < ${LOW_ATT}%`, low]],
-        chart: { type: 'bar', title: 'Attendance % by batch', labels: rows.map((r) => r.batch), series: [{ name: 'Attendance %', values: rows.map((r) => r.pct) }], format: (v) => `${Math.round(v)}%` },
-        cols: [V('batch', 'Batch'), V('sessions', 'Records'), V('present', 'Present'), V('late', 'Late'), V('absent', 'Absent'), V('pct', 'Attendance', { suffix: '%' }), V('status', 'Status')],
         rows
       };
     }
@@ -120,29 +101,6 @@ const REPORTS = [
         rows
       };
     }
-  },
-  {
-    id: 'finance', name: 'Financial Summary', dateField: 'paymentDate',
-    build({ get, from, to, course }) {
-      const fees = read(get, 'fees').filter((f) => !course || f.course === course);
-      const codes = new Set(fees.map((f) => f.studentCode));
-      const pays = read(get, 'payments').filter((p) => p.status === 'Paid' && codes.has(p.studentCode) && inRange(p.paymentDate, from, to));
-      const byM = {};
-      pays.forEach((p) => { const m = monthKey(p.paymentDate); byM[m] = (byM[m] || 0) + Number(p.amount); });
-      const months = Object.keys(byM).sort();
-      const courses = [...new Set(fees.map((f) => f.course))].sort();
-      const rows = courses.map((c) => {
-        const mine = fees.filter((f) => f.course === c);
-        const billed = sum(mine.map((f) => f.totalFee - (f.discount || 0))), coll = sum(mine.map((f) => f.paid));
-        return { course: c, students: mine.length, billed, collected: coll, outstanding: billed - coll, rate: pct(coll, billed), overdue: mine.filter((f) => f.status === 'Overdue').length };
-      });
-      return {
-        kpis: [['Billed', inr(sum(rows.map((r) => r.billed)))], ['Collected (all time)', inr(sum(rows.map((r) => r.collected)))], ['Outstanding', inr(sum(rows.map((r) => r.outstanding)))], ['Overdue accounts', sum(rows.map((r) => r.overdue))]],
-        chart: { type: 'line', title: 'Fees collected per month (selected period)', labels: months.map(monthLabel), series: [{ name: 'Collected', values: months.map((m) => byM[m]), color: COLORS.success }], format: (v) => (v >= 1000 ? `₹${+(v / 1000).toFixed(1)}k` : `₹${v}`) },
-        cols: [V('course', 'Course'), V('students', 'Students'), V('billed', 'Billed', { money: true }), V('collected', 'Collected', { money: true }), V('outstanding', 'Outstanding', { money: true }), V('rate', 'Collected %', { suffix: '%' }), V('overdue', 'Overdue')],
-        rows
-      };
-    }
   }
 ];
 
@@ -155,10 +113,12 @@ function Chart({ c }) {
 export default function Reports() {
   const toast = useToast();
   const navigate = useNavigate();
+  const { selectedCourse, setSelectedCourse } = useOwner();
   const [id, setId] = useState('performance');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [course, setCourse] = useState('');
+  const course = selectedCourse || '';
+  const setCourse = (val) => (setSelectedCourse ? setSelectedCourse(val) : null);
   const report = REPORTS.find((r) => r.id === id);
   const courses = api.peek('courses', 'Course Management');
 

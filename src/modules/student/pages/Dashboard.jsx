@@ -126,10 +126,7 @@ export default function Dashboard() {
           <h2>
             {greeting()}, {student.firstName}!
           </h2>
-          <p>
-            Here is where you stand today. Keep going, you are making steady
-            progress.
-          </p>
+          <p>Here is your summary for today.</p>
           <div className="welcome-tags">
             <span className="welcome-tag">{student.course}</span>
             <span className="welcome-tag">Batch {student.batch}</span>
@@ -205,63 +202,8 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Academic progress + attendance */}
+      {/* Today's tasks + deadlines + recent updates */}
       <div className="row g-3 mb-4">
-        <div className="col-lg-8">
-          <div className="card h-100">
-            <div className="card-header d-flex justify-content-between align-items-center">
-              <span>Academic progress</span>
-              <span className="small text-muted">
-                Overall {academicProgress}% · Average score {averageScore}%
-              </span>
-            </div>
-            <div className="card-body">
-              <div className="row g-4">
-                <div className="col-md-6">
-                  <div className="small text-muted mb-1">
-                    Score trend (last 6 months)
-                  </div>
-                  <LineChart data={trend} min={50} max={100} suffix="%" />
-                </div>
-                <div className="col-md-6">
-                  <div className="small text-muted mb-2">Course completion</div>
-                  <div className="d-grid gap-3">
-                    {courses.map((c) => (
-                      <ProgressBar
-                        key={c.id}
-                        label={c.name}
-                        value={c.progress}
-                        color={courseColor(c.progress)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="col-lg-4">
-          <div className="card h-100">
-            <div className="card-header d-flex justify-content-between align-items-center">
-              <span>Attendance summary</span>
-              <Link to="/attendance" className="small fw-normal">
-                View
-              </Link>
-            </div>
-            <div className="card-body d-flex flex-column align-items-center justify-content-center">
-              <DonutChart
-                data={attendanceDonut}
-                centerValue={`${attendance.percentage}%`}
-                centerLabel="attended"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Assignments + deadlines + recent activities */}
-      <div className="row g-3">
         <div className="col-lg-4">
           <div className="card h-100">
             <div className="card-header d-flex justify-content-between align-items-center">
@@ -338,7 +280,7 @@ export default function Dashboard() {
 
         <div className="col-lg-4">
           <div className="card h-100">
-            <div className="card-header">Recent activities</div>
+            <div className="card-header">Recent updates</div>
             <div className="card-body">
               <ul className="dash-list">
                 {recentActivities.map((a) => (
@@ -355,6 +297,61 @@ export default function Dashboard() {
                   </li>
                 ))}
               </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Academic progress + attendance */}
+      <div className="row g-3">
+        <div className="col-lg-8">
+          <div className="card h-100">
+            <div className="card-header d-flex justify-content-between align-items-center">
+              <span>Academic progress</span>
+              <span className="small text-muted">
+                Overall {academicProgress}% · Average score {averageScore}%
+              </span>
+            </div>
+            <div className="card-body">
+              <div className="row g-4">
+                <div className="col-md-6">
+                  <div className="small text-muted mb-1">
+                    Score trend (last 6 months)
+                  </div>
+                  <LineChart data={trend} min={50} max={100} suffix="%" />
+                </div>
+                <div className="col-md-6">
+                  <div className="small text-muted mb-2">Course completion</div>
+                  <div className="d-grid gap-3">
+                    {courses.map((c) => (
+                      <ProgressBar
+                        key={c.id}
+                        label={c.name}
+                        value={c.progress}
+                        color={courseColor(c.progress)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="col-lg-4">
+          <div className="card h-100">
+            <div className="card-header d-flex justify-content-between align-items-center">
+              <span>Attendance summary</span>
+              <Link to="/attendance" className="small fw-normal">
+                View
+              </Link>
+            </div>
+            <div className="card-body d-flex flex-column align-items-center justify-content-center">
+              <DonutChart
+                data={attendanceDonut}
+                centerValue={`${attendance.percentage}%`}
+                centerLabel="attended"
+              />
             </div>
           </div>
         </div>

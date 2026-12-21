@@ -162,13 +162,13 @@ export default function DashboardOverview({
           return (
             <div
               key={card.label}
-              className="rounded-2xl bg-white p-5 shadow-xs border border-slate-200/80 flex items-center justify-between"
+              className="rounded-xl bg-white p-4 border border-slate-200 flex items-center justify-between"
             >
               <div>
                 <p className="text-xs font-medium text-slate-500">{card.label}</p>
-                <p className="mt-1.5 text-2xl font-bold text-[#142B4A]">{card.value}</p>
+                <p className="mt-1 text-2xl font-bold text-[#142B4A]">{card.value}</p>
               </div>
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#8EC5F5]/30 text-[#3478C8]">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#8EC5F5]/25 text-[#3478C8]">
                 <Icon className="h-5 w-5" />
               </div>
             </div>
@@ -176,10 +176,121 @@ export default function DashboardOverview({
         })}
       </div>
 
-      {/* Main Chart + Compact Action & Approvals Panel */}
+      {/* Daily Focus: Pending Approvals & Upcoming Fee Due Dates */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="rounded-xl bg-white p-5 border border-slate-200 flex flex-col justify-between space-y-4">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <p className="text-xs text-slate-500">
+                  CA Report ({caData.currentPeriod})
+                </p>
+                <p className="text-xs font-semibold text-[#142B4A] mt-0.5">
+                  {caData.profile.name}
+                </p>
+              </div>
+              <StatusBadge status={caData.deliveryStatus} />
+            </div>
+
+            {(overdueStudentsCount > 0 || duplicateTxCount > 0) && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">
+                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                <span>
+                  {overdueStudentsCount} overdue accounts
+                  {duplicateTxCount > 0 ? ` • ${duplicateTxCount} duplicate flag` : ''}
+                </span>
+              </div>
+            )}
+
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-bold text-[#142B4A]">
+                  Pending Approvals
+                </h3>
+                <span className="rounded-full bg-[#8EC5F5]/40 px-2 py-0.5 text-xs font-bold text-[#142B4A]">
+                  {pendingApprovals.length}
+                </span>
+              </div>
+              <div className="space-y-2">
+                {pendingApprovals.slice(0, 3).map((apr) => (
+                  <div
+                    key={apr.id}
+                    className="flex items-center justify-between rounded-lg bg-[#F3F6FB] px-3 py-2 text-xs"
+                  >
+                    <span className="font-medium text-[#142B4A] truncate pr-2">
+                      {apr.title}
+                    </span>
+                    <span className="font-bold text-[#3478C8] whitespace-nowrap">
+                      {formatCurrency(apr.amount)}
+                    </span>
+                  </div>
+                ))}
+                {pendingApprovals.length === 0 && (
+                  <p className="text-xs text-slate-500">All caught up — no pending approvals.</p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {!isReadOnly && (
+            <button
+              type="button"
+              onClick={() => onNavigate('approvals-ca')}
+              className="w-full rounded-lg bg-[#3478C8] py-2 text-xs font-semibold text-white hover:bg-[#142B4A] transition-colors"
+            >
+              Review Approvals &amp; CA Filing
+            </button>
+          )}
+        </div>
+
+        <div className="rounded-xl bg-white p-5 border border-slate-200">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-bold text-[#142B4A] flex items-center gap-2">
+              <CalendarClock className="h-4 w-4 text-[#3478C8]" />
+              Upcoming Fee Due Dates
+            </h3>
+            <button
+              type="button"
+              onClick={() => onNavigate('student-fees')}
+              className="text-xs font-semibold text-[#3478C8] hover:underline"
+            >
+              Manage Fees →
+            </button>
+          </div>
+          <div className="space-y-2">
+            {upcomingInstallments.map((inst) => (
+              <div
+                key={`${inst.studentId}-${inst.label}`}
+                className="flex items-center justify-between rounded-lg border border-slate-100 px-3.5 py-2.5"
+              >
+                <div>
+                  <p className="text-xs font-semibold text-[#142B4A]">
+                    {inst.studentName}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {inst.branch} • Due {formatDate(inst.dueDate)}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs font-bold text-[#142B4A]">
+                    {formatCurrency(inst.amount)}
+                  </p>
+                  <StatusBadge status={inst.status} />
+                </div>
+              </div>
+            ))}
+            {upcomingInstallments.length === 0 && (
+              <p className="text-xs text-slate-500 py-4 text-center">
+                No pending installments right now.
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Chart + Recent Transactions */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-        {/* Monthly Income vs Expenditure */}
-        <div className="xl:col-span-2 rounded-2xl bg-white p-5 shadow-xs border border-slate-200/80">
+        <div className="xl:col-span-2 rounded-xl bg-white p-5 border border-slate-200">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h3 className="text-sm font-bold text-[#142B4A]">
               Monthly Income vs. Expenditure
@@ -227,77 +338,48 @@ export default function DashboardOverview({
           </div>
         </div>
 
-        {/* Compact Pending Approvals, CA Status & Alerts */}
-        <div className="rounded-2xl bg-white p-5 shadow-xs border border-slate-200/80 flex flex-col justify-between space-y-4">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <p className="text-xs text-slate-500">
-                  CA Report ({caData.currentPeriod})
-                </p>
-                <p className="text-xs font-semibold text-[#142B4A] mt-0.5">
-                  {caData.profile.name}
-                </p>
-              </div>
-              <StatusBadge status={caData.deliveryStatus} />
-            </div>
-
-            {/* Compact Alerts Row */}
-            {(overdueStudentsCount > 0 || duplicateTxCount > 0) && (
-              <div className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">
-                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-                <span>
-                  {overdueStudentsCount} overdue accounts
-                  {duplicateTxCount > 0 ? ` • ${duplicateTxCount} duplicate flag` : ''}
-                </span>
-              </div>
-            )}
-
-            {/* Pending Approvals List */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-sm font-bold text-[#142B4A]">
-                  Pending Approvals
-                </h3>
-                <span className="rounded-full bg-[#8EC5F5]/40 px-2 py-0.5 text-xs font-bold text-[#142B4A]">
-                  {pendingApprovals.length}
-                </span>
-              </div>
-              <div className="space-y-2">
-                {pendingApprovals.slice(0, 3).map((apr) => (
-                  <div
-                    key={apr.id}
-                    className="flex items-center justify-between rounded-xl bg-[#F3F6FB] px-3 py-2 text-xs"
-                  >
-                    <span className="font-medium text-[#142B4A] truncate pr-2">
-                      {apr.title}
-                    </span>
-                    <span className="font-bold text-[#3478C8] whitespace-nowrap">
-                      {formatCurrency(apr.amount)}
-                    </span>
-                  </div>
-                ))}
-                {pendingApprovals.length === 0 && (
-                  <p className="text-xs text-slate-500">No pending approvals.</p>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {!isReadOnly && (
+        <div className="rounded-xl bg-white p-5 border border-slate-200">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-bold text-[#142B4A]">Recent Transactions</h3>
             <button
               type="button"
-              onClick={() => onNavigate('approvals-ca')}
-              className="w-full rounded-xl bg-[#3478C8] py-2 text-xs font-semibold text-white hover:bg-[#142B4A] transition-colors"
+              onClick={() => onNavigate('transactions')}
+              className="text-xs font-semibold text-[#3478C8] hover:underline"
             >
-              Review Approvals & CA Filing
+              View All →
             </button>
-          )}
+          </div>
+          <div className="space-y-2">
+            {filteredTransactions.slice(0, 4).map((tx) => (
+              <div
+                key={tx.id}
+                className="flex items-center justify-between rounded-lg border border-slate-100 px-3.5 py-2.5"
+              >
+                <div>
+                  <p className="text-xs font-semibold text-[#142B4A]">{tx.party}</p>
+                  <p className="text-[11px] text-slate-500">
+                    {tx.mode} • {formatDate(tx.date)}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p
+                    className={`text-xs font-bold ${
+                      tx.type === 'Fee' ? 'text-emerald-700' : 'text-[#142B4A]'
+                    }`}
+                  >
+                    {tx.type === 'Fee' ? '+' : '-'}
+                    {formatCurrency(tx.amount)}
+                  </p>
+                  <StatusBadge status={tx.status} />
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
       {/* Branch-wise Financial Summary Table */}
-      <div className="rounded-2xl bg-white p-5 shadow-xs border border-slate-200/80">
+      <div className="rounded-xl bg-white p-5 border border-slate-200">
         <h3 className="text-sm font-bold text-[#142B4A] mb-3">
           Branch-wise Financial Summary
         </h3>
@@ -342,92 +424,6 @@ export default function DashboardOverview({
               ))}
             </tbody>
           </table>
-        </div>
-      </div>
-
-      {/* Recent Transactions & Upcoming Fee Due Dates */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <div className="rounded-2xl bg-white p-5 shadow-xs border border-slate-200/80">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-bold text-[#142B4A]">Recent Transactions</h3>
-            <button
-              type="button"
-              onClick={() => onNavigate('transactions')}
-              className="text-xs font-semibold text-[#3478C8] hover:underline"
-            >
-              View All →
-            </button>
-          </div>
-          <div className="space-y-2">
-            {filteredTransactions.slice(0, 4).map((tx) => (
-              <div
-                key={tx.id}
-                className="flex items-center justify-between rounded-xl border border-slate-100 px-3.5 py-2.5"
-              >
-                <div>
-                  <p className="text-xs font-semibold text-[#142B4A]">{tx.party}</p>
-                  <p className="text-[11px] text-slate-500">
-                    {tx.mode} • {formatDate(tx.date)}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p
-                    className={`text-xs font-bold ${
-                      tx.type === 'Fee' ? 'text-emerald-700' : 'text-[#142B4A]'
-                    }`}
-                  >
-                    {tx.type === 'Fee' ? '+' : '-'}
-                    {formatCurrency(tx.amount)}
-                  </p>
-                  <StatusBadge status={tx.status} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="rounded-2xl bg-white p-5 shadow-xs border border-slate-200/80">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-bold text-[#142B4A] flex items-center gap-2">
-              <CalendarClock className="h-4 w-4 text-[#3478C8]" />
-              Upcoming Fee Due Dates
-            </h3>
-            <button
-              type="button"
-              onClick={() => onNavigate('student-fees')}
-              className="text-xs font-semibold text-[#3478C8] hover:underline"
-            >
-              Manage Fees →
-            </button>
-          </div>
-          <div className="space-y-2">
-            {upcomingInstallments.map((inst) => (
-              <div
-                key={`${inst.studentId}-${inst.label}`}
-                className="flex items-center justify-between rounded-xl border border-slate-100 px-3.5 py-2.5"
-              >
-                <div>
-                  <p className="text-xs font-semibold text-[#142B4A]">
-                    {inst.studentName}
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    {inst.branch} • Due {formatDate(inst.dueDate)}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="text-xs font-bold text-[#142B4A]">
-                    {formatCurrency(inst.amount)}
-                  </p>
-                  <StatusBadge status={inst.status} />
-                </div>
-              </div>
-            ))}
-            {upcomingInstallments.length === 0 && (
-              <p className="text-xs text-slate-500 py-4 text-center">
-                No pending installments.
-              </p>
-            )}
-          </div>
         </div>
       </div>
     </div>

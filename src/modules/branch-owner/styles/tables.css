@@ -5,7 +5,9 @@
 .bo-app {
 
 /* ---------- Tabs ---------- */
-.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+.tabs-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.tabs-search { background: var(--white); max-width: 280px; min-width: 200px; height: 38px; flex: 0 1 280px; }
 .tabs button {
   padding: 8px 16px;
   border: 1px solid var(--border);

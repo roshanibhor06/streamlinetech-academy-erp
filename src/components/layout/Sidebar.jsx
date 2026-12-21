@@ -24,6 +24,7 @@ import {
   Building2,
   Briefcase,
   BookOpen,
+  FolderKanban,
   Users,
   UserCheck,
   LogOut,
@@ -31,14 +32,14 @@ import {
 } from "lucide-react";
 
 export const ADMIN_NAV_ITEMS = [
-  { id: "dashboard", label: "Dashboard & Overview", icon: LayoutDashboard },
-  { id: "student-fees", label: "Student Fee Management", icon: GraduationCap },
-  { id: "ai-reminders", label: "WhatsApp Fee Reminders", icon: MessageSquare },
-  { id: "payroll", label: "Employee Salary & Payroll", icon: Wallet },
+  { id: "dashboard", label: "Overview", icon: LayoutDashboard },
+  { id: "student-fees", label: "Student Fees", icon: GraduationCap },
+  { id: "ai-reminders", label: "Fee Reminders", icon: MessageSquare },
+  { id: "payroll", label: "Salary & Payroll", icon: Wallet },
   { id: "expenses", label: "Branch Expenses", icon: Receipt },
-  { id: "transactions", label: "Transactions & Ledger", icon: ArrowLeftRight },
-  { id: "reports", label: "Financial Reports", icon: BarChart3 },
-  { id: "approvals-ca", label: "Approvals, Audit & CA", icon: ShieldCheck },
+  { id: "transactions", label: "Transactions", icon: ArrowLeftRight },
+  { id: "reports", label: "Reports", icon: BarChart3 },
+  { id: "approvals-ca", label: "Approvals & CA", icon: ShieldCheck },
 ];
 
 export const BRANCH_OWNER_NAV_IDS = [
@@ -50,92 +51,92 @@ export const BRANCH_OWNER_NAV_IDS = [
 ];
 
 export const STUDENT_NAV_ITEMS = [
-  { id: "student-dashboard", label: "Dashboard", icon: StudentDashboardIcon },
+  { id: "student-dashboard", label: "Home", icon: StudentDashboardIcon },
   {
     id: "student-profile",
-    label: "Profile Management",
+    label: "My Profile",
     icon: StudentProfileIcon,
   },
   {
     id: "student-courses",
-    label: "Course & Batch Management",
+    label: "Courses & Batches",
     icon: StudentCoursesIcon,
   },
   {
     id: "student-attendance",
-    label: "Attendance Management",
+    label: "Attendance",
     icon: StudentAttendanceIcon,
   },
   {
     id: "student-assignments",
-    label: "Assignment & Assessment",
+    label: "Assignments",
     icon: StudentAssignmentsIcon,
   },
   {
     id: "student-projects",
-    label: "Project & Contribution",
+    label: "Projects",
     icon: StudentProjectsIcon,
   },
   {
     id: "student-performance",
-    label: "Performance & Skill Tracking",
+    label: "Skills & Marks",
     icon: StudentPerformanceIcon,
   },
   {
     id: "student-internship",
-    label: "Internship Management",
+    label: "Internship Diary",
     icon: StudentInternshipIcon,
   },
   {
     id: "student-challenges",
-    label: "Practical Challenge Arena",
+    label: "Challenge Arena",
     icon: StudentChallengesIcon,
   },
   {
     id: "student-communication",
-    label: "Communication & Documents",
+    label: "Messages & Docs",
     icon: StudentCommunicationIcon,
   },
   {
     id: "student-fees-payments",
-    label: "Fees & Payments",
+    label: "Fees & Receipts",
     icon: Wallet,
   },
   {
     id: "student-industry-internship",
-    label: "Industry & Internship",
+    label: "Jobs & Internships",
     icon: Building2,
   },
 ];
 
 export const TRAINER_NAV_ITEMS = [
-  { id: 'trainer-dashboard', label: 'Dashboard', icon: LayoutDashboard }, { id: 'trainer-students', label: 'Students', icon: GraduationCap },
-  { id: 'trainer-courses', label: 'Courses & Batches', icon: BookOpen },
-  { id: 'trainer-attendance', label: 'Attendance & Leave', icon: UserCheck },
-  { id: 'trainer-lessons', label: 'Lessons & Syllabus', icon: BookOpen },
-  { id: 'trainer-assignments', label: 'Assignments & Assessments', icon: BookOpen },
+  { id: 'trainer-dashboard', label: 'Home', icon: LayoutDashboard },
+  { id: 'trainer-students', label: 'Students', icon: GraduationCap },
+  { id: 'trainer-attendance', label: 'Attendance', icon: UserCheck },
+  { id: 'trainer-lessons', label: 'Lessons', icon: BookOpen },
+  { id: 'trainer-assignments', label: 'Assignments', icon: BookOpen },
+  { id: 'trainer-projects', label: 'Projects', icon: FolderKanban },
+  { id: 'trainer-internships', label: 'Internships', icon: Briefcase },
   ...TRAINER_EXTRA_NAV,
-  { id: 'trainer-payroll', label: 'My Salary & Payslips', icon: Wallet },
-  { id: 'trainer-batches', label: 'Batches & Claims', icon: BookOpen },
+  { id: 'trainer-payroll', label: 'My Salary', icon: Wallet },
 ];
 
 export const INDUSTRY_NAV_ITEMS = [
-  { id: "industry-dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "industry-dashboard", label: "Home", icon: LayoutDashboard },
   { id: "industry-opportunities", label: "Openings", icon: Briefcase },
-  { id: "industry-talent", label: "Talent Pool", icon: Users },
-  { id: "industry-hiring", label: "Hiring Pipeline", icon: UserCheck },
-  { id: "industry-company", label: "Company & Updates", icon: Building2 },
+  { id: "industry-talent", label: "Candidates", icon: Users },
+  { id: "industry-hiring", label: "Hiring", icon: UserCheck },
+  { id: "industry-company", label: "Company", icon: Building2 },
 ];
 export const BRANCH_OWNER_NAV_ITEMS = [
-  { id: "bo-dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "bo-dashboard", label: "Home", icon: LayoutDashboard },
   { id: "bo-students", label: "Students", icon: GraduationCap },
   { id: "bo-trainers", label: "Trainers", icon: UserCheck },
   { id: "bo-courses", label: "Courses & Batches", icon: BookOpen },
-  { id: "bo-academic", label: "Academic Monitoring", icon: ShieldCheck },
-  { id: "bo-operations", label: "Branch Operations", icon: Building2 },
-  { id: "bo-development", label: "Student Development", icon: Briefcase },
-  { id: "bo-communication", label: "Communication", icon: MessageSquare },
-  { id: "bo-reports", label: "Branch Reports", icon: BarChart3 },
+  { id: "bo-academic", label: "Academics", icon: ShieldCheck },
+  { id: "bo-operations", label: "Operations", icon: Building2 },
+  { id: "bo-communication", label: "Messages", icon: MessageSquare },
+  { id: "bo-reports", label: "Reports", icon: BarChart3 },
   { id: "dashboard", label: "Finance Overview", icon: Wallet },
   ...ADMIN_NAV_ITEMS.filter(
     (item) => item.id !== "dashboard" && BRANCH_OWNER_NAV_IDS.includes(item.id),
@@ -192,9 +193,13 @@ export default function Sidebar({
                   ? "Student Portal"
                   : currentRole === "Industry / Company"
                     ? "Industry Portal"
-                    : currentRole === "Super Admin"
-                      ? "Super Admin Portal"
-                    : "Finance Portal"}
+                    : currentRole === "Branch Owner"
+                      ? "Branch Owner Portal"
+                      : currentRole === "Trainer / Mentor"
+                        ? "Trainer Portal"
+                        : currentRole === "Super Admin"
+                          ? "Super Admin Portal"
+                          : "Finance Portal"}
               </p>
             </div>
           </div>
@@ -208,7 +213,13 @@ export default function Sidebar({
           </button>
         </div>
 
-        <nav className="sidebar-scrollbar flex-1 min-h-0 space-y-1 overflow-y-auto px-3 py-4">
+        <nav
+          className={`no-scrollbar flex-1 min-h-0 overflow-y-auto px-3 py-4 ${
+            currentRole === "Branch Owner" || currentRole === "Student"
+              ? "space-y-1.5"
+              : "space-y-1"
+          }`}
+        >
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeModule === item.id;

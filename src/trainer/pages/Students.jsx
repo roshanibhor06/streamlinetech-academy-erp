@@ -1,340 +1,342 @@
-import React, { useState } from 'react';
-import {
-  Search,
-  Eye,
-  Pencil,
-  Trash2,
-  CheckCircle2,
-  Clock,
-  TrendingUp,
-  Plus,
-} from 'lucide-react';
+import { useState } from 'react';
+import { ArrowLeft, BookOpen, GraduationCap, Plus, Search, Users } from 'lucide-react';
+import { COURSES } from '../data/courses';
+import { STUDENTS as INITIAL_STUDENTS } from '../data/students';
 import StatusPill from '../components/StatusPill';
 import FormModal from '../components/FormModal';
-import { STUDENTS } from '../data/students';
 
-const EMPTY_FORM = {
-  name: '',
-  course: '',
-  branch: '',
-  status: 'Active',
-};
-
-const STATUS_OPTIONS = ['Active', 'Pending', 'Inactive'];
-
-const INPUT_CLASS =
-  'w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-blue-400';
+const ENRICHED_INITIAL = [
+  {
+    id: 'STL-2026-0142',
+    name: 'Rohan Deshmukh',
+    course: 'Full Stack Development',
+    batch: 'Full Stack Batch FS-24',
+    branch: 'Pune',
+    attendance: 88,
+    score: 84,
+    email: 'rohan.deshmukh@mail.com',
+    status: 'Active',
+  },
+  ...INITIAL_STUDENTS.map((s, idx) => ({
+    ...s,
+    batch:
+      s.course === 'Full Stack Development'
+        ? 'Full Stack Batch FS-24'
+        : s.course === 'Data Analytics'
+          ? idx % 2 === 0
+            ? 'Data Analytics Batch DA-09'
+            : 'Data Analytics Batch DA-12'
+          : s.course === 'UI/UX Design'
+            ? 'UI/UX Batch UX-07'
+            : 'Cloud & DevOps Batch CD-05',
+    attendance: 78 + ((idx * 5) % 19),
+    score: 74 + ((idx * 7) % 21),
+    email: `${s.name.toLowerCase().replace(/\s+/g, '.')}@mail.com`,
+  })),
+];
 
 export default function Students() {
-  const [students, setStudents] = useState(STUDENTS);
+  const [students, setStudents] = useState(ENRICHED_INITIAL);
+  const [selectedBatch, setSelectedBatch] = useState(null);
+  const [selectedStudent, setSelectedStudent] = useState(null);
   const [search, setSearch] = useState('');
-  const [modal, setModal] = useState(null);
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [addOpen, setAddOpen] = useState(false);
+  const [form, setForm] = useState({ name: '', email: '', status: 'Active' });
 
-  const rows = students.filter((s) =>
-    s.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const batchCards = COURSES.map((b) => {
+    const members = students.filter((s) => s.batch === b.name);
+    const avgAtt = members.length
+      ? Math.round(members.reduce((sum, m) => sum + m.attendance, 0) / members.length)
+      : 0;
+    const avgScore = members.length
+      ? Math.round(members.reduce((sum, m) => sum + m.score, 0) / members.length)
+      : 0;
+    return {
+      ...b,
+      count: members.length,
+      avgAtt,
+      avgScore,
+    };
+  });
 
-  const summary = [
-    { label: 'Total records', value: students.length, icon: CheckCircle2 },
-    {
-      label: 'Pending review',
-      value: students.filter((s) => s.status === 'Pending').length,
-      icon: Clock,
-    },
-    { label: 'Growth this month', value: '8.4%', icon: TrendingUp },
-  ];
+  const batchStudents = students.filter((s) => {
+    if (selectedBatch && s.batch !== selectedBatch.name) return false;
+    const q = search.trim().toLowerCase();
+    return (
+      !q ||
+      s.name.toLowerCase().includes(q) ||
+      s.id.toLowerCase().includes(q) ||
+      s.course.toLowerCase().includes(q)
+    );
+  });
 
-  const openAdd = () => {
-    setForm(EMPTY_FORM);
-    setModal({ mode: 'add' });
-  };
-
-  const openEdit = (student) => {
-    setForm({
-      name: student.name,
-      course: student.course,
-      branch: student.branch,
-      status: student.status,
-    });
-    setModal({ mode: 'edit', student });
-  };
-
-  const openView = (student) => setModal({ mode: 'view', student });
-  const openDelete = (student) => setModal({ mode: 'delete', student });
-  const closeModal = () => setModal(null);
-
-  const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
-  };
-
-  const handleSave = (e) => {
+  const handleAddStudent = (e) => {
     e.preventDefault();
-    if (!form.name.trim()) return;
-
-    if (modal.mode === 'add') {
-      const lastNumber = students.reduce(
-        (max, s) => Math.max(max, parseInt(s.id.replace('ST-', ''), 10) || 0),
-        24000
-      );
-      const newStudent = {
-        id: `ST-${lastNumber + 1}`,
-        ...form,
-        updated: 'Updated just now',
-      };
-      setStudents([newStudent, ...students]);
-    } else {
-      setStudents(
-        students.map((s) =>
-          s.id === modal.student.id
-            ? { ...s, ...form, updated: 'Updated just now' }
-            : s
-        )
-      );
-    }
-    closeModal();
-  };
-
-  const handleDelete = () => {
-    setStudents(students.filter((s) => s.id !== modal.student.id));
-    closeModal();
+    if (!form.name.trim() || !selectedBatch) return;
+    const created = {
+      id: `ST-${24100 + students.length}`,
+      name: form.name.trim(),
+      email: form.email.trim() || 'student@mail.com',
+      course: selectedBatch.course,
+      batch: selectedBatch.name,
+      branch: selectedBatch.branch,
+      attendance: 85,
+      score: 80,
+      status: form.status,
+    };
+    setStudents((prev) => [created, ...prev]);
+    setForm({ name: '', email: '', status: 'Active' });
+    setAddOpen(false);
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-[#142B4A]">Students</h1>
-          <p className="text-sm text-slate-500">
-            View and manage students within your authorized scope.
-          </p>
-        </div>
-        <button
-          onClick={openAdd}
-          className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700"
-        >
-          <Plus size={18} />
-          Add Student
-        </button>
-      </div>
-
-      <div className="grid grid-cols-1 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        {summary.map((s) => (
-          <div key={s.label} className="flex items-center gap-3 p-4">
-            <s.icon size={20} className="text-blue-600" />
-            <span className="text-xl font-bold text-[#142B4A]">{s.value}</span>
-            <span className="text-xs text-slate-500">{s.label}</span>
-          </div>
-        ))}
-      </div>
-
-      <div className="rounded-2xl border border-slate-200 bg-white">
-        <div className="p-4">
-          <div className="relative max-w-sm">
-            <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search students..."
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-400"
-            />
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-y border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Reference</th>
-                <th className="px-4 py-3">Name / Title</th>
-                <th className="px-4 py-3">Course / Category</th>
-                <th className="px-4 py-3">Branch / Scope</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((s) => (
-                <tr key={s.id} className="border-b border-slate-100">
-                  <td className="px-4 py-4 text-slate-500">{s.id}</td>
-                  <td className="px-4 py-4">
-                    <p className="font-semibold text-[#142B4A]">{s.name}</p>
-                    <p className="text-xs text-slate-400">{s.updated}</p>
-                  </td>
-                  <td className="px-4 py-4 text-slate-600">{s.course}</td>
-                  <td className="px-4 py-4 text-slate-600">{s.branch}</td>
-                  <td className="px-4 py-4">
-                    <StatusPill status={s.status} />
-                  </td>
-                  <td className="px-4 py-4">
-                    <div className="flex gap-2 text-slate-500">
-                      <button
-                        onClick={() => openView(s)}
-                        className="rounded-lg bg-slate-100 p-2 hover:bg-slate-200"
-                      >
-                        <Eye size={15} />
-                      </button>
-                      <button
-                        onClick={() => openEdit(s)}
-                        className="rounded-lg bg-slate-100 p-2 hover:bg-slate-200"
-                      >
-                        <Pencil size={15} />
-                      </button>
-                      <button
-                        onClick={() => openDelete(s)}
-                        className="rounded-lg bg-slate-100 p-2 hover:bg-rose-100 hover:text-rose-600"
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <p className="p-4 text-xs text-slate-400">
-          Showing {rows.length} of {students.length} records
-        </p>
-      </div>
-
-      {modal && modal.mode === 'view' && (
-        <FormModal title="Student details" onClose={closeModal}>
-          <div className="space-y-3 text-sm">
-            <div className="flex justify-between">
-              <span className="text-slate-500">Reference</span>
-              <span className="font-semibold text-[#142B4A]">{modal.student.id}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Name</span>
-              <span className="font-semibold text-[#142B4A]">{modal.student.name}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Course</span>
-              <span className="text-slate-700">{modal.student.course}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Branch</span>
-              <span className="text-slate-700">{modal.student.branch}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500">Status</span>
-              <StatusPill status={modal.student.status} />
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Last update</span>
-              <span className="text-slate-700">{modal.student.updated}</span>
-            </div>
-          </div>
-          <div className="mt-6 flex justify-end">
-            <button
-              onClick={closeModal}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-            >
-              Close
-            </button>
-          </div>
-        </FormModal>
-      )}
-
-      {modal && modal.mode === 'delete' && (
-        <FormModal title="Delete student" onClose={closeModal}>
-          <p className="text-sm text-slate-600">
-            Are you sure you want to delete{' '}
-            <span className="font-semibold text-[#142B4A]">{modal.student.name}</span>{' '}
-            ({modal.student.id})? This cannot be undone.
-          </p>
-          <div className="mt-6 flex justify-end gap-3">
-            <button
-              onClick={closeModal}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleDelete}
-              className="rounded-lg bg-rose-600 px-5 py-2 text-sm font-semibold text-white hover:bg-rose-700"
-            >
-              Delete
-            </button>
-          </div>
-        </FormModal>
-      )}
-
-      {modal && (modal.mode === 'add' || modal.mode === 'edit') && (
-        <FormModal
-          title={modal.mode === 'add' ? 'Add Student' : 'Edit Student'}
-          onClose={closeModal}
-        >
-          <form onSubmit={handleSave} className="space-y-4">
+    <div className="space-y-5">
+      {!selectedBatch ? (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-500">
-                Student name
-              </label>
-              <input
-                name="name"
-                value={form.name}
-                onChange={handleChange}
-                placeholder="e.g. Rahul Verma"
-                className={INPUT_CLASS}
-                required
-              />
+              <h2 className="text-base font-bold text-[#142B4A]">
+                Batch-wise Student Categorization
+              </h2>
+              <p className="text-xs text-slate-500">
+                Select a batch card to inspect enrolled students and their academic profiles.
+              </p>
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-500">
-                Course
-              </label>
-              <input
-                name="course"
-                value={form.course}
-                onChange={handleChange}
-                placeholder="e.g. Full Stack Development"
-                className={INPUT_CLASS}
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-500">
-                Branch
-              </label>
-              <input
-                name="branch"
-                value={form.branch}
-                onChange={handleChange}
-                placeholder="e.g. Pune Hinjawadi"
-                className={INPUT_CLASS}
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-500">
-                Status
-              </label>
-              <select
-                name="status"
-                value={form.status}
-                onChange={handleChange}
-                className={INPUT_CLASS}
+            <span className="rounded-xl bg-white border border-slate-200 px-3 py-1.5 text-xs font-semibold text-[#142B4A]">
+              {batchCards.length} Batches · {students.length} Students
+            </span>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {batchCards.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => {
+                  setSelectedBatch(b);
+                  setSearch('');
+                }}
+                className="group rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-xs transition-all hover:border-[#3478C8] hover:shadow-md space-y-3"
               >
-                {STATUS_OPTIONS.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex justify-end gap-3 pt-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#8EC5F5]/30 text-[#142B4A]">
+                      <BookOpen className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="text-[11px] font-semibold text-[#3478C8]">{b.id}</p>
+                      <h3 className="text-sm font-bold text-[#142B4A] group-hover:text-[#3478C8]">
+                        {b.name}
+                      </h3>
+                    </div>
+                  </div>
+                  <StatusPill status={b.status} />
+                </div>
+
+                <div className="text-xs text-slate-600">
+                  <p className="font-semibold text-[#142B4A]">{b.course}</p>
+                  <p className="text-slate-500">Branch: {b.branch}</p>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#F3F6FB] p-2.5 text-center text-xs">
+                  <div>
+                    <b className="text-[#142B4A]">{b.count}</b>
+                    <div className="text-[10px] text-slate-500">Students</div>
+                  </div>
+                  <div>
+                    <b className="text-[#3478C8]">{b.avgAtt}%</b>
+                    <div className="text-[10px] text-slate-500">Avg. Att.</div>
+                  </div>
+                  <div>
+                    <b className="text-emerald-700">{b.avgScore}%</b>
+                    <div className="text-[10px] text-slate-500">Avg. Score</div>
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+            <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={closeModal}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                onClick={() => setSelectedBatch(null)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-[#142B4A] hover:bg-[#F3F6FB]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                All Batches
+              </button>
+              <div>
+                <h3 className="text-sm font-bold text-[#142B4A]">{selectedBatch.name}</h3>
+                <p className="text-xs text-slate-500">
+                  {selectedBatch.course} · {selectedBatch.branch} · {batchStudents.length} students
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search student..."
+                  className="w-48 rounded-xl border border-slate-200 bg-[#F3F6FB] pl-8 pr-3 py-1.5 text-xs text-[#142B4A] outline-none focus:border-[#3478C8] focus:bg-white"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setAddOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#3478C8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#142B4A]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Student
+              </button>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {batchStudents.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSelectedStudent(s)}
+                className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-xs transition-all hover:border-[#3478C8] hover:shadow-md space-y-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#142B4A] text-xs font-bold text-white">
+                      {s.name.split(' ').map((p) => p[0]).join('').slice(0, 2)}
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-bold text-[#142B4A]">{s.name}</h4>
+                      <p className="text-xs text-slate-500">{s.id}</p>
+                    </div>
+                  </div>
+                  <StatusPill status={s.status} />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F3F6FB] p-2.5 text-center text-xs">
+                  <div>
+                    <b className="text-[#3478C8]">{s.attendance}%</b>
+                    <div className="text-[10px] text-slate-500">Attendance</div>
+                  </div>
+                  <div>
+                    <b className="text-emerald-700">{s.score}%</b>
+                    <div className="text-[10px] text-slate-500">Academic Score</div>
+                  </div>
+                </div>
+              </button>
+            ))}
+
+            {batchStudents.length === 0 && (
+              <div className="col-span-full rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+                No students found in {selectedBatch.name}.
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* Individual Student Profile Modal */}
+      {selectedStudent && (
+        <FormModal title="Student Academic Profile" onClose={() => setSelectedStudent(null)}>
+          <div className="space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#142B4A] text-sm font-bold text-white">
+                  {selectedStudent.name.split(' ').map((p) => p[0]).join('').slice(0, 2)}
+                </div>
+                <div>
+                  <h4 className="text-base font-bold text-[#142B4A]">{selectedStudent.name}</h4>
+                  <p className="text-slate-500">
+                    {selectedStudent.id} · {selectedStudent.email}
+                  </p>
+                </div>
+              </div>
+              <StatusPill status={selectedStudent.status} />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl bg-[#F3F6FB] p-3">
+                <p className="flex items-center gap-1 text-slate-500">
+                  <GraduationCap className="h-3.5 w-3.5 text-[#3478C8]" /> Course
+                </p>
+                <p className="mt-1 font-bold text-[#142B4A]">{selectedStudent.course}</p>
+              </div>
+              <div className="rounded-xl bg-[#F3F6FB] p-3">
+                <p className="flex items-center gap-1 text-slate-500">
+                  <Users className="h-3.5 w-3.5 text-[#3478C8]" /> Batch &amp; Branch
+                </p>
+                <p className="mt-1 font-bold text-[#142B4A]">
+                  {selectedStudent.batch} · {selectedStudent.branch}
+                </p>
+              </div>
+              <div className="rounded-xl bg-[#F3F6FB] p-3">
+                <p className="text-slate-500">Attendance</p>
+                <p className="mt-1 text-lg font-bold text-[#3478C8]">
+                  {selectedStudent.attendance}%
+                </p>
+              </div>
+              <div className="rounded-xl bg-[#F3F6FB] p-3">
+                <p className="text-slate-500">Academic Score</p>
+                <p className="mt-1 text-lg font-bold text-emerald-700">
+                  {selectedStudent.score}%
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setSelectedStudent(null)}
+                className="rounded-xl bg-[#142B4A] px-4 py-2 font-semibold text-white"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </FormModal>
+      )}
+
+      {addOpen && (
+        <FormModal title={`Add Student to ${selectedBatch?.name}`} onClose={() => setAddOpen(false)}>
+          <form onSubmit={handleAddStudent} className="space-y-3 text-xs">
+            <div>
+              <label className="mb-1 block font-semibold text-[#142B4A]">Student Name *</label>
+              <input
+                type="text"
+                required
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#142B4A]"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-semibold text-[#142B4A]">Email</label>
+              <input
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#142B4A]"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setAddOpen(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-600"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                className="rounded-xl bg-[#3478C8] px-4 py-2 font-semibold text-white"
               >
-                {modal.mode === 'add' ? 'Add Student' : 'Save Changes'}
+                Save Student
               </button>
             </div>
           </form>

@@ -13,12 +13,12 @@ import TimelineTab from "./performance/TimelineTab";
 import {
   getAcademicPerformance,
   getPerformanceTrend,
-  getTechnicalSkills,
-  getSoftSkills,
   getSkillPassport,
   getPerformanceReports,
   getProgressTimeline,
 } from "../services/performanceService";
+import { computeArenaSkillSync } from "../services/codingChallengeService";
+import { ERP_SYNC_EVENT } from "../../../utils/erpSyncStore";
 import { useStudent } from "../context/StudentContext";
 import { average } from "../utils/performanceHelpers";
 
@@ -40,6 +40,7 @@ export default function PerformanceTracking() {
   const [trend, setTrend] = useState([]);
   const [tech, setTech] = useState([]);
   const [soft, setSoft] = useState([]);
+  const [arenaSummary, setArenaSummary] = useState(null);
   const [passport, setPassport] = useState([]);
   const [reports, setReports] = useState([]);
   const [events, setEvents] = useState([]);
@@ -48,31 +49,41 @@ export default function PerformanceTracking() {
 
   useEffect(() => {
     let active = true;
+    const refreshArenaSkills = () => {
+      const synced = computeArenaSkillSync(student?.id);
+      if (!active) return;
+      setTech(synced.technicalSkills);
+      setSoft(synced.softSkills);
+      setArenaSummary(synced.summary);
+    };
+
     Promise.all([
       getAcademicPerformance(),
       getPerformanceTrend(),
-      getTechnicalSkills(),
-      getSoftSkills(),
       getSkillPassport(),
       getPerformanceReports(),
       getProgressTimeline(),
     ])
-      .then(([a, t, ts, ss, sp, rp, tl]) => {
+      .then(([a, t, sp, rp, tl]) => {
         if (!active) return;
         setAcademic(a);
         setTrend(t);
-        setTech(ts);
-        setSoft(ss);
         setPassport(sp);
         setReports(rp);
         setEvents(tl);
+        refreshArenaSkills();
         setLoaded(true);
       })
       .catch((err) => active && setError(err.message));
+
+    window.addEventListener(ERP_SYNC_EVENT, refreshArenaSkills);
+    window.addEventListener("storage", refreshArenaSkills);
     return () => {
       active = false;
+      window.removeEventListener(ERP_SYNC_EVENT, refreshArenaSkills);
+      window.removeEventListener("storage", refreshArenaSkills);
     };
-  }, []);
+  }, [student?.id]);
 
   if (error)
     return (
@@ -155,16 +166,14 @@ export default function PerformanceTracking() {
         <SkillsTab
           kind="technical"
           skills={tech}
-          setSkills={setTech}
-          notify={setToast}
+          arenaSummary={arenaSummary}
         />
       )}
       {tab === "soft" && (
         <SkillsTab
           kind="soft"
           skills={soft}
-          setSkills={setSoft}
-          notify={setToast}
+          arenaSummary={arenaSummary}
         />
       )}
       {tab === "passport" && (

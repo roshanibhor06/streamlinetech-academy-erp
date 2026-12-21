@@ -1,15 +1,20 @@
-﻿import { useEffect, useState } from 'react';
-import { ArrowLeft, MapPin } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { MapPin } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import Topbar from '../../components/layout/Topbar';
-import BranchModulePicker from './components/BranchModulePicker';
 import CoursesPage from './pages/CoursesPage';
+import AdmissionsPage from './pages/AdmissionsPage';
 import DashboardPage from './pages/DashboardPage';
 import UsersRolesPage from './pages/UsersRolesPage';
 import ApprovalsPage from './pages/ApprovalsPage';
 import BranchOperationsPage from './pages/BranchOperationsPage';
 import AcademicsPage from './pages/AcademicsPage';
 import FinancePage from './pages/FinancePage';
+import IndustryPlacementsPage from './pages/IndustryPlacementsPage';
+import StudentIntelligencePage from './pages/StudentIntelligencePage';
+import CommunicationPage from './pages/CommunicationPage';
+import ReportsBIPage from './pages/ReportsBIPage';
+import AuditPage from './pages/AuditPage';
 import OperationsPage from './pages/OperationsPage';
 import { getBranches } from './api/superAdminApi';
 import Footer from '../../components/layout/Footer';
@@ -21,7 +26,8 @@ export default function SuperAdminApp({ user, onLogout, onUpdateTwoFactor }) {
   const [branches, setBranches] = useState([]);
   const [branchesLoading, setBranchesLoading] = useState(true);
   const [branchesError, setBranchesError] = useState('');
-  const [selectedBranch, setSelectedBranch] = useState(null);
+  const [selectedBranchKey, setSelectedBranchKey] = useState('all');
+
   const active = SUPER_ADMIN_NAV.find((item) => item.id === activeModule);
 
   useEffect(() => {
@@ -35,18 +41,40 @@ export default function SuperAdminApp({ user, onLogout, onUpdateTwoFactor }) {
     };
   }, []);
 
-  const selectModule = (moduleId) => {
-    setActiveModule(moduleId);
-    setSelectedBranch(null);
-  };
+  const selectedBranch =
+    selectedBranchKey === 'all'
+      ? null
+      : branches.find((b) => String(b.id) === String(selectedBranchKey)) || null;
 
   const selectedBranchId = selectedBranch ? Number(selectedBranch.id) : null;
+  const selectedBranchName = selectedBranch ? selectedBranch.name : 'All Branches';
+
+  const branchDropdown = (
+    <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-[#F3F6FB] px-2.5 py-1.5">
+      <MapPin className="h-3.5 w-3.5 text-[#3478C8]" />
+      <select
+        id="admin-branch-filter"
+        aria-label="Select branch"
+        value={selectedBranchKey}
+        onChange={(e) => setSelectedBranchKey(e.target.value)}
+        disabled={branchesLoading}
+        className="bg-transparent text-xs font-semibold text-[#142B4A] outline-none cursor-pointer"
+      >
+        <option value="all">All Branches</option>
+        {branches.map((b) => (
+          <option key={b.id} value={String(b.id)}>
+            {b.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
 
   return (
     <div className="flex min-h-screen bg-[#F3F6FB] text-[#142B4A]">
       <Sidebar
         activeModule={activeModule}
-        onSelectModule={selectModule}
+        onSelectModule={setActiveModule}
         currentRole="Super Admin"
         loggedInUser={user}
         onLogout={onLogout}
@@ -62,69 +90,82 @@ export default function SuperAdminApp({ user, onLogout, onUpdateTwoFactor }) {
           loggedInUser={user}
           onUpdateTwoFactor={onUpdateTwoFactor}
           onOpenMobileSidebar={() => setMobileOpen(true)}
+          rightSlot={branchDropdown}
         />
+
         <main className="flex-1 p-4 sm:p-6">
-          {!selectedBranch ? (
-            <BranchModulePicker
-              moduleTitle={active?.label || 'Dashboard'}
-              branches={branches}
-              loading={branchesLoading}
-              error={branchesError}
-              onSelect={setSelectedBranch}
+          {branchesError && (
+            <p className="mb-4 text-sm font-medium text-rose-600">{branchesError}</p>
+          )}
+
+          {activeModule === 'dashboard' ? (
+            <DashboardPage
+              key={`${activeModule}-${selectedBranchKey}`}
+              user={user}
+              onNavigate={setActiveModule}
+              branchId={selectedBranchId}
+              branchName={selectedBranch ? selectedBranchName : null}
+            />
+          ) : activeModule === 'users-roles' ? (
+            <UsersRolesPage key={`${activeModule}-${selectedBranchKey}`} branchId={selectedBranchId} />
+          ) : activeModule === 'approvals' ? (
+            <ApprovalsPage key={`${activeModule}-${selectedBranchKey}`} branchId={selectedBranchId} />
+          ) : activeModule === 'branch-operations' ? (
+            <BranchOperationsPage key={`${activeModule}-${selectedBranchKey}`} branchId={selectedBranchId} />
+          ) : activeModule === 'academics' ? (
+            <AcademicsPage key={`${activeModule}-${selectedBranchKey}`} branchId={selectedBranchId} />
+          ) : activeModule === 'admissions' ? (
+            <AdmissionsPage
+              key={`${activeModule}-${selectedBranchKey}`}
+              branchId={selectedBranchId}
+              branchName={selectedBranchName}
+            />
+          ) : activeModule === 'courses' ? (
+            <CoursesPage
+              key={`${activeModule}-${selectedBranchKey}`}
+              branchId={selectedBranchId}
+              branchName={selectedBranchName}
+            />
+          ) : activeModule === 'finance' ? (
+            <FinancePage
+              key={`${activeModule}-${selectedBranchKey}`}
+              branchId={selectedBranchId}
+              branchName={selectedBranchName}
+            />
+          ) : activeModule === 'industry' ? (
+            <IndustryPlacementsPage
+              key={`${activeModule}-${selectedBranchKey}`}
+              branchName={selectedBranchName}
+            />
+          ) : activeModule === 'student-intelligence' ? (
+            <StudentIntelligencePage
+              key={`${activeModule}-${selectedBranchKey}`}
+              branchId={selectedBranchId}
+              branchName={selectedBranchName}
+            />
+          ) : activeModule === 'communication' ? (
+            <CommunicationPage
+              key={`${activeModule}-${selectedBranchKey}`}
+              branchName={selectedBranchName}
+            />
+          ) : activeModule === 'reports' ? (
+            <ReportsBIPage
+              key={`${activeModule}-${selectedBranchKey}`}
+              branchId={selectedBranchId}
+              branchName={selectedBranchName}
+            />
+          ) : activeModule === 'audit' ? (
+            <AuditPage
+              key={`${activeModule}-${selectedBranchKey}`}
+              branchName={selectedBranchName}
             />
           ) : (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[#142B4A]">
-                  <MapPin className="h-4 w-4 text-[#3478C8]" />
-                  {selectedBranch.name}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedBranch(null)}
-                  className="inline-flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-sm font-semibold text-[#142B4A] hover:bg-[#F3F6FB]"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  Change branch
-                </button>
-              </div>
-              {activeModule === 'dashboard' ? (
-                <DashboardPage
-                  key={`${activeModule}-${selectedBranchId}`}
-                  user={user}
-                  onNavigate={selectModule}
-                  branchId={selectedBranchId}
-                  branchName={selectedBranch.name}
-                />
-              ) : activeModule === 'users-roles' ? (
-                <UsersRolesPage key={`${activeModule}-${selectedBranchId}`} branchId={selectedBranchId} />
-              ) : activeModule === 'approvals' ? (
-                <ApprovalsPage key={`${activeModule}-${selectedBranchId}`} branchId={selectedBranchId} />
-              ) : activeModule === 'branch-operations' ? (
-                <BranchOperationsPage key={`${activeModule}-${selectedBranchId}`} branchId={selectedBranchId} />
-              ) : activeModule === 'academics' ? (
-                <AcademicsPage key={`${activeModule}-${selectedBranchId}`} branchId={selectedBranchId} />
-              ) : activeModule === 'courses' ? (
-                <CoursesPage
-                  key={`${activeModule}-${selectedBranchId}`}
-                  branchId={selectedBranchId}
-                  branchName={selectedBranch.name}
-                />
-              ) : activeModule === 'finance' ? (
-                <FinancePage
-                  key={`${activeModule}-${selectedBranchId}`}
-                  branchId={selectedBranchId}
-                  branchName={selectedBranch.name}
-                />
-              ) : (
-                <OperationsPage
-                  key={`${activeModule}-${selectedBranchId}`}
-                  moduleId={activeModule}
-                  branchId={selectedBranchId}
-                  branchName={selectedBranch.name}
-                />
-              )}
-            </div>
+            <OperationsPage
+              key={`${activeModule}-${selectedBranchKey}`}
+              moduleId={activeModule}
+              branchId={selectedBranchId}
+              branchName={selectedBranchName}
+            />
           )}
         </main>
         <Footer />

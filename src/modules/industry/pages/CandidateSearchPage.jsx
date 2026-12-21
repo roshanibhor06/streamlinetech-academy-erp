@@ -103,16 +103,16 @@ export default function CandidateSearchPage({ embedded = false }) {
       )}
 
       {/* Clean Search & Filter Bar */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs space-y-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative flex-1 min-w-52">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-36">
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
             <input
               type="text"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
-              placeholder="Search name, ID or skill..."
-              className="w-full rounded-xl border border-slate-200 bg-[#F3F6FB] py-2 pl-9 pr-3 text-xs text-[#142B4A] outline-none focus:border-[#3478C8] focus:bg-white"
+              placeholder="Search name, ID, skill..."
+              className="w-full rounded-xl border border-slate-200 bg-[#F3F6FB] py-2 pl-8 pr-3 text-xs text-[#142B4A] outline-none focus:border-[#3478C8] focus:bg-white"
             />
           </div>
 

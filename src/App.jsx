@@ -22,6 +22,7 @@ import {
 } from "./data/mockData";
 import { APPROVALS_SEED } from "./modules/super-admin/data/approvalsMock";
 import {
+  ERP_USERS_EVENT,
   loadGovernanceState,
   saveGovernanceState,
 } from "./modules/super-admin/api/superAdminApi";
@@ -55,16 +56,17 @@ import TrainerPortalView from "./components/modules/TrainerPortalView";
 import IndustryModule from "./modules/industry/IndustryModule";
 import TrainerDashboard from "./trainer/pages/Dashboard";
 import TrainerStudents from "./trainer/pages/Students";
-import TrainerCoursesBatches from "./trainer/pages/CoursesBatches";
 import TrainerAttendance from "./trainer/pages/Attendance";
 import TrainerLessons from "./trainer/pages/Lessons";
 import TrainerAssignments from "./trainer/pages/Assignments";
+import TrainerProjects from "./trainer/pages/TrainerProjects";
+import TrainerInternships from "./trainer/pages/TrainerInternships";
 import TrainerExtraPage, { isTrainerExtraId } from "./trainer/TrainerExtraPages";
 
 function getDefaultModuleForRole(role) {
   if (role === "Branch Owner") return "bo-dashboard";
   if (role === "Student") return "student-dashboard";
-  if (role === "Trainer / Mentor") return "trainer-payroll";
+  if (role === "Trainer / Mentor") return "trainer-dashboard";
   if (role === "Industry / Company") return "industry-dashboard";
   return "dashboard";
 }
@@ -240,6 +242,16 @@ export default function App() {
   };
 
   // Auth Handlers
+  useEffect(() => {
+    const syncUsers = () => setRegisteredUsers(loadInitialUsers());
+    window.addEventListener(ERP_USERS_EVENT, syncUsers);
+    window.addEventListener("storage", syncUsers);
+    return () => {
+      window.removeEventListener(ERP_USERS_EVENT, syncUsers);
+      window.removeEventListener("storage", syncUsers);
+    };
+  }, []);
+
   const persistUsers = (nextUsers) => {
     try {
       localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(nextUsers));
@@ -1120,27 +1132,29 @@ export default function App() {
           </div>
         )}
 
-        {/* Accountant Branch Filter Bar (Database / Assigned Branches + All Branches) */}
+        {/* Accountant Branch Filter Bar */}
         {currentRole === "Accountant" && (
-          <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/80 px-4 py-2.5 sm:px-6">
+          <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2 sm:px-6">
             <div className="flex items-center gap-2 text-xs text-slate-600">
-              <MapPin className="h-4 w-4 text-[#3478C8]" />
-              <span className="font-semibold text-[#142B4A]">Assigned Branches Scope:</span>
+              <MapPin className="h-3.5 w-3.5 text-[#3478C8]" />
               <span>
-                {selectedBranch === "All Branches"
-                  ? `Combined (${accountantAssignedBranches.join(", ")})`
-                  : selectedBranch}
+                Branch:{" "}
+                <strong className="text-[#142B4A]">
+                  {selectedBranch === "All Branches"
+                    ? `All (${accountantAssignedBranches.join(", ")})`
+                    : selectedBranch}
+                </strong>
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <label htmlFor="accountant-branch-filter" className="text-xs font-semibold text-[#142B4A]">
-                Branch Filter:
+              <label htmlFor="accountant-branch-filter" className="text-xs font-medium text-slate-500">
+                Switch branch
               </label>
               <select
                 id="accountant-branch-filter"
                 value={selectedBranch}
                 onChange={(e) => setSelectedBranch(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-[#F3F6FB] px-3 py-1.5 text-xs font-semibold text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
+                className="rounded-lg border border-slate-200 bg-[#F3F6FB] px-2.5 py-1 text-xs font-semibold text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
               >
                 <option value="All Branches">All Branches</option>
                 {accountantAssignedBranches.map((branchName) => (
@@ -1165,15 +1179,17 @@ export default function App() {
               <TrainerDashboard />
             ) : activeModule === "trainer-students" ? (
               <TrainerStudents />
-                          ) : activeModule === 'trainer-courses' ? (
-              <TrainerCoursesBatches />
-                          ) : activeModule === 'trainer-attendance' ? (
+            ) : activeModule === "trainer-attendance" ? (
               <TrainerAttendance />
-                          ) : activeModule === 'trainer-lessons' ? (
+            ) : activeModule === "trainer-lessons" ? (
               <TrainerLessons />
-                          ) : activeModule === 'trainer-assignments' ? (
+            ) : activeModule === "trainer-assignments" ? (
               <TrainerAssignments />
-                          ) : isTrainerExtraId(activeModule) ? (
+            ) : activeModule === "trainer-projects" ? (
+              <TrainerProjects />
+            ) : activeModule === "trainer-internships" ? (
+              <TrainerInternships />
+            ) : isTrainerExtraId(activeModule) ? (
               <TrainerExtraPage id={activeModule} />
             ) : (
               <TrainerPortalView

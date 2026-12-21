@@ -12,17 +12,18 @@ import CertificatesTab from "./communication/CertificatesTab";
 import ReportsTab from "./communication/ReportsTab";
 
 import {
-  getNotifications,
-  markAllNotificationsRead,
-  getAnnouncements,
-  getStudentQueries,
-  submitQuery,
   getCertificates,
   getDownloadableReports,
 } from "../services/communicationService";
+import {
+  ERP_SYNC_EVENT,
+  getNotificationsForRole,
+  loadErpSyncState,
+  markAllErpNotificationsRead,
+  submitSyncedStudentQuery,
+} from "../../../utils/erpSyncStore";
 import { queryCategories } from "../data/mockData";
 import { useStudent } from "../context/StudentContext";
-import { todayISO } from "../utils/projectHelpers";
 
 const TABS = [
   { id: "notifications", label: "Notifications", icon: "bi-bell" },
@@ -52,32 +53,37 @@ export default function CommunicationDocuments() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      getNotifications(),
-      getAnnouncements(),
-      getStudentQueries(),
-      getCertificates(),
-      getDownloadableReports(),
-    ])
-      .then(([n, a, q, c, r]) => {
+    const syncComm = () => {
+      if (!active) return;
+      const sync = loadErpSyncState();
+      setNotifications(getNotificationsForRole("Student"));
+      setAnnouncements(sync.announcements);
+      setQueries(sync.studentQueries);
+    };
+
+    Promise.all([getCertificates(), getDownloadableReports()])
+      .then(([c, r]) => {
         if (!active) return;
-        setNotifications(n);
-        setAnnouncements(a);
-        setQueries(q);
+        syncComm();
         setCertificates(c);
         setReports(r);
         setLoaded(true);
       })
       .catch((err) => active && setError(err.message));
+
+    window.addEventListener(ERP_SYNC_EVENT, syncComm);
+    window.addEventListener("storage", syncComm);
     return () => {
       active = false;
+      window.removeEventListener(ERP_SYNC_EVENT, syncComm);
+      window.removeEventListener("storage", syncComm);
     };
   }, []);
 
   const handleMarkAll = async () => {
     try {
-      await markAllNotificationsRead();
-      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+      markAllErpNotificationsRead("Student");
+      setNotifications(getNotificationsForRole("Student"));
       setToast("All notifications marked as read");
     } catch (err) {
       setToast(`Action failed: ${err.message}`);
@@ -86,19 +92,14 @@ export default function CommunicationDocuments() {
 
   const handleSubmitQuery = async (data) => {
     try {
-      await submitQuery(data);
-      setQueries((prev) => [
-        {
-          id: `qr${Date.now()}`,
-          ...data,
-          status: "Open",
-          submittedOn: todayISO(),
-          response: "",
-          respondedBy: "",
-        },
-        ...prev,
-      ]);
-      setToast("Query submitted. The academy will reply here.");
+      submitSyncedStudentQuery({
+        ...data,
+        studentId: student?.id || "STL-2026-0142",
+        studentName: student?.fullName || "Rohan Deshmukh",
+        branch: student?.city || "Pune",
+      });
+      setQueries(loadErpSyncState().studentQueries);
+      setToast("Query submitted to Admin. Replies will appear here.");
       return true;
     } catch (err) {
       setToast(`Could not submit: ${err.message}`);

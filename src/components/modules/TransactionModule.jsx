@@ -91,16 +91,16 @@ export default function TransactionModule({
       )}
 
       {/* Search & Filter Toolbar */}
-      <div className="rounded-2xl bg-white p-4 shadow-sm border border-slate-200/80">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative flex-1 min-w-[240px]">
+      <div className="rounded-xl bg-white p-3 border border-slate-200">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="relative flex-1 min-w-[160px]">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by Transaction ID, Party Name, or Reference ID..."
-              className="w-full rounded-xl border border-slate-200 bg-[#F3F6FB] py-2 pl-9 pr-4 text-sm text-[#142B4A] focus:border-[#3478C8] focus:bg-white focus:outline-none"
+              placeholder="Search ID, party, or reference..."
+              className="w-full rounded-lg border border-slate-200 bg-[#F3F6FB] py-2 pl-9 pr-3 text-xs text-[#142B4A] focus:border-[#3478C8] focus:bg-white focus:outline-none"
             />
           </div>
 
