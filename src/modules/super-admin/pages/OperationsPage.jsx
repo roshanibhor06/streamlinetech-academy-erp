@@ -449,40 +449,44 @@ export default function OperationsPage({ moduleId, branchId, branchName }) {
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {config.tabs.map((name) => (
-          <button
-            key={name}
-            type="button"
-            onClick={() => changeTab(name)}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold ${
-              tab === name ? 'bg-[#142B4A] text-white' : 'border border-[#E2E8F0] bg-white text-[#142B4A]'
-            }`}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex w-fit max-w-full flex-wrap items-center gap-2 rounded-2xl border border-[#E2E8F0] bg-white p-3 shadow-sm">
-        <div className="relative w-[260px] max-w-full flex-none">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={`Search ${tab.toLowerCase()}`}
-            className="w-full rounded-xl border border-[#E2E8F0] py-2.5 pl-9 pr-3 text-sm text-[#142B4A] outline-none focus:border-[#3478C8]"
-          />
-        </div>
-        {statusColumnIndex >= 0 && <select
-          value={statusFilter}
-          onChange={(event) => setStatusFilter(event.target.value)}
-          className="w-[150px] max-w-full flex-none rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#142B4A] outline-none focus:border-[#3478C8]"
-        >
-          {statusOptions.map((status) => (
-            <option key={status} value={status}>{status === 'All' ? 'All status' : status}</option>
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap gap-2">
+          {config.tabs.map((name) => (
+            <button
+              key={name}
+              type="button"
+              onClick={() => changeTab(name)}
+              className={`rounded-xl px-4 py-2 text-xs font-semibold ${
+                tab === name ? 'bg-[#142B4A] text-white' : 'border border-[#E2E8F0] bg-white text-[#142B4A]'
+              }`}
+            >
+              {name}
+            </button>
           ))}
-        </select>}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-56 max-w-full">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={`Search ${tab.toLowerCase()}...`}
+              className="w-full rounded-xl border border-[#E2E8F0] bg-white py-2 pl-8 pr-3 text-xs text-[#142B4A] outline-none focus:border-[#3478C8]"
+            />
+          </div>
+          {statusColumnIndex >= 0 && (
+            <select
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-medium text-[#142B4A] outline-none focus:border-[#3478C8]"
+            >
+              {statusOptions.map((status) => (
+                <option key={status} value={status}>{status === 'All' ? 'All status' : status}</option>
+              ))}
+            </select>
+          )}
+        </div>
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-[#E2E8F0] bg-white shadow-sm">

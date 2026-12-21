@@ -1,11 +1,14 @@
-import { USERS_SEED } from '../data/usersMock';
+import { BRANCHES, USERS_SEED } from '../data/usersMock';
 import { OVERVIEW_SEED } from '../data/overviewMock';
 import { APPROVALS_SEED } from '../data/approvalsMock';
 import { BRANCH_DETAILS_SEED } from '../data/branchesMock';
+import { INITIAL_USERS } from '../../../data/mockData';
 import { apiRequest, getAuthToken } from '../../../utils/apiClient';
 
 const GOV_STORAGE_KEY = 'erp_governance_state_v1';
 const USERS_STORAGE_KEY = 'erp_super_admin_users_v1';
+const REGISTERED_USERS_KEY = 'erp_registered_users_v1';
+export const ERP_USERS_EVENT = 'erp:users-updated';
 
 export function loadGovernanceState() {
   try {
@@ -28,12 +31,25 @@ export function saveGovernanceState(state) {
 const wait = (ms = 180) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /* ---------------- Users ---------------- */
+function normalizeUsername(username, email = '') {
+  const raw = String(username || '').trim().replace(/^@+/, '').toLowerCase();
+  if (raw) return raw;
+  return String(email || '').split('@')[0].trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+}
+
+function resolveBranchLabel(branchId) {
+  if (branchId == null || branchId === '') return 'All Branches';
+  return BRANCHES.find((b) => Number(b.id) === Number(branchId))?.name || 'Pune';
+}
+
 function loadUsers() {
   try {
     const stored = localStorage.getItem(USERS_STORAGE_KEY);
-    if (!stored) return [...USERS_SEED];
+    if (!stored) return USERS_SEED.map((u) => ({ ...u, username: normalizeUsername(u.username, u.email) }));
     const parsed = JSON.parse(stored);
-    return Array.isArray(parsed) ? parsed : [...USERS_SEED];
+    return Array.isArray(parsed)
+      ? parsed.map((u) => ({ ...u, username: normalizeUsername(u.username, u.email) }))
+      : [...USERS_SEED];
   } catch {
     return [...USERS_SEED];
   }
@@ -47,6 +63,53 @@ function persistUsers(nextUsers) {
   }
 }
 
+function syncUserToAuthStore(userRecord, previousEmail = '') {
+  try {
+    const raw = localStorage.getItem(REGISTERED_USERS_KEY);
+    const baseList = raw ? JSON.parse(raw) : INITIAL_USERS;
+    const currentList = Array.isArray(baseList) ? [...baseList] : [...INITIAL_USERS];
+    const targetEmail = (previousEmail || userRecord.email).toLowerCase();
+    const idx = currentList.findIndex((u) => u.email?.toLowerCase() === targetEmail);
+
+    const authPatch = {
+      name: userRecord.name,
+      username: userRecord.username,
+      email: userRecord.email,
+      role: userRecord.role,
+      branch:
+        userRecord.role === 'Super Admin' || userRecord.role === 'Accountant' || userRecord.branch_id == null
+          ? 'All Branches'
+          : resolveBranchLabel(userRecord.branch_id),
+      status: userRecord.status || 'Active',
+      provider: 'Email',
+    };
+
+    if (userRecord.password) {
+      authPatch.password = userRecord.password;
+    }
+    if (typeof userRecord.twoFactorEnabled === 'boolean') {
+      authPatch.twoFactorEnabled = userRecord.twoFactorEnabled;
+      authPatch.twoFactorMethod = userRecord.twoFactorMethod || 'Email OTP';
+    }
+
+    if (idx >= 0) {
+      currentList[idx] = { ...currentList[idx], ...authPatch };
+    } else {
+      currentList.push({
+        id: `USR-${Date.now().toString().slice(-4)}`,
+        twoFactorEnabled: false,
+        twoFactorMethod: 'Email OTP',
+        ...authPatch,
+      });
+    }
+
+    localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(currentList));
+    window.dispatchEvent(new CustomEvent(ERP_USERS_EVENT));
+  } catch {
+    // Ignore auth sync storage quota issues
+  }
+}
+
 let users = loadUsers();
 
 export async function getUsers() {
@@ -57,38 +120,104 @@ export async function getUsers() {
 
 export async function createUser(payload) {
   await wait();
+  users = loadUsers();
   const email = payload.email.trim().toLowerCase();
+  const username = normalizeUsername(payload.username, email);
+  if (!username || username.length < 3 || !/^[a-z0-9._-]+$/.test(username)) {
+    throw new Error('Username must be at least 3 characters (letters, numbers, dot, underscore, hyphen).');
+  }
+  if (!payload.password || String(payload.password).length < 6) {
+    throw new Error('Password must be at least 6 characters.');
+  }
   if (users.some((u) => u.email.toLowerCase() === email)) {
     throw new Error('A user with this email already exists.');
   }
+  if (users.some((u) => normalizeUsername(u.username, u.email) === username)) {
+    throw new Error('This username is already taken.');
+  }
+
   const nextId = users.reduce((max, u) => Math.max(max, u.id), 0) + 1;
-  const user = { ...payload, email, name: payload.name.trim(), id: nextId };
+  const user = {
+    id: nextId,
+    name: payload.name.trim(),
+    username,
+    email,
+    role: payload.role,
+    branch_id: payload.branch_id ?? null,
+    status: payload.status || 'Active',
+    hasPassword: true,
+    twoFactorEnabled: Boolean(payload.twoFactorEnabled),
+  };
   const nextUsers = [user, ...users];
   persistUsers(nextUsers);
   users = nextUsers;
+
+  syncUserToAuthStore({
+    ...user,
+    password: String(payload.password),
+  });
+
   return { ...user };
 }
 
 export async function updateUser(id, payload) {
   await wait();
+  users = loadUsers();
+  const existing = users.find((u) => u.id === id);
   const email = payload.email.trim().toLowerCase();
+  const username = normalizeUsername(payload.username, email);
+  if (!username || username.length < 3 || !/^[a-z0-9._-]+$/.test(username)) {
+    throw new Error('Username must be at least 3 characters (letters, numbers, dot, underscore, hyphen).');
+  }
+  if (payload.password && String(payload.password).length < 6) {
+    throw new Error('New password must be at least 6 characters.');
+  }
   if (users.some((u) => u.id !== id && u.email.toLowerCase() === email)) {
     throw new Error('A user with this email already exists.');
   }
+  if (users.some((u) => u.id !== id && normalizeUsername(u.username, u.email) === username)) {
+    throw new Error('This username is already taken.');
+  }
+
   const nextUsers = users.map((u) =>
-    u.id === id ? { ...u, ...payload, email, name: payload.name.trim(), id } : u
+    u.id === id
+      ? {
+          ...u,
+          name: payload.name.trim(),
+          username,
+          email,
+          role: payload.role,
+          branch_id: payload.branch_id ?? null,
+          status: payload.status || u.status,
+          hasPassword: u.hasPassword || Boolean(payload.password),
+        }
+      : u
   );
   persistUsers(nextUsers);
   users = nextUsers;
-  return users.find((u) => u.id === id);
+
+  const updated = users.find((u) => u.id === id);
+  syncUserToAuthStore(
+    {
+      ...updated,
+      ...(payload.password ? { password: String(payload.password) } : {}),
+    },
+    existing?.email || email
+  );
+  return updated;
 }
 
 export async function setUserStatus(id, status) {
   await wait(120);
+  users = loadUsers();
   const nextUsers = users.map((u) => (u.id === id ? { ...u, status } : u));
   persistUsers(nextUsers);
   users = nextUsers;
-  return users.find((u) => u.id === id);
+  const updated = users.find((u) => u.id === id);
+  if (updated) {
+    syncUserToAuthStore(updated);
+  }
+  return updated;
 }
 
 /* ---------------- Dashboard overview ---------------- */

@@ -16,6 +16,7 @@ import {
   enrolledBatches,
 } from "../data/courses.mock";
 import { currentStudent } from "../data/student.mock";
+import { emitErpSync } from "../../../utils/erpSyncStore";
 
 const SECTION_SOURCES = {
   coding: {
@@ -149,6 +150,7 @@ export function saveSectionSubmission(
       (entry.verdict === "Accepted" && !alreadySolved),
   };
   writeStorage(`${STORAGE_PREFIX}.status.${section}.${studentId}`, statuses);
+  emitErpSync();
   return { submissions: updatedList, nextStatus };
 }
 
@@ -754,5 +756,221 @@ export async function askCodingAssistant({
       ? `Try focusing on this step: ${fallbackHint}`
       : "Check the Input/Output format and test your function on the sample cases using Run Code.")
   );
+}
+
+export function computeArenaSkillSync(studentId = currentStudent.id) {
+  const readSection = (section) => {
+    const cfg = SECTION_SOURCES[section];
+    const savedStatuses = readStorage(
+      `${STORAGE_PREFIX}.status.${section}.${studentId}`,
+      {},
+    );
+    const submissions = getSavedSubmissionsBySection(section, studentId);
+    const challenges = cfg.data
+      .filter(isStudentVisibleChallenge)
+      .map((c) => ({
+        ...c,
+        status: savedStatuses[c.id]?.status || c.initialStatus || "Not Started",
+      }));
+    return { challenges, submissions };
+  };
+
+  const coding = readSection("coding");
+  const aptitude = readSection("aptitude");
+  const interview = readSection("interview");
+
+  const allChallenges = [
+    ...coding.challenges,
+    ...aptitude.challenges,
+    ...interview.challenges,
+  ];
+  const allSubmissions = [
+    ...coding.submissions,
+    ...aptitude.submissions,
+    ...interview.submissions,
+  ];
+
+  const isSolved = (c) => c.status === "Solved";
+  const hasAttempt = (c) => c.status === "Attempted" || isSolved(c);
+
+  const scoreFromPool = (pool, baseLevel) => {
+    if (pool.length === 0) return { level: baseLevel, solved: 0, total: 0 };
+    const solved = pool.filter(isSolved).length;
+    const attempted = pool.filter(hasAttempt).length;
+    const subBoost = allSubmissions.filter(
+      (s) =>
+        s.verdict === "Accepted" &&
+        pool.some((c) => c.id === s.challengeId),
+    ).length;
+    const pctSolved = Math.round((solved / pool.length) * 35);
+    const pctAttempt = Math.round((attempted / pool.length) * 10);
+    const level = Math.min(100, Math.max(baseLevel, baseLevel + pctSolved + pctAttempt + Math.min(10, subBoost * 2)));
+    return { level, solved, total: pool.length };
+  };
+
+  const techSpecs = [
+    {
+      id: 1,
+      name: "Python",
+      category: "Programming",
+      base: 58,
+      match: (c) =>
+        (c.languages || []).includes("Python") ||
+        (c.topic || "").includes("Python"),
+    },
+    {
+      id: 2,
+      name: "JavaScript & React",
+      category: "Frontend",
+      base: 56,
+      match: (c) =>
+        (c.languages || []).includes("JavaScript") ||
+        (c.topic || "").includes("JavaScript") ||
+        (c.topic || "").includes("React"),
+    },
+    {
+      id: 3,
+      name: "SQL & Databases",
+      category: "Database",
+      base: 54,
+      match: (c) =>
+        (c.languages || []).includes("SQL") ||
+        (c.topic || "").includes("SQL"),
+    },
+    {
+      id: 4,
+      name: "Data Structures & Algorithms",
+      category: "Programming",
+      base: 55,
+      match: (c) =>
+        [
+          "Loops & Conditionals",
+          "Strings",
+          "Arrays & Hashing",
+          "Stacks & Queues",
+          "Two Pointers",
+          "Recursion & DP",
+          "Graphs",
+          "Trees & Tries",
+        ].includes(c.topic),
+    },
+    {
+      id: 5,
+      name: "Backend & REST APIs",
+      category: "Backend",
+      base: 48,
+      match: (c) =>
+        (c.topic || "").includes("Backend") ||
+        (c.topic || "").includes("Stacks") ||
+        (c.topic || "").includes("Graphs"),
+    },
+    {
+      id: 6,
+      name: "Data Interpretation & Analytics",
+      category: "Data",
+      base: 50,
+      match: (c) =>
+        (c.topic || "").includes("Data Interpretation") ||
+        (c.topic || "").includes("SQL"),
+    },
+  ];
+
+  const softSpecs = [
+    {
+      id: 1,
+      name: "Problem Solving",
+      base: 58,
+      match: (c) =>
+        [
+          "Logical Reasoning",
+          "Quantitative Aptitude",
+          "Probability & Permutations",
+          "Arrays & Hashing",
+          "Two Pointers",
+        ].includes(c.topic),
+    },
+    {
+      id: 2,
+      name: "Communication",
+      base: 54,
+      match: (c) =>
+        [
+          "HR Introduction",
+          "Career & Motivation",
+          "HR Readiness",
+        ].includes(c.topic) || c.roundType === "HR",
+    },
+    {
+      id: 3,
+      name: "Teamwork",
+      base: 60,
+      match: (c) => (c.topic || "").includes("Teamwork"),
+    },
+    {
+      id: 4,
+      name: "Time Management",
+      base: 52,
+      match: (c) =>
+        (c.topic || "").includes("Time & Work") ||
+        aptitude.challenges.some((a) => a.id === c.id),
+    },
+    {
+      id: 5,
+      name: "Resilience & Leadership",
+      base: 52,
+      match: (c) =>
+        ["Self-Awareness", "Resilience & Growth"].includes(c.topic),
+    },
+  ];
+
+  const technicalSkills = techSpecs.map((spec) => {
+    const pool = allChallenges.filter(spec.match);
+    const stat = scoreFromPool(pool, spec.base);
+    return {
+      id: spec.id,
+      name: spec.name,
+      category: spec.category,
+      level: stat.level,
+      solvedCount: stat.solved,
+      totalCount: stat.total,
+      arenaSynced: true,
+    };
+  });
+
+  const softSkills = softSpecs.map((spec) => {
+    const pool = allChallenges.filter(spec.match);
+    const stat = scoreFromPool(pool, spec.base);
+    return {
+      id: spec.id,
+      name: spec.name,
+      level: stat.level,
+      solvedCount: stat.solved,
+      totalCount: stat.total,
+      arenaSynced: true,
+    };
+  });
+
+  const codingSolved = coding.challenges.filter(isSolved).length;
+  const aptitudeSolved = aptitude.challenges.filter(isSolved).length;
+  const interviewSolved = interview.challenges.filter(isSolved).length;
+  const totalPoints = allChallenges
+    .filter(isSolved)
+    .reduce((sum, c) => sum + Number(c.points || 0), 0);
+
+  return {
+    technicalSkills,
+    softSkills,
+    summary: {
+      codingSolved,
+      codingTotal: coding.challenges.length,
+      aptitudeSolved,
+      aptitudeTotal: aptitude.challenges.length,
+      interviewSolved,
+      interviewTotal: interview.challenges.length,
+      totalSolved: codingSolved + aptitudeSolved + interviewSolved,
+      totalChallenges: allChallenges.length,
+      totalPoints,
+    },
+  };
 }
 

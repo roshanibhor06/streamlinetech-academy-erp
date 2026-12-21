@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight } from 'lucide-react';
 import { getAcademics } from '../api/academicsApi';
 import { getBranches, getOverview } from '../api/superAdminApi';
 
@@ -93,88 +92,130 @@ export default function DashboardPage({ user, onNavigate, branchId, branchName }
         pendingApprovals: branchApprovals.length,
       };
   const kpiCards = [
-    { label: 'Total Students', value: kpis.students.toLocaleString('en-IN'), note: branchId == null ? '+12.5% this month' : `at ${branchName}` },
-    { label: 'Active Courses', value: kpis.activeCourses, note: branchId == null ? '+6 new courses' : 'in selected branch' },
-    { label: 'Active Trainers', value: kpis.trainers, note: branchId == null ? 'across all branches' : `at ${branchName}` },
-    { label: branchId == null ? 'Total Revenue' : 'Branch Revenue', value: lakh(kpis.revenue), note: branchId == null ? '+8.2% this month' : `for ${branchName}` },
-    { label: 'Branches', value: kpis.branches, note: branchId == null ? 'all active' : 'selected branch' },
-    { label: 'Pending Approvals', value: kpis.pendingApprovals, note: 'needs your attention' },
+    { label: 'Total Students', value: kpis.students.toLocaleString('en-IN'), note: branchId == null ? 'View student profiles' : `at ${branchName}`, navTo: 'student-intelligence' },
+    { label: 'Active Courses', value: kpis.activeCourses, note: `${kpis.trainers} trainers · ${kpis.branches} ${kpis.branches === 1 ? 'branch' : 'branches'}`, navTo: 'courses' },
+    { label: branchId == null ? 'Total Revenue' : 'Branch Revenue', value: lakh(kpis.revenue), note: branchId == null ? 'All branches combined' : `for ${branchName}`, navTo: 'finance' },
+    { label: 'Pending Approvals', value: kpis.pendingApprovals, note: kpis.pendingApprovals ? 'Needs your review' : 'All caught up', navTo: 'approvals' },
   ];
 
-  const maxRevenue = Math.max(...data.revenueByMonth.map((m) => m.amount));
+  const maxRevenue = Math.max(...data.revenueByMonth.map((m) => m.amount), 1);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Greeting */}
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-widest text-[#3478C8]">{today}</p>
-        <h2 className="mt-1 text-2xl font-bold text-[#142B4A]">
-          {getGreeting(now)}, {firstName}!
-        </h2>
-        <p className="text-sm text-slate-500">
-          {branchName ? `Here's what's happening at ${branchName} today.` : "Here's what's happening across all modules and branches today."}
-        </p>
-      </div>
-
-      {/* KPI cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {kpiCards.map((c) => (
-          <div key={c.label} className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm">
-            <p className="text-sm text-slate-500">{c.label}</p>
-            <p className="mt-1 text-3xl font-bold text-[#142B4A]">{c.value}</p>
-            <p className="mt-1 text-xs font-medium text-emerald-600">{c.note}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* Module summaries */}
-      <div>
-        <h3 className="mb-3 text-lg font-semibold text-[#142B4A]">
-          {branchId == null ? 'Module overview' : 'Organization-wide module shortcuts'}
-        </h3>
-        {branchId != null && (
-          <p className="mb-3 text-xs text-slate-400">The module figures below are network-wide summaries, not branch-specific totals.</p>
-        )}
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {data.modules.map((m) => (
-            <div key={m.id} className="flex flex-col rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm">
-              <h4 className="text-base font-bold text-[#142B4A]">{m.title}</h4>
-              <div className="mt-3 grid flex-1 grid-cols-2 gap-3">
-                {m.stats.map((s) => (
-                  <div key={s.label} className="rounded-xl bg-[#F3F6FB] p-3">
-                    <p className="text-[11px] text-slate-500">{s.label}</p>
-                    <p className="mt-0.5 text-lg font-bold text-[#142B4A]">{s.value}</p>
-                  </div>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate?.(m.navTo)}
-                className="mt-4 flex items-center gap-1.5 self-start text-sm font-semibold text-[#3478C8] hover:underline"
-              >
-                View details <ArrowRight className="h-4 w-4" />
-              </button>
-            </div>
-          ))}
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <p className="text-xs font-medium text-[#3478C8]">{today}</p>
+          <h2 className="mt-0.5 text-xl font-bold text-[#142B4A]">
+            {getGreeting(now)}, {firstName}
+          </h2>
+          <p className="text-sm text-slate-500">
+            {branchName ? `Today's summary for ${branchName}.` : "Today's summary across all branches."}
+          </p>
         </div>
       </div>
 
-      {/* Revenue chart + approvals */}
+      {/* Essential KPI cards */}
+      <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        {kpiCards.map((c) => (
+          <button
+            key={c.label}
+            type="button"
+            onClick={() => onNavigate?.(c.navTo)}
+            className="rounded-xl border border-[#E2E8F0] bg-white p-4 text-left transition-colors hover:border-[#3478C8]"
+          >
+            <p className="text-xs font-medium text-slate-500">{c.label}</p>
+            <p className="mt-1 text-2xl font-bold text-[#142B4A]">{c.value}</p>
+            <p className="mt-1 text-xs text-[#3478C8]">{c.note}</p>
+          </button>
+        ))}
+      </div>
+
+      {/* Daily priority: Pending approvals + Recent updates */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-xl border border-[#E2E8F0] bg-white p-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-semibold text-[#142B4A]">Pending approvals</h3>
+              <p className="text-xs text-slate-500">Requests waiting for your action</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate?.('approvals')}
+              className="text-xs font-semibold text-[#3478C8] hover:underline"
+            >
+              Open queue
+            </button>
+          </div>
+          {branchApprovals.length === 0 ? (
+            <p className="mt-4 rounded-lg bg-[#F3F6FB] px-3.5 py-3 text-sm text-slate-500">
+              No pending approvals right now.
+            </p>
+          ) : (
+            <ul className="mt-3 divide-y divide-[#E2E8F0]">
+              {branchApprovals.map((a) => (
+                <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          TYPE_STYLES[a.type] || 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {a.type}
+                      </span>
+                      <span className="text-xs text-slate-400">by {a.requested_by}</span>
+                    </div>
+                    <p className="mt-1 truncate text-sm font-medium text-[#142B4A]">{a.title}</p>
+                  </div>
+                  {a.amount != null && (
+                    <span className="shrink-0 text-sm font-semibold text-[#142B4A]">{inr(a.amount)}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-[#E2E8F0] bg-white p-5">
+          <h3 className="text-base font-semibold text-[#142B4A]">Recent updates</h3>
+          <p className="text-xs text-slate-500">Latest activity across the academy</p>
+          {branchActivity.length === 0 ? (
+            <p className="mt-4 rounded-lg bg-[#F3F6FB] px-3.5 py-3 text-sm text-slate-500">
+              No recent activity for this branch yet.
+            </p>
+          ) : (
+            <ul className="mt-3 divide-y divide-[#E2E8F0]">
+              {branchActivity.map((a) => (
+                <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-[#142B4A]">{a.title}</p>
+                    <p className="truncate text-xs text-slate-400">{a.meta}</p>
+                  </div>
+                  <span className="shrink-0 text-xs text-slate-400">{a.time}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+
+      {/* Revenue trend + Branch summary */}
       <div className="grid gap-4 xl:grid-cols-5">
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm xl:col-span-3">
-          <h3 className="text-lg font-semibold text-[#142B4A]">Revenue trend</h3>
-          <p className="mb-4 text-xs text-slate-400">Last 6 months, all branches</p>
-          <div className="flex h-44 items-end gap-3 border-b border-[#E2E8F0] pb-0">
+        <div className="rounded-xl border border-[#E2E8F0] bg-white p-5 xl:col-span-2">
+          <h3 className="text-base font-semibold text-[#142B4A]">Revenue trend</h3>
+          <p className="mb-4 text-xs text-slate-500">Last 6 months</p>
+          <div className="flex h-40 items-end gap-2.5 border-b border-[#E2E8F0] pb-0">
             {data.revenueByMonth.map((m) => (
               <div
                 key={m.month}
-                className="flex-1 rounded-t-lg bg-[#3478C8] transition-colors hover:bg-[#142B4A]"
+                className="flex-1 rounded-t-md bg-[#3478C8] transition-colors hover:bg-[#142B4A]"
                 style={{ height: `${(m.amount / maxRevenue) * 100}%` }}
                 title={`${m.month}: ${inr(m.amount)}`}
               />
             ))}
           </div>
-          <div className="mt-2 flex gap-3">
+          <div className="mt-2 flex gap-2.5">
             {data.revenueByMonth.map((m) => (
               <div key={m.month} className="flex-1 text-center">
                 <p className="text-xs font-semibold text-[#142B4A]">{m.month}</p>
@@ -184,89 +225,38 @@ export default function DashboardPage({ user, onNavigate, branchId, branchName }
           </div>
         </div>
 
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm xl:col-span-2">
-          <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-[#142B4A]">Pending approvals</h3>
-            <button
-              type="button"
-              onClick={() => onNavigate?.('approvals')}
-              className="text-sm font-semibold text-[#3478C8] hover:underline"
-            >
-              View all
-            </button>
+        <div className="overflow-x-auto rounded-xl border border-[#E2E8F0] bg-white xl:col-span-3">
+          <div className="p-5 pb-3">
+            <h3 className="text-base font-semibold text-[#142B4A]">Branches</h3>
+            <p className="text-xs text-slate-500">Students, courses and revenue by location</p>
           </div>
-          <ul className="mt-3 divide-y divide-[#E2E8F0]">
-            {branchApprovals.map((a) => (
-              <li key={a.id} className="py-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                      TYPE_STYLES[a.type] || 'bg-slate-100 text-slate-600'
-                    }`}
-                  >
-                    {a.type}
-                  </span>
-                  {a.amount != null && (
-                    <span className="text-sm font-semibold text-[#142B4A]">{inr(a.amount)}</span>
-                  )}
-                </div>
-                <p className="mt-1 text-sm font-semibold text-[#142B4A]">{a.title}</p>
-                <p className="text-xs text-slate-400">by {a.requested_by}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-
-      {/* Branch comparison */}
-      <div className="overflow-x-auto rounded-2xl border border-[#E2E8F0] bg-white shadow-sm">
-        <div className="p-5 pb-3">
-          <h3 className="text-lg font-semibold text-[#142B4A]">Branch comparison</h3>
-          <p className="text-xs text-slate-400">Students, courses and revenue by branch</p>
-        </div>
-        <table className="w-full min-w-[560px] text-left text-sm">
-          <thead className="bg-[#F3F6FB] text-xs uppercase tracking-wide text-slate-500">
-            <tr>
-              <th className="px-5 py-3">Branch</th>
-              <th className="px-5 py-3">Students</th>
-              <th className="px-5 py-3">Courses</th>
-              <th className="px-5 py-3">Revenue</th>
-              <th className="px-5 py-3">Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#E2E8F0]">
-            {(branchId == null ? data.branches : data.branches.filter((branch) => Number(branch.id) === Number(branchId))).map((b) => (
-              <tr key={b.id}>
-                <td className="px-5 py-3 font-semibold text-[#142B4A]">{b.name}</td>
-                <td className="px-5 py-3 text-slate-600">{b.students.toLocaleString('en-IN')}</td>
-                <td className="px-5 py-3 text-slate-600">{b.courses}</td>
-                <td className="px-5 py-3 text-slate-600">{lakh(b.revenue)}</td>
-                <td className="px-5 py-3">
-                  <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                    {b.status}
-                  </span>
-                </td>
+          <table className="w-full min-w-[480px] text-left text-sm">
+            <thead className="bg-[#F3F6FB] text-xs font-semibold text-slate-500">
+              <tr>
+                <th className="px-5 py-2.5">Branch</th>
+                <th className="px-5 py-2.5">Students</th>
+                <th className="px-5 py-2.5">Courses</th>
+                <th className="px-5 py-2.5">Revenue</th>
+                <th className="px-5 py-2.5">Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Recent activity */}
-      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm">
-        <h3 className="text-lg font-semibold text-[#142B4A]">Recent activity</h3>
-        <p className="mb-3 text-xs text-slate-400">Latest updates across all modules</p>
-        <ul className="divide-y divide-[#E2E8F0]">
-          {branchActivity.map((a) => (
-            <li key={a.id} className="flex items-center justify-between py-3">
-              <div>
-                <p className="text-sm font-semibold text-[#142B4A]">{a.title}</p>
-                <p className="text-xs text-slate-400">{a.meta}</p>
-              </div>
-              <span className="text-xs text-slate-400">{a.time}</span>
-            </li>
-          ))}
-        </ul>
+            </thead>
+            <tbody className="divide-y divide-[#E2E8F0]">
+              {(branchId == null ? data.branches : data.branches.filter((branch) => Number(branch.id) === Number(branchId))).map((b) => (
+                <tr key={b.id}>
+                  <td className="px-5 py-3 font-medium text-[#142B4A]">{b.name}</td>
+                  <td className="px-5 py-3 text-slate-600">{b.students.toLocaleString('en-IN')}</td>
+                  <td className="px-5 py-3 text-slate-600">{b.courses}</td>
+                  <td className="px-5 py-3 text-slate-600">{lakh(b.revenue)}</td>
+                  <td className="px-5 py-3">
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                      {b.status}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

@@ -27,7 +27,6 @@ export const NAV = [
   { id: 'courses',       name: 'Courses & Batches',   icon: 'book',     path: '/courses' },
   { id: 'academic',      name: 'Academic Monitoring', icon: 'check',    path: '/academic' },
   { id: 'operations',    name: 'Branch Operations',   icon: 'building', path: '/operations' },
-  { id: 'development',   name: 'Student Development', icon: 'trend',    path: '/development' },
   { id: 'finance',       name: 'Finance & Fees',      icon: 'wallet',   path: '/finance' },
   { id: 'communication', name: 'Communication',       icon: 'msg',      path: '/communication' },
   { id: 'reports',       name: 'Reports',             icon: 'chart',    path: '/reports' }

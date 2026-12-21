@@ -203,8 +203,8 @@
 
 .student-module .dt-search {
   position: relative;
-  flex: 1 1 220px;
-  max-width: 340px;
+  flex: 1 1 180px;
+  max-width: 280px;
 }
 
 .student-module .dt-search i {

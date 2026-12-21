@@ -18,9 +18,6 @@ const STATUS_STYLES = {
   Inactive: 'bg-slate-200 text-slate-600',
 };
 
-const inputClass =
-  'w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#142B4A] outline-none focus:border-[#3478C8]';
-
 const inr = (n) => '₹' + Number(n).toLocaleString('en-IN');
 
 function StatusPill({ status }) {
@@ -151,59 +148,61 @@ export default function AcademicsPage({ branchId }) {
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {TABS.map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => changeTab(t)}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
-              tab === t
-                ? 'bg-[#142B4A] text-white'
-                : 'border border-[#E2E8F0] bg-white text-[#142B4A] hover:bg-[#F3F6FB]'
-            }`}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex w-fit max-w-full flex-wrap items-center gap-2 rounded-2xl border border-[#E2E8F0] bg-white p-3 shadow-sm">
-        <div className="relative w-[260px] max-w-full flex-none">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Search ${tab.toLowerCase()}`}
-            className={`${inputClass} pl-9`}
-          />
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap gap-2">
+          {TABS.map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => changeTab(t)}
+              className={`rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
+                tab === t
+                  ? 'bg-[#142B4A] text-white'
+                  : 'border border-[#E2E8F0] bg-white text-[#142B4A] hover:bg-[#F3F6FB]'
+              }`}
+            >
+              {t}
+            </button>
+          ))}
         </div>
-        {branchId == null && (
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-56 max-w-full">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={`Search ${tab.toLowerCase()}...`}
+              className="w-full rounded-xl border border-[#E2E8F0] bg-white py-2 pl-8 pr-3 text-xs text-[#142B4A] outline-none focus:border-[#3478C8]"
+            />
+          </div>
+          {branchId == null && (
+            <select
+              value={branchFilter}
+              onChange={(e) => setBranchFilter(e.target.value)}
+              className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-medium text-[#142B4A] outline-none focus:border-[#3478C8]"
+            >
+              <option value="All">All branches</option>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          )}
           <select
-            value={branchFilter}
-            onChange={(e) => setBranchFilter(e.target.value)}
-            className="w-[150px] max-w-full flex-none rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#142B4A] outline-none focus:border-[#3478C8]"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-medium text-[#142B4A] outline-none focus:border-[#3478C8]"
           >
-            <option value="All">All branches</option>
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
+            <option value="All">All status</option>
+            {STATUS_OPTIONS[tab].map((s) => (
+              <option key={s} value={s}>
+                {s}
               </option>
             ))}
           </select>
-        )}
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="w-[135px] max-w-full flex-none rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#142B4A] outline-none focus:border-[#3478C8]"
-        >
-          <option value="All">All status</option>
-          {STATUS_OPTIONS[tab].map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
+        </div>
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-[#E2E8F0] bg-white shadow-sm">

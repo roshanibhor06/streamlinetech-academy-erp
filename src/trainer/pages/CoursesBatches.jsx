@@ -99,20 +99,31 @@ export default function CoursesBatches() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-[#142B4A]">Courses & Batches</h1>
           <p className="text-sm text-slate-500">
             View and manage courses & batches within your authorized scope.
           </p>
         </div>
-        <button
-          onClick={openAdd}
-          className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700"
-        >
-          <Plus size={18} />
-          Add Courses & Batches
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative w-56 max-w-full">
+            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search courses & batches..."
+              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-[#142B4A] outline-none focus:border-[#3478C8]"
+            />
+          </div>
+          <button
+            onClick={openAdd}
+            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+          >
+            <Plus size={16} />
+            Add Courses & Batches
+          </button>
+        </div>
       </div>
 
       <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
@@ -135,19 +146,7 @@ export default function CoursesBatches() {
         ))}
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white">
-        <div className="p-4">
-          <div className="relative max-w-sm">
-            <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search courses & batches..."
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-400"
-            />
-          </div>
-        </div>
-
+      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-y border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">

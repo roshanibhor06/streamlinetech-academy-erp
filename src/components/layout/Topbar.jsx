@@ -1,12 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
-import { Menu, ShieldCheck } from 'lucide-react';
+import { Bell, CheckCheck, Menu, ShieldCheck } from 'lucide-react';
 import Modal from '../common/Modal';
 import {
   getOrCreateTotpSecret,
   buildOtpAuthUri,
   resetTotpSetup,
 } from '../../utils/twoFactor';
+import {
+  ERP_SYNC_EVENT,
+  getNotificationsForRole,
+  markAllErpNotificationsRead,
+  markErpNotificationRead,
+} from '../../utils/erpSyncStore';
 
 export default function Topbar({
   pageTitle,
@@ -14,10 +20,40 @@ export default function Topbar({
   loggedInUser,
   onUpdateTwoFactor,
   onOpenMobileSidebar,
+  rightSlot = null,
 }) {
   const [show2FAModal, setShow2FAModal] = useState(false);
   const [qrUrl, setQrUrl] = useState('');
   const [totpSecret, setTotpSecret] = useState('');
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState(() =>
+    getNotificationsForRole(currentRole),
+  );
+  const bellRef = useRef(null);
+
+  useEffect(() => {
+    const refresh = () => setNotifications(getNotificationsForRole(currentRole));
+    refresh();
+    window.addEventListener(ERP_SYNC_EVENT, refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener(ERP_SYNC_EVENT, refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, [currentRole]);
+
+  useEffect(() => {
+    if (!notifOpen) return undefined;
+    const onDocClick = (e) => {
+      if (bellRef.current && !bellRef.current.contains(e.target)) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [notifOpen]);
+
+  const unreadCount = notifications.filter((n) => !n.read).length;
 
   const twoFactorEnabled = loggedInUser?.twoFactorEnabled !== false;
   const twoFactorMethod = loggedInUser?.twoFactorMethod || 'Authenticator App';
@@ -60,6 +96,85 @@ export default function Topbar({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {rightSlot}
+
+          {/* Common Role-Based Notification Bell */}
+          <div className="relative" ref={bellRef}>
+            <button
+              type="button"
+              onClick={() => setNotifOpen((prev) => !prev)}
+              aria-label="Notifications"
+              className="relative inline-flex items-center justify-center rounded-xl border border-slate-200 bg-[#F3F6FB] p-2 text-[#142B4A] hover:bg-[#8EC5F5]/25 transition-colors"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              )}
+            </button>
+
+            {notifOpen && (
+              <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-slate-200 bg-white shadow-xl z-50 overflow-hidden">
+                <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                  <div>
+                    <p className="text-xs font-bold text-[#142B4A]">
+                      Updates
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
+                    </p>
+                  </div>
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => markAllErpNotificationsRead(currentRole)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#3478C8] hover:underline"
+                    >
+                      <CheckCheck className="h-3.5 w-3.5" />
+                      Mark all read
+                    </button>
+                  )}
+                </div>
+
+                <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                  {notifications.length === 0 ? (
+                    <p className="px-4 py-6 text-center text-xs text-slate-500">
+                      You are all caught up — no new updates.
+                    </p>
+                  ) : (
+                    notifications.slice(0, 12).map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => markErpNotificationRead(n.id)}
+                        className={`w-full px-4 py-3 text-left transition-colors hover:bg-[#F3F6FB] ${
+                          n.read ? 'bg-white' : 'bg-[#8EC5F5]/12'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-xs font-bold text-[#142B4A]">
+                            {n.title}
+                          </p>
+                          {!n.read && (
+                            <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#3478C8]" />
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-xs text-slate-600">
+                          {n.message}
+                        </p>
+                        <div className="mt-1 flex items-center gap-2 text-[10px] text-slate-400">
+                          <span>{n.time}</span>
+                          {n.branch && <span>• {n.branch}</span>}
+                        </div>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* 2FA Security Settings Trigger */}
           <button
             type="button"

@@ -8,7 +8,7 @@
 //   fill          copy extra values from the chosen record (e.g. student name)
 // Table:  title, store (shared data), id {key,prefix,year} (auto ID), seed, validate, actions, derive, decorate
 import * as S from './seeds.js';
-import { attendanceByStudent, LOW_ATT, POOR_SCORE, SRC, read, avg, sum } from './analytics.js';
+import { attendanceByStudent, LOW_ATT, POOR_SCORE, SRC, read, sum } from './analytics.js';
 import { fmt, monthKey, monthLabel } from '../utils/dates.js';
 
 const F = (key, label, type = 'text', o = {}) => ({ key, label, type, ...o });
@@ -110,12 +110,6 @@ const STUDENT_TABLES = {
       { label: 'Reject', patch: { status: 'Rejected' }, when: (r) => r.status === 'Pending', tone: 'bad' }
     ]
   }),
-  'Enrollment Management': table('Enrollment', {
-    ...STUDENT_BASE,
-    canAdd: false,
-    validate: validateBatchMatchesCourse,
-    fields: [STUDENT_FIELDS[0], ...pick(STUDENT_FIELDS, ['name', 'course', 'batch', 'registrationDate', 'admissionDate', 'status'], { batch: { table: true }, admissionDate: { table: true } })]
-  }),
   'Status Management': table('Student status', {
     ...STUDENT_BASE,
     canAdd: false,
@@ -125,6 +119,7 @@ const STUDENT_TABLES = {
     endpoint: 'student-transfers',
     seed: S.TRANSFERS,
     id: { key: 'reference', prefix: 'TRF' },
+    note: 'Student transfer requests are handled by Admin. Branch Owners can submit and track transfer requests here.',
     fields: [
       F('reference', 'Reference', 'id'),
       ...stu(),
@@ -133,11 +128,7 @@ const STUDENT_TABLES = {
       F('reason', 'Reason', 'textarea', { req: true, table: false }),
       status(['Pending', 'Approved', 'Rejected'])
     ],
-    nameKey: 'studentName',
-    actions: [
-      { label: 'Approve', patch: { status: 'Approved' }, when: (r) => r.status === 'Pending', tone: 'ok' },
-      { label: 'Reject', patch: { status: 'Rejected' }, when: (r) => r.status === 'Pending', tone: 'bad' }
-    ]
+    nameKey: 'studentName'
   })
 };
 
@@ -669,7 +660,7 @@ export const MODULES = {
   courses: { id: 'courses', name: 'Courses & Batches', sub: 'Create courses and syllabus, run batches and allocate students and trainers.', features: Object.keys(COURSE_TABLES), tables: COURSE_TABLES },
   academic: { id: 'academic', name: 'Academic Monitoring', sub: 'Monitor attendance, assignments, assessments, projects and performance.', features: Object.keys(ACADEMIC_TABLES), tables: ACADEMIC_TABLES },
   operations: { id: 'operations', name: 'Branch Operations', sub: 'Classrooms, labs, equipment, timetable, scheduling, audits and inspections.', features: Object.keys(OPERATIONS_TABLES), tables: OPERATIONS_TABLES },
-  development: { id: 'development', name: 'Student Development', sub: 'Track growth, support students, and manage jobs, interviews and placements.', features: Object.keys(DEVELOPMENT_TABLES), tables: DEVELOPMENT_TABLES },
+  development: { id: 'development', name: 'Student Development', sub: 'Internal data source.', features: [], tables: DEVELOPMENT_TABLES },
   finance: { id: 'finance', name: 'Finance & Fees', sub: 'Fee records, payments, pending fees and branch financial summaries.', features: Object.keys(FINANCE_TABLES), tables: FINANCE_TABLES },
   communication: { id: 'communication', name: 'Communication', sub: 'Notifications, announcements, grievances and support requests.', features: Object.keys(COMM_TABLES), tables: COMM_TABLES },
   // Reports has its own page (pages/Reports.jsx); it is listed here only so links and search know it exists.

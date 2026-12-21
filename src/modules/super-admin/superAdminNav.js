@@ -16,18 +16,18 @@ import {
 } from 'lucide-react';
 
 export const SUPER_ADMIN_NAV = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
   { id: 'users-roles', label: 'Users & Roles', icon: Users },
   { id: 'approvals', label: 'Approvals', icon: ShieldCheck },
-  { id: 'branch-operations', label: 'Branch Operations', icon: GitBranch },
+  { id: 'branch-operations', label: 'Branches', icon: GitBranch },
   { id: 'academics', label: 'Academics', icon: GraduationCap },
   { id: 'admissions', label: 'Admissions', icon: UserPlus },
-  { id: 'courses', label: 'Courses', icon: BookOpen },
+  { id: 'courses', label: 'Courses & Fees', icon: BookOpen },
   { id: 'finance', label: 'Finance', icon: Wallet },
-  { id: 'industry', label: 'Industry & Placements', icon: Briefcase },
-  { id: 'student-intelligence', label: 'Student Intelligence', icon: Brain },
-  { id: 'communication', label: 'Communication & Alerts', icon: MessageSquare },
-  { id: 'reports', label: 'Reports & BI', icon: BarChart3 },
-  { id: 'audit', label: 'Audit & Exports', icon: FileDown },
-  { id: 'system-control', label: 'System Control', icon: Settings },
+  { id: 'industry', label: 'Placements', icon: Briefcase },
+  { id: 'student-intelligence', label: 'Student Profiles', icon: Brain },
+  { id: 'communication', label: 'Messages', icon: MessageSquare },
+  { id: 'reports', label: 'Reports', icon: BarChart3 },
+  { id: 'audit', label: 'Audit', icon: FileDown },
+  { id: 'system-control', label: 'Settings', icon: Settings },
 ];

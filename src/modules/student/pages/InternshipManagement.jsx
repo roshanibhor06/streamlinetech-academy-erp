@@ -12,12 +12,15 @@ import CompletionTab from "./internship/CompletionTab";
 
 import {
   getInternship,
-  getDiaryEntries,
-  saveDiaryEntry,
-  deleteDiaryEntry,
   getEvidence,
   uploadEvidence,
 } from "../services/internshipService";
+import {
+  deleteSyncedDiaryEntry,
+  ERP_SYNC_EVENT,
+  loadErpSyncState,
+  saveSyncedDiaryEntry,
+} from "../../../utils/erpSyncStore";
 import { daysUntil } from "../utils/formatters";
 import { todayISO } from "../utils/projectHelpers";
 import { buildChecklist, totalHours } from "../utils/internshipHelpers";
@@ -42,17 +45,25 @@ export default function InternshipManagement() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([getInternship(), getDiaryEntries(), getEvidence()])
-      .then(([i, d, e]) => {
+    const syncDiary = () => {
+      if (!active) return;
+      setDiary(loadErpSyncState().diaryEntries);
+    };
+    Promise.all([getInternship(), getEvidence()])
+      .then(([i, e]) => {
         if (!active) return;
         setInternship(i);
-        setDiary(d);
+        setDiary(loadErpSyncState().diaryEntries);
         setEvidence(e);
         setLoaded(true);
       })
       .catch((err) => active && setError(err.message));
+    window.addEventListener(ERP_SYNC_EVENT, syncDiary);
+    window.addEventListener("storage", syncDiary);
     return () => {
       active = false;
+      window.removeEventListener(ERP_SYNC_EVENT, syncDiary);
+      window.removeEventListener("storage", syncDiary);
     };
   }, []);
 
@@ -70,33 +81,18 @@ export default function InternshipManagement() {
   const handleSaveEntry = (data, id) =>
     id
       ? attempt(async () => {
-          await saveDiaryEntry({ id, ...data });
-          setDiary((prev) =>
-            prev.map((e) =>
-              e.id === id
-                ? { ...e, ...data, status: "Pending", mentorComment: "" }
-                : e,
-            ),
-          );
-        }, "Diary entry updated and sent for review")
+          saveSyncedDiaryEntry({ id, ...data });
+          setDiary(loadErpSyncState().diaryEntries);
+        }, "Diary entry updated and sent for trainer verification")
       : attempt(async () => {
-          await saveDiaryEntry(data);
-          setDiary((prev) => [
-            {
-              id: `new-${Date.now()}`,
-              ...data,
-              status: "Pending",
-              mentorComment: "",
-              added: true,
-            },
-            ...prev,
-          ]);
-        }, "Diary entry added and sent to your mentor");
+          saveSyncedDiaryEntry(data);
+          setDiary(loadErpSyncState().diaryEntries);
+        }, "Diary entry added and sent to your trainer");
 
   const handleDeleteEntry = (id) =>
     attempt(async () => {
-      await deleteDiaryEntry(id);
-      setDiary((prev) => prev.filter((e) => e.id !== id));
+      deleteSyncedDiaryEntry(id);
+      setDiary(loadErpSyncState().diaryEntries);
     }, "Diary entry deleted");
 
   const handleUploadEvidence = (item) =>
