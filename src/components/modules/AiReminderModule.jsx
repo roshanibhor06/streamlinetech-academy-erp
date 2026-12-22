@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   MessageSquare,
   CalendarClock,
@@ -7,6 +7,7 @@ import {
   RotateCcw,
   PhoneForwarded,
   Send,
+  Users,
 } from 'lucide-react';
 import StatusBadge from '../common/StatusBadge';
 
@@ -16,10 +17,13 @@ export default function AiReminderModule({
   callbacks,
   students,
   selectedBranch,
+  selectedBranchId,
   onToggleRule,
   onResolveCallback,
   onTriggerTestReminder,
   onSendWhatsAppReminder,
+  onFetchDueCandidates,
+  onBulkSendWhatsApp,
 }) {
   const [logStatusFilter, setLogStatusFilter] = useState('All');
   const [testPhone, setTestPhone] = useState(students[0]?.phone || '');
@@ -30,6 +34,67 @@ export default function AiReminderModule({
   const [isSending, setIsSending] = useState(false);
   const [lastSendResult, setLastSendResult] = useState(null);
   const [checkingStatus, setCheckingStatus] = useState(false);
+
+  const [bulkScope, setBulkScope] = useState('all_due');
+  const [bulkCandidates, setBulkCandidates] = useState([]);
+  const [selectedInstallmentIds, setSelectedInstallmentIds] = useState([]);
+  const [bulkOverridePhone, setBulkOverridePhone] = useState('');
+  const [bulkProvider, setBulkProvider] = useState('');
+  const [providerStatus, setProviderStatus] = useState(null);
+  const [loadingCandidates, setLoadingCandidates] = useState(false);
+  const [isBulkSending, setIsBulkSending] = useState(false);
+  const [bulkSummary, setBulkSummary] = useState(null);
+
+  useEffect(() => {
+    if (!onFetchDueCandidates) return;
+    let cancelled = false;
+    setLoadingCandidates(true);
+    onFetchDueCandidates(bulkScope)
+      .then((res) => {
+        if (cancelled || !res) return;
+        const rows = res.candidates || [];
+        setBulkCandidates(rows);
+        setSelectedInstallmentIds(rows.map((r) => r.installment_id));
+        if (res.providerStatus) setProviderStatus(res.providerStatus);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingCandidates(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bulkScope, selectedBranch, selectedBranchId]);
+
+  const toggleAllCandidates = () => {
+    if (selectedInstallmentIds.length === bulkCandidates.length) {
+      setSelectedInstallmentIds([]);
+    } else {
+      setSelectedInstallmentIds(bulkCandidates.map((c) => c.installment_id));
+    }
+  };
+
+  const toggleOneCandidate = (id) => {
+    setSelectedInstallmentIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkSendClick = async () => {
+    if (!onBulkSendWhatsApp || selectedInstallmentIds.length === 0) return;
+    setIsBulkSending(true);
+    try {
+      const res = await onBulkSendWhatsApp({
+        scope: bulkScope,
+        installmentIds: selectedInstallmentIds,
+        overridePhone: bulkOverridePhone,
+        provider: bulkProvider,
+        candidates: bulkCandidates,
+      });
+      setBulkSummary(res);
+    } finally {
+      setIsBulkSending(false);
+    }
+  };
 
   const formattedPreviewAmount = `₹${Number(testAmount || 0).toLocaleString('en-IN', {
     minimumFractionDigits: 2,
@@ -315,6 +380,208 @@ export default function AiReminderModule({
               </div>
             );
           })}
+        </div>
+      </div>
+
+      {/* Bulk Due-Date WhatsApp Reminders */}
+      <div className="rounded-2xl bg-white p-5 shadow-sm border border-slate-200/80">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 className="text-base font-bold text-[#142B4A] flex items-center gap-2">
+              <Users className="h-5 w-5 text-[#3478C8]" />
+              Bulk Due-Date WhatsApp Reminders
+            </h3>
+            <p className="text-xs text-slate-500">
+              Send WhatsApp reminders in bulk to students having pending/upcoming/overdue due dates, or route all alerts to a particular test number
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full border border-slate-200 bg-[#F3F6FB] px-3 py-1 text-[11px] font-semibold text-[#142B4A]">
+              Provider:{' '}
+              {providerStatus?.activeProvider === 'callmebot_whatsapp'
+                ? 'CallMeBot (Free)'
+                : providerStatus?.activeProvider === 'meta_whatsapp_cloud'
+                ? 'Meta Cloud API'
+                : providerStatus?.activeProvider === 'twilio_whatsapp'
+                ? 'Twilio WhatsApp'
+                : 'Sandbox / Auto'}
+            </span>
+            <span
+              className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${
+                providerStatus?.autoSchedulerEnabled
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : 'border-slate-200 bg-slate-50 text-slate-600'
+              }`}
+            >
+              Auto-Scheduler: {providerStatus?.autoSchedulerEnabled ? 'Active' : 'Manual / Off in .env'}
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-4 mb-4 rounded-xl border border-slate-200 bg-[#F3F6FB] p-3.5">
+          <div>
+            <label className="block text-[11px] font-semibold text-[#142B4A] mb-1">
+              Due-Date Filter
+            </label>
+            <select
+              value={bulkScope}
+              onChange={(e) => setBulkScope(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-[#142B4A]"
+            >
+              <option value="all_due">All Unpaid Due Dates ({bulkCandidates.length})</option>
+              <option value="due_rules">Rule Matches (3d Before / Today / Overdue)</option>
+              <option value="upcoming_3_and_today">3 Days Before & Due Today Only</option>
+              <option value="overdue">Overdue Installments Only</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-[#142B4A] mb-1">
+              Particular Target Number (Optional Override)
+            </label>
+            <input
+              type="tel"
+              value={bulkOverridePhone}
+              onChange={(e) => setBulkOverridePhone(e.target.value)}
+              placeholder="Leave blank to use each student's number"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#142B4A]"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-[#142B4A] mb-1">
+              WhatsApp Gateway
+            </label>
+            <select
+              value={bulkProvider}
+              onChange={(e) => setBulkProvider(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-[#142B4A]"
+            >
+              <option value="">Auto (.env Setting)</option>
+              <option value="callmebot">CallMeBot (Free Alert API)</option>
+              <option value="meta">Meta WhatsApp Cloud API</option>
+              <option value="twilio">Twilio WhatsApp</option>
+              <option value="sandbox">Dry-Run Sandbox</option>
+            </select>
+          </div>
+          <div className="flex items-end">
+            <button
+              type="button"
+              onClick={handleBulkSendClick}
+              disabled={isBulkSending || selectedInstallmentIds.length === 0}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#142B4A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#3478C8] disabled:opacity-50 transition-colors"
+            >
+              <Send className="h-3.5 w-3.5" />
+              <span>
+                {isBulkSending
+                  ? 'Sending Bulk...'
+                  : `Send Bulk WhatsApp (${selectedInstallmentIds.length})`}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {bulkSummary && (
+          <div
+            className={`mb-4 rounded-xl border px-4 py-2.5 text-xs ${
+              bulkSummary.failed > 0 && bulkSummary.sent === 0
+                ? 'border-rose-200 bg-rose-50 text-rose-900'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+            }`}
+          >
+            <p className="font-semibold">
+              Bulk Dispatch Result: {bulkSummary.sent} Sent • {bulkSummary.failed} Failed •{' '}
+              {bulkSummary.matched} Selected
+              {bulkSummary.overriddenRecipient
+                ? ` • Routed to ${bulkSummary.overriddenRecipient}`
+                : ''}
+            </p>
+            {bulkSummary.results?.some((r) => !r.ok && r.errorMessage) && (
+              <p className="mt-1 text-rose-800">
+                Sample error: {bulkSummary.results.find((r) => !r.ok && r.errorMessage)?.errorMessage}
+              </p>
+            )}
+          </div>
+        )}
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 bg-[#F3F6FB] text-xs font-semibold uppercase text-[#142B4A]">
+                <th className="px-3 py-2.5 rounded-l-lg">
+                  <input
+                    type="checkbox"
+                    checked={
+                      bulkCandidates.length > 0 &&
+                      selectedInstallmentIds.length === bulkCandidates.length
+                    }
+                    onChange={toggleAllCandidates}
+                    aria-label="Select all due students"
+                  />
+                </th>
+                <th className="px-3 py-2.5">Student</th>
+                <th className="px-3 py-2.5">Branch</th>
+                <th className="px-3 py-2.5">Installment & Due Date</th>
+                <th className="px-3 py-2.5 text-right">Pending</th>
+                <th className="px-3 py-2.5">Phone</th>
+                <th className="px-3 py-2.5 rounded-r-lg">Schedule Tag</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loadingCandidates ? (
+                <tr>
+                  <td colSpan={7} className="px-3 py-6 text-center text-xs text-slate-500">
+                    Loading due-date installments...
+                  </td>
+                </tr>
+              ) : bulkCandidates.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-3 py-6 text-center text-xs text-slate-500">
+                    No pending due-date installments match this branch/filter.
+                  </td>
+                </tr>
+              ) : (
+                bulkCandidates.map((item) => (
+                  <tr key={item.installment_id} className="hover:bg-[#8EC5F5]/10">
+                    <td className="px-3 py-2.5">
+                      <input
+                        type="checkbox"
+                        checked={selectedInstallmentIds.includes(item.installment_id)}
+                        onChange={() => toggleOneCandidate(item.installment_id)}
+                        aria-label={`Select ${item.student_name}`}
+                      />
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <p className="font-semibold text-[#142B4A]">{item.student_name}</p>
+                      <p className="text-[11px] text-slate-500">{item.student_code}</p>
+                    </td>
+                    <td className="px-3 py-2.5 text-xs text-slate-700">{item.branch_name}</td>
+                    <td className="px-3 py-2.5 text-xs">
+                      <p className="font-medium text-[#142B4A]">{item.installment_label}</p>
+                      <p className="text-slate-500 font-mono">{item.due_date}</p>
+                    </td>
+                    <td className="px-3 py-2.5 text-right text-xs font-semibold tabular-nums text-[#142B4A]">
+                      ₹{Number(item.pending_amount || 0).toLocaleString('en-IN')}
+                    </td>
+                    <td className="px-3 py-2.5 text-xs font-mono text-slate-600">
+                      {bulkOverridePhone.trim() || item.phone}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          item.trigger_type === 'AFTER_DUE'
+                            ? 'bg-rose-100 text-rose-800'
+                            : item.trigger_type === 'ON_DUE'
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-sky-100 text-sky-800'
+                        }`}
+                      >
+                        {item.due_badge}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 

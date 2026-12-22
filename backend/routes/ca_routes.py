@@ -5,6 +5,7 @@ from pydantic import BaseModel, EmailStr
 from backend.audit_utils import create_notification, write_audit_log
 from backend.auth import get_current_user, hash_password, require_approved_ca, require_roles
 from backend.db import db_transaction, fetch_all, fetch_one
+from backend.services.email_service import send_ca_statement_email
 
 router = APIRouter(prefix="/api/ca", tags=["ca"])
 
@@ -19,12 +20,12 @@ class CADetailsCreate(BaseModel):
     notes: Optional[str] = None
     password: Optional[str] = "password123"
 
-
 class CASubmissionCreate(BaseModel):
     ca_id: Optional[int] = None
     branch_id: Optional[int] = None
     period_label: str
     remarks: Optional[str] = None
+    checklist_items: Optional[list[str]] = None
 
 
 @router.get("/details")
@@ -177,6 +178,54 @@ def list_ca_submissions(
     return {"ok": True, "submissions": rows}
 
 
+# @router.post("/submissions")
+# def create_ca_submission(
+#     payload: CASubmissionCreate,
+#     user: dict = Depends(require_roles("Super Admin", "Accountant", "CA")),
+#     _approved_ca: dict = Depends(require_approved_ca),
+# ):
+#     if user["role"] == "CA":
+#         ca_row = user.get("ca_record")
+#     else:
+#         if payload.ca_id is not None:
+#             ca_row = fetch_one("SELECT id, ca_code, name, status FROM ca_details WHERE id = %s", (payload.ca_id,))
+#         else:
+#             ca_row = fetch_one(
+#                 "SELECT id, ca_code, name, status FROM ca_details WHERE status = 'APPROVED' ORDER BY id DESC LIMIT 1"
+#             )
+
+#     if not ca_row:
+#         raise HTTPException(status_code=404, detail="CA record not found.")
+
+#     if ca_row["status"] != "APPROVED":
+#         raise HTTPException(
+#             status_code=403,
+#             detail=f"Cannot submit CA report: CA '{ca_row.get('name', ca_row['id'])}' status is {ca_row['status']}. Only APPROVED CAs can submit reports.",
+#         )
+
+#     sub_code = f"CA-SUB-{int(time.time() * 1000) % 1000000}"
+#     with db_transaction() as (_conn, cur):
+#         cur.execute(
+#             """
+#             INSERT INTO ca_monthly_submissions (submission_code, ca_id, branch_id, period_label, remarks, delivery_status, submitted_by)
+#             VALUES (%s, %s, %s, %s, %s, 'Sent', %s)
+#             """,
+#             (sub_code, ca_row["id"], payload.branch_id, payload.period_label.strip(), payload.remarks, user["id"]),
+#         )
+#         sub_id = cur.lastrowid
+#         write_audit_log(
+#             cur,
+#             actor=user,
+#             action="SUBMIT_CA_REPORT",
+#             entity_type="ca_monthly_submissions",
+#             entity_id=sub_code,
+#             branch_id=payload.branch_id,
+#             new_values={"ca_id": ca_row["id"], "period_label": payload.period_label},
+#         )
+
+#     created = fetch_one("SELECT * FROM ca_monthly_submissions WHERE id = %s", (sub_id,))
+#     return {"ok": True, "submission": created}
+
 @router.post("/submissions")
 def create_ca_submission(
     payload: CASubmissionCreate,
@@ -187,10 +236,13 @@ def create_ca_submission(
         ca_row = user.get("ca_record")
     else:
         if payload.ca_id is not None:
-            ca_row = fetch_one("SELECT id, ca_code, name, status FROM ca_details WHERE id = %s", (payload.ca_id,))
+            ca_row = fetch_one(
+                "SELECT id, ca_code, name, firm_name, email, status FROM ca_details WHERE id = %s",
+                (payload.ca_id,),
+            )
         else:
             ca_row = fetch_one(
-                "SELECT id, ca_code, name, status FROM ca_details WHERE status = 'APPROVED' ORDER BY id DESC LIMIT 1"
+                "SELECT id, ca_code, name, firm_name, email, status FROM ca_details WHERE status = 'APPROVED' ORDER BY id DESC LIMIT 1"
             )
 
     if not ca_row:
@@ -202,7 +254,38 @@ def create_ca_submission(
             detail=f"Cannot submit CA report: CA '{ca_row.get('name', ca_row['id'])}' status is {ca_row['status']}. Only APPROVED CAs can submit reports.",
         )
 
+    ca_email = (ca_row.get("email") or "").strip()
+    ca_firm = (ca_row.get("firm_name") or "").strip()
+    if not ca_email:
+        extra = fetch_one("SELECT firm_name, email FROM ca_details WHERE id = %s", (ca_row["id"],))
+        if extra:
+            ca_email = (extra.get("email") or "").strip()
+            ca_firm = ca_firm or (extra.get("firm_name") or "").strip()
+
+    branch_name = "All Branches"
+    if payload.branch_id is not None:
+        b_row = fetch_one("SELECT name FROM branches WHERE id = %s", (payload.branch_id,))
+        if b_row and b_row.get("name"):
+            branch_name = b_row["name"]
+
     sub_code = f"CA-SUB-{int(time.time() * 1000) % 1000000}"
+    email_res = send_ca_statement_email(
+        to_email=ca_email,
+        ca_name=ca_row.get("name") or "Chartered Accountant",
+        period_label=payload.period_label.strip(),
+        submission_code=sub_code,
+        firm_name=ca_firm,
+        branch_name=branch_name,
+        remarks=(payload.remarks or "").strip(),
+        submitted_by=user.get("name") or user.get("email") or user.get("role") or "Accountant",
+        checklist_items=payload.checklist_items,
+    )
+    if not email_res.get("ok"):
+        raise HTTPException(
+            status_code=502,
+            detail=email_res.get("errorMessage") or "Failed to send CA email via Resend.",
+        )
+
     with db_transaction() as (_conn, cur):
         cur.execute(
             """
@@ -219,8 +302,15 @@ def create_ca_submission(
             entity_type="ca_monthly_submissions",
             entity_id=sub_code,
             branch_id=payload.branch_id,
-            new_values={"ca_id": ca_row["id"], "period_label": payload.period_label},
+            new_values={
+                "ca_id": ca_row["id"],
+                "period_label": payload.period_label,
+                "email_provider": email_res.get("providerName"),
+                "email_recipient": email_res.get("recipient"),
+                "intended_recipient": email_res.get("intendedRecipient"),
+                "email_ref": email_res.get("providerRef"),
+            },
         )
 
     created = fetch_one("SELECT * FROM ca_monthly_submissions WHERE id = %s", (sub_id,))
-    return {"ok": True, "submission": created}
+    return {"ok": True, "submission": created, "email": email_res}

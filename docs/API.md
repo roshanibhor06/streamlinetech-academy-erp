@@ -67,10 +67,19 @@ Supported `report_type` values: `financial`, `fee-overdue`, `payroll`, `branch-p
 *(Note: `budget-util` / Budget Utilization has been removed and returns `404`.)*
 
 ### `GET /api/finance/reminders?branch_id=<id>`
-*Roles: `Super Admin`, `Accountant`.* Returns reminder rules, dispatch logs, and callback queue (Student Reminder Consent Preferences removed).
+*Roles: `Super Admin`, `Accountant`.* Returns reminder rules, dispatch logs, callback queue, and active WhatsApp gateway/scheduler status (Student Reminder Consent Preferences removed).
+
+### `GET /api/finance/reminders/due-candidates?branch_id=<id>&scope=<all_due|due_rules|upcoming_3_and_today|overdue>`
+*Roles: `Super Admin`, `Accountant`.* Lists unpaid due-date student installments scoped strictly by branch, classified by `BEFORE_DUE`, `ON_DUE`, `AFTER_DUE`, or `UPCOMING_DUE`.
+
+### `POST /api/finance/reminders/send-bulk`
+*Roles: `Super Admin`, `Accountant`.* Body: `{ "branch_id": null, "scope": "all_due", "installment_ids": [1, 2], "override_phone": "+91...", "force_live": true, "provider": "callmebot" | "meta" | "twilio" | "sandbox" }`. Sends bulk due-date WhatsApp messages via the selected free/live provider (optionally routed to one particular `override_phone`), records logs in `reminder_dispatch_logs`, and writes an audit trail entry.
 
 ### `POST /api/reminders/send-whatsapp`
-Dispatches WhatsApp fee reminders (`BEFORE_DUE` 3 days before due date or `ON_DUE` on due date) without any consent check.
+Dispatches a single WhatsApp fee reminder (`BEFORE_DUE` 3 days before due date or `ON_DUE` on due date) via CallMeBot Free, Meta Cloud API, Twilio, or Sandbox without any consent check.
+
+### `GET /api/reminders/whatsapp-status/{sid}`
+Looks up live Twilio delivery status for a message SID (`SM...` / `MM...`).
 
 ---
 

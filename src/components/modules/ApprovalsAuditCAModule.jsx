@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from "react";
 import {
   CheckCircle2,
   XCircle,
@@ -12,17 +12,17 @@ import {
   Paperclip,
   UserPlus,
   Lock,
-} from 'lucide-react';
-import { BRANCH_LIST } from '../../data/mockData';
-import { formatCurrency, formatDate } from '../../utils/formatters';
-import StatusBadge from '../common/StatusBadge';
-import Modal from '../common/Modal';
+} from "lucide-react";
+import { BRANCH_LIST } from "../../data/mockData";
+import { formatCurrency, formatDate } from "../../utils/formatters";
+import StatusBadge from "../common/StatusBadge";
+import Modal from "../common/Modal";
 import {
   ERP_SYNC_EVENT,
   loadErpSyncState,
   submitAuditReport,
   submitCARequest,
-} from '../../utils/erpSyncStore';
+} from "../../utils/erpSyncStore";
 
 export default function ApprovalsAuditCAModule({
   approvals,
@@ -37,55 +37,70 @@ export default function ApprovalsAuditCAModule({
   onUpdateCAStatus,
   onAddCADetails,
 }) {
-  const [activeTab, setActiveTab] = useState('approvals'); // 'approvals' | 'audit' | 'ca'
+  const [activeTab, setActiveTab] = useState("approvals"); // 'approvals' | 'audit' | 'ca'
   const [showCAPreviewModal, setShowCAPreviewModal] = useState(false);
   const [showAddCAModal, setShowAddCAModal] = useState(false);
   const [showAuditModal, setShowAuditModal] = useState(false);
   const [selectedAuditInvoice, setSelectedAuditInvoice] = useState(null);
   const [syncState, setSyncState] = useState(() => loadErpSyncState());
   const [caForm, setCaForm] = useState({
-    requestType: 'Add New CA',
-    name: '',
-    firm_name: '',
-    reg_number: '',
-    email: '',
-    phone: '',
-    branch: '',
-    notes: '',
+    requestType: "Add New CA",
+    name: "",
+    firm_name: "",
+    reg_number: "",
+    email: "",
+    phone: "",
+    branch: "",
+    notes: "",
   });
   const [auditForm, setAuditForm] = useState({
-    title: '',
-    period: 'Dec 2026',
-    branch: selectedBranch === 'All Branches' ? 'Pune' : selectedBranch,
-    totalAmount: '',
-    discrepancies: '0',
-    findings: '',
+    title: "",
+    period: "Dec 2026",
+    branch: selectedBranch === "All Branches" ? "Pune" : selectedBranch,
+    totalAmount: "",
+    discrepancies: "0",
+    findings: "",
   });
-  const [caFormError, setCaFormError] = useState('');
-  const [auditFormError, setAuditFormError] = useState('');
+  const [caFormError, setCaFormError] = useState("");
+  const [auditFormError, setAuditFormError] = useState("");
   const [savingCA, setSavingCA] = useState(false);
 
   useEffect(() => {
     const sync = () => setSyncState(loadErpSyncState());
     window.addEventListener(ERP_SYNC_EVENT, sync);
-    window.addEventListener('storage', sync);
+    window.addEventListener("storage", sync);
     return () => {
       window.removeEventListener(ERP_SYNC_EVENT, sync);
-      window.removeEventListener('storage', sync);
+      window.removeEventListener("storage", sync);
     };
   }, []);
 
   const branchChoices =
-    branches.length > 0 ? branches : BRANCH_LIST.map((name, i) => ({ id: i + 1, name }));
+    branches.length > 0
+      ? branches
+      : BRANCH_LIST.map((name, i) => ({ id: i + 1, name }));
 
-  const approvedSyncCA = syncState.caRequests.find((r) => r.status === 'Approved');
-  const activeApprovedCA = approvedSyncCA || caDetails.find((c) => c.status === 'APPROVED');
+  // const approvedSyncCA = syncState.caRequests.find((r) => r.status === 'Approved');
+  // const activeApprovedCA = caDetails.find((c) => String(c?.status || '').trim().toUpperCase() === 'APPROVED') || approvedSyncCA;
+
+  const approvedSyncCA = syncState.caRequests.find(
+    (r) => r.status === "Approved",
+  );
+  const activeApprovedCA =
+    caDetails.find(
+      (c) =>
+        String(c?.status || "")
+          .trim()
+          .toUpperCase() === "APPROVED",
+    ) || approvedSyncCA;
+  // const activeApprovedCA = caDetails.find((c) => String(c?.status || '').trim().toUpperCase() === 'APPROVED') || approvedSyncCA;
+
   const latestCA = caDetails[0] || activeApprovedCA;
   const canSubmitCA = Boolean(activeApprovedCA);
 
   const handleAddCASubmit = async (e) => {
     e.preventDefault();
-    setCaFormError('');
+    setCaFormError("");
     if (
       !caForm.name.trim() ||
       !caForm.firm_name.trim() ||
@@ -93,7 +108,9 @@ export default function ApprovalsAuditCAModule({
       !caForm.email.trim() ||
       !caForm.phone.trim()
     ) {
-      setCaFormError('Name, Firm Name, Registration/Membership Number, Email, and Phone are required.');
+      setCaFormError(
+        "Name, Firm Name, Registration/Membership Number, Email, and Phone are required.",
+      );
       return;
     }
     setSavingCA(true);
@@ -105,12 +122,14 @@ export default function ApprovalsAuditCAModule({
         reg_number: caForm.reg_number,
         email: caForm.email,
         phone: caForm.phone,
-        branch: caForm.branch || 'Pune',
+        branch: caForm.branch || "Pune",
         reason: caForm.notes,
-        requestedBy: 'Accountant',
+        requestedBy: "Accountant",
       });
       if (onAddCADetails) {
-        const selectedBranchObj = branchChoices.find((b) => b.name === caForm.branch);
+        const selectedBranchObj = branchChoices.find(
+          (b) => b.name === caForm.branch,
+        );
         await onAddCADetails({
           ...caForm,
           branch_id: selectedBranchObj?.id || null,
@@ -118,18 +137,18 @@ export default function ApprovalsAuditCAModule({
       }
       setSyncState(loadErpSyncState());
       setCaForm({
-        requestType: 'Add New CA',
-        name: '',
-        firm_name: '',
-        reg_number: '',
-        email: '',
-        phone: '',
-        branch: '',
-        notes: '',
+        requestType: "Add New CA",
+        name: "",
+        firm_name: "",
+        reg_number: "",
+        email: "",
+        phone: "",
+        branch: "",
+        notes: "",
       });
       setShowAddCAModal(false);
     } catch (err) {
-      setCaFormError(err?.message || 'Failed to submit CA request.');
+      setCaFormError(err?.message || "Failed to submit CA request.");
     } finally {
       setSavingCA(false);
     }
@@ -137,35 +156,41 @@ export default function ApprovalsAuditCAModule({
 
   const handleAuditSubmit = (e) => {
     e.preventDefault();
-    setAuditFormError('');
+    setAuditFormError("");
     if (!auditForm.title.trim() || !auditForm.findings.trim()) {
-      setAuditFormError('Report title and audit findings summary are required.');
+      setAuditFormError(
+        "Report title and audit findings summary are required.",
+      );
       return;
     }
     submitAuditReport({
       ...auditForm,
-      submittedBy: 'Accountant',
+      submittedBy: "Accountant",
     });
     setSyncState(loadErpSyncState());
     setAuditForm({
-      title: '',
-      period: 'Dec 2026',
-      branch: selectedBranch === 'All Branches' ? 'Pune' : selectedBranch,
-      totalAmount: '',
-      discrepancies: '0',
-      findings: '',
+      title: "",
+      period: "Dec 2026",
+      branch: selectedBranch === "All Branches" ? "Pune" : selectedBranch,
+      totalAmount: "",
+      discrepancies: "0",
+      findings: "",
     });
     setShowAuditModal(false);
   };
 
   const matchesBranch = (branch) =>
-    selectedBranch === 'All Branches' ||
-    branch === 'All Branches' ||
+    selectedBranch === "All Branches" ||
+    branch === "All Branches" ||
     branch === selectedBranch;
 
   const filteredApprovals = approvals.filter((a) => matchesBranch(a.branch));
-  const pendingApprovals = filteredApprovals.filter((a) => a.status === 'Pending');
-  const historyApprovals = filteredApprovals.filter((a) => a.status !== 'Pending');
+  const pendingApprovals = filteredApprovals.filter(
+    (a) => a.status === "Pending",
+  );
+  const historyApprovals = filteredApprovals.filter(
+    (a) => a.status !== "Pending",
+  );
 
   const filteredAuditLogs = auditLogs.filter((l) => matchesBranch(l.branch));
 
@@ -176,9 +201,12 @@ export default function ApprovalsAuditCAModule({
       {/* Three Clean Sub-Tabs */}
       <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white p-2.5 shadow-sm border border-slate-200/80">
         {[
-          { id: 'approvals', label: `Approvals Queue (${pendingApprovals.length})` },
-          { id: 'audit', label: 'Internal Audit Logs' },
-          { id: 'ca', label: 'Monthly CA Report Submission' },
+          {
+            id: "approvals",
+            label: `Approvals Queue (${pendingApprovals.length})`,
+          },
+          { id: "audit", label: "Internal Audit Logs" },
+          { id: "ca", label: "Monthly CA Report Submission" },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -186,8 +214,8 @@ export default function ApprovalsAuditCAModule({
             onClick={() => setActiveTab(tab.id)}
             className={`rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-colors ${
               activeTab === tab.id
-                ? 'bg-[#3478C8] text-white shadow-sm'
-                : 'text-[#142B4A] hover:bg-[#8EC5F5]/25'
+                ? "bg-[#3478C8] text-white shadow-sm"
+                : "text-[#142B4A] hover:bg-[#8EC5F5]/25"
             }`}
           >
             {tab.label}
@@ -196,7 +224,7 @@ export default function ApprovalsAuditCAModule({
       </div>
 
       {/* Sub-Tab 1: Approvals Queue */}
-      {activeTab === 'approvals' && (
+      {activeTab === "approvals" && (
         <div className="space-y-6">
           <div className="rounded-2xl bg-white p-5 shadow-sm border border-slate-200/80">
             <h3 className="text-base font-bold text-[#142B4A] mb-1">
@@ -221,9 +249,12 @@ export default function ApprovalsAuditCAModule({
                         {item.id} • {item.branch} • {formatDate(item.date)}
                       </span>
                     </div>
-                    <p className="text-sm font-bold text-[#142B4A]">{item.title}</p>
+                    <p className="text-sm font-bold text-[#142B4A]">
+                      {item.title}
+                    </p>
                     <p className="text-xs text-slate-600">
-                      Requested by: <strong>{item.requestedBy}</strong> — {item.details}
+                      Requested by: <strong>{item.requestedBy}</strong> —{" "}
+                      {item.details}
                     </p>
                   </div>
 
@@ -233,7 +264,7 @@ export default function ApprovalsAuditCAModule({
                     </span>
                     <button
                       type="button"
-                      onClick={() => onApprovalAction(item.id, 'Approved')}
+                      onClick={() => onApprovalAction(item.id, "Approved")}
                       className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
                     >
                       <CheckCircle2 className="h-4 w-4" />
@@ -241,7 +272,7 @@ export default function ApprovalsAuditCAModule({
                     </button>
                     <button
                       type="button"
-                      onClick={() => onApprovalAction(item.id, 'Rejected')}
+                      onClick={() => onApprovalAction(item.id, "Rejected")}
                       className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-700"
                     >
                       <XCircle className="h-4 w-4" />
@@ -279,10 +310,14 @@ export default function ApprovalsAuditCAModule({
                 <tbody className="divide-y divide-slate-100">
                   {historyApprovals.map((item) => (
                     <tr key={item.id}>
-                      <td className="px-4 py-3 font-semibold text-[#142B4A]">{item.id}</td>
+                      <td className="px-4 py-3 font-semibold text-[#142B4A]">
+                        {item.id}
+                      </td>
                       <td className="px-4 py-3 text-xs">{item.type}</td>
                       <td className="px-4 py-3">{item.title}</td>
-                      <td className="px-4 py-3 text-xs text-slate-600">{item.branch}</td>
+                      <td className="px-4 py-3 text-xs text-slate-600">
+                        {item.branch}
+                      </td>
                       <td className="px-4 py-3 font-semibold">
                         {formatCurrency(item.amount)}
                       </td>
@@ -299,7 +334,7 @@ export default function ApprovalsAuditCAModule({
       )}
 
       {/* Sub-Tab 2: Internal Audit Logs */}
-      {activeTab === 'audit' && (
+      {activeTab === "audit" && (
         <div className="space-y-6">
           <div className="rounded-2xl bg-white p-5 shadow-sm border border-slate-200/80">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -309,13 +344,14 @@ export default function ApprovalsAuditCAModule({
                   Audit Reports Sent to Admin
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Generate and submit financial audit reports for Admin review and approval
+                  Generate and submit financial audit reports for Admin review
+                  and approval
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => {
-                  setAuditFormError('');
+                  setAuditFormError("");
                   setShowAuditModal(true);
                 }}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#142B4A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#3478C8] transition-colors"
@@ -342,14 +378,20 @@ export default function ApprovalsAuditCAModule({
                     .filter((r) => matchesBranch(r.branch))
                     .map((r) => (
                       <tr key={r.id} className="hover:bg-[#8EC5F5]/10">
-                        <td className="px-4 py-3 font-semibold text-[#142B4A]">{r.id}</td>
+                        <td className="px-4 py-3 font-semibold text-[#142B4A]">
+                          {r.id}
+                        </td>
                         <td className="px-4 py-3">
-                          <p className="font-semibold text-[#142B4A]">{r.title}</p>
+                          <p className="font-semibold text-[#142B4A]">
+                            {r.title}
+                          </p>
                           <p className="text-xs text-slate-500">
                             {r.period} · Submitted {r.submittedOn}
                           </p>
                         </td>
-                        <td className="px-4 py-3 text-xs text-slate-700">{r.branch}</td>
+                        <td className="px-4 py-3 text-xs text-slate-700">
+                          {r.branch}
+                        </td>
                         <td className="px-4 py-3 font-semibold text-[#142B4A]">
                           {formatCurrency(r.totalAmount)}
                         </td>
@@ -357,7 +399,7 @@ export default function ApprovalsAuditCAModule({
                           <StatusBadge status={r.status} />
                         </td>
                         <td className="px-4 py-3 text-xs text-slate-600">
-                          {r.reviewRemark || 'Awaiting Admin review'}
+                          {r.reviewRemark || "Awaiting Admin review"}
                         </td>
                       </tr>
                     ))}
@@ -374,7 +416,8 @@ export default function ApprovalsAuditCAModule({
                   Internal Financial Audit Trail
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Tracks record creation/edits, duplicate/missing entry flags, and attached invoices
+                  Tracks record creation/edits, duplicate/missing entry flags,
+                  and attached invoices
                 </p>
               </div>
             </div>
@@ -396,12 +439,16 @@ export default function ApprovalsAuditCAModule({
                     <tr key={log.id} className="hover:bg-[#8EC5F5]/10">
                       <td className="px-4 py-3">
                         <p className="font-semibold text-[#142B4A]">{log.id}</p>
-                        <p className="text-xs text-slate-500">{log.timestamp}</p>
+                        <p className="text-xs text-slate-500">
+                          {log.timestamp}
+                        </p>
                       </td>
                       <td className="px-4 py-3 text-xs font-semibold text-slate-800">
                         {log.actor}
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-700">{log.action}</td>
+                      <td className="px-4 py-3 text-xs text-slate-700">
+                        {log.action}
+                      </td>
                       <td className="px-4 py-3 text-xs font-medium text-[#142B4A]">
                         {log.target}
                       </td>
@@ -428,7 +475,7 @@ export default function ApprovalsAuditCAModule({
       )}
 
       {/* Sub-Tab 3: Monthly CA Report Submission */}
-      {activeTab === 'ca' && (
+      {activeTab === "ca" && (
         <div className="space-y-6">
           {/* CA Details Directory & Super Admin Approval Status */}
           <div className="rounded-2xl bg-white p-5 shadow-sm border border-slate-200/80">
@@ -438,13 +485,14 @@ export default function ApprovalsAuditCAModule({
                   CA Details & Approval Status
                 </h3>
                 <p className="text-xs text-slate-500">
-                  New Chartered Accountant profiles require Super Admin approval before they can submit monthly reports
+                  New Chartered Accountant profiles require Super Admin approval
+                  before they can submit monthly reports
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => {
-                  setCaFormError('');
+                  setCaFormError("");
                   setShowAddCAModal(true);
                 }}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#142B4A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#3478C8] transition-colors"
@@ -455,7 +503,9 @@ export default function ApprovalsAuditCAModule({
             </div>
 
             <div className="mb-4 rounded-xl border border-slate-200 bg-[#F3F6FB] p-3 text-xs text-slate-600">
-              Accountant cannot modify the active Chartered Accountant directly. Any request to add a new CA or change the existing CA requires <strong>Admin Approval</strong>.
+              Accountant cannot modify the active Chartered Accountant directly.
+              Any request to add a new CA or change the existing CA requires{" "}
+              <strong>Admin Approval</strong>.
             </div>
 
             {syncState.caRequests.length > 0 && (
@@ -477,19 +527,32 @@ export default function ApprovalsAuditCAModule({
                     {syncState.caRequests.map((req) => (
                       <tr key={req.id}>
                         <td className="px-4 py-2.5 text-xs">
-                          <p className="font-semibold text-[#142B4A]">{req.requestType}</p>
-                          <p className="text-slate-500">{req.id} · {req.requestedOn}</p>
+                          <p className="font-semibold text-[#142B4A]">
+                            {req.requestType}
+                          </p>
+                          <p className="text-slate-500">
+                            {req.id} · {req.requestedOn}
+                          </p>
                         </td>
                         <td className="px-4 py-2.5 text-xs">
-                          <p className="font-semibold text-[#142B4A]">{req.name}</p>
-                          <p className="text-slate-500">{req.firm_name} ({req.reg_number})</p>
+                          <p className="font-semibold text-[#142B4A]">
+                            {req.name}
+                          </p>
+                          <p className="text-slate-500">
+                            {req.firm_name} ({req.reg_number})
+                          </p>
                         </td>
-                        <td className="px-4 py-2.5 text-xs text-slate-700">{req.branch}</td>
+                        <td className="px-4 py-2.5 text-xs text-slate-700">
+                          {req.branch}
+                        </td>
                         <td className="px-4 py-2.5">
                           <StatusBadge status={req.status} />
                         </td>
                         <td className="px-4 py-2.5 text-xs text-slate-600">
-                          {req.reviewRemark || (req.status === 'Pending' ? 'Awaiting Admin approval' : '—')}
+                          {req.reviewRemark ||
+                            (req.status === "Pending"
+                              ? "Awaiting Admin approval"
+                              : "—")}
                         </td>
                       </tr>
                     ))}
@@ -512,34 +575,50 @@ export default function ApprovalsAuditCAModule({
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {caDetails.map((ca) => (
-                    <tr key={ca.id || ca.ca_code} className="hover:bg-[#8EC5F5]/10">
+                    <tr
+                      key={ca.id || ca.ca_code}
+                      className="hover:bg-[#8EC5F5]/10"
+                    >
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-[#142B4A]">{ca.name}</p>
+                        <p className="font-semibold text-[#142B4A]">
+                          {ca.name}
+                        </p>
                         <p className="text-xs text-slate-500">{ca.ca_code}</p>
                       </td>
                       <td className="px-4 py-3">
-                        <p className="font-medium text-slate-800">{ca.firm_name}</p>
-                        <p className="text-xs font-mono text-slate-500">{ca.reg_number}</p>
+                        <p className="font-medium text-slate-800">
+                          {ca.firm_name}
+                        </p>
+                        <p className="text-xs font-mono text-slate-500">
+                          {ca.reg_number}
+                        </p>
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-600">
                         <p>{ca.email}</p>
                         <p>{ca.phone}</p>
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-700">
-                        {ca.branch_name || ca.branch || 'All Branches'}
+                        {ca.branch_name || ca.branch || "All Branches"}
                       </td>
                       <td className="px-4 py-3">
                         <StatusBadge status={ca.status} />
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-600">
-                        {ca.review_remark || (ca.status === 'PENDING' ? 'Awaiting Super Admin approval' : '—')}
+                        {ca.review_remark ||
+                          (ca.status === "PENDING"
+                            ? "Awaiting Super Admin approval"
+                            : "—")}
                       </td>
                     </tr>
                   ))}
                   {caDetails.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="py-6 text-center text-xs text-slate-500">
-                        No CA details registered yet. Click &quot;Add CA Details&quot; to submit one for approval.
+                      <td
+                        colSpan={6}
+                        className="py-6 text-center text-xs text-slate-500"
+                      >
+                        No CA details registered yet. Click &quot;Add CA
+                        Details&quot; to submit one for approval.
                       </td>
                     </tr>
                   )}
@@ -552,7 +631,12 @@ export default function ApprovalsAuditCAModule({
             <div className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
               <Lock className="h-4 w-4 text-amber-600 shrink-0" />
               <span>
-                No APPROVED CA profile is active ({latestCA ? `latest: ${latestCA.name} — ${latestCA.status}` : 'none registered'}). Report submission is blocked by the backend until Super Admin approves a CA.
+                No APPROVED CA profile is active (
+                {latestCA
+                  ? `latest: ${latestCA.name} — ${latestCA.status}`
+                  : "none registered"}
+                ). Report submission is blocked by the backend until Super Admin
+                approves a CA.
               </span>
             </div>
           )}
@@ -599,7 +683,7 @@ export default function ApprovalsAuditCAModule({
 
               {/* Delivery Simulation Buttons */}
               <div className="space-y-2">
-                {caData.deliveryStatus === 'Failed' ? (
+                {caData.deliveryStatus === "Failed" ? (
                   <button
                     type="button"
                     disabled={!canSubmitCA}
@@ -624,14 +708,14 @@ export default function ApprovalsAuditCAModule({
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <button
                     type="button"
-                    onClick={() => onUpdateCAStatus('Failed')}
+                    onClick={() => onUpdateCAStatus("Failed")}
                     className="rounded-lg border border-slate-200 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
                   >
                     Simulate Failure
                   </button>
                   <button
                     type="button"
-                    onClick={() => onUpdateCAStatus('CA Acknowledged')}
+                    onClick={() => onUpdateCAStatus("CA Acknowledged")}
                     className="rounded-lg border border-slate-200 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50"
                   >
                     Mark CA Acknowledged
@@ -646,10 +730,12 @@ export default function ApprovalsAuditCAModule({
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                   <div>
                     <h3 className="text-base font-bold text-[#142B4A]">
-                      Monthly CA Statement Package Checklist ({caData.currentPeriod})
+                      Monthly CA Statement Package Checklist (
+                      {caData.currentPeriod})
                     </h3>
                     <p className="text-xs text-slate-500">
-                      Verify all branch statements before dispatching email package
+                      Verify all branch statements before dispatching email
+                      package
                     </p>
                   </div>
                   <button
@@ -679,10 +765,14 @@ export default function ApprovalsAuditCAModule({
                           <p className="text-sm font-semibold text-[#142B4A]">
                             {chk.item}
                           </p>
-                          <p className="text-xs text-slate-500">Branch: {chk.branch}</p>
+                          <p className="text-xs text-slate-500">
+                            Branch: {chk.branch}
+                          </p>
                         </div>
                       </div>
-                      <StatusBadge status={chk.ready ? 'Completed' : 'Pending'} />
+                      <StatusBadge
+                        status={chk.ready ? "Completed" : "Pending"}
+                      />
                     </label>
                   ))}
                 </div>
@@ -710,14 +800,22 @@ export default function ApprovalsAuditCAModule({
                 <tbody className="divide-y divide-slate-100">
                   {caData.pastSubmissions.map((sub) => (
                     <tr key={sub.id}>
-                      <td className="px-4 py-3 font-semibold text-[#142B4A]">{sub.id}</td>
+                      <td className="px-4 py-3 font-semibold text-[#142B4A]">
+                        {sub.id}
+                      </td>
                       <td className="px-4 py-3 font-medium">{sub.month}</td>
-                      <td className="px-4 py-3 text-xs text-slate-600">{sub.sentOn}</td>
-                      <td className="px-4 py-3 text-xs text-slate-700">{sub.sentBy}</td>
+                      <td className="px-4 py-3 text-xs text-slate-600">
+                        {sub.sentOn}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-700">
+                        {sub.sentBy}
+                      </td>
                       <td className="px-4 py-3">
                         <StatusBadge status={sub.status} />
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-600">{sub.remarks}</td>
+                      <td className="px-4 py-3 text-xs text-slate-600">
+                        {sub.remarks}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -744,14 +842,19 @@ export default function ApprovalsAuditCAModule({
                 <span>
                   • {c.item} ({c.branch})
                 </span>
-                <span className={c.ready ? 'text-emerald-700 font-bold' : 'text-amber-700'}>
-                  {c.ready ? 'Verified' : 'Incomplete'}
+                <span
+                  className={
+                    c.ready ? "text-emerald-700 font-bold" : "text-amber-700"
+                  }
+                >
+                  {c.ready ? "Verified" : "Incomplete"}
                 </span>
               </div>
             ))}
           </div>
           <p className="text-slate-500">
-            Format: Consolidated ZIP containing Excel Ledgers, PDF Vouchers, and GST B2C Summary.
+            Format: Consolidated ZIP containing Excel Ledgers, PDF Vouchers, and
+            GST B2C Summary.
           </p>
         </div>
       </Modal>
@@ -766,10 +869,14 @@ export default function ApprovalsAuditCAModule({
       >
         <form onSubmit={handleAddCASubmit} className="space-y-3.5 text-xs">
           <div>
-            <label className="block font-semibold text-[#142B4A] mb-1">Request Type *</label>
+            <label className="block font-semibold text-[#142B4A] mb-1">
+              Request Type *
+            </label>
             <select
               value={caForm.requestType}
-              onChange={(e) => setCaForm((p) => ({ ...p, requestType: e.target.value }))}
+              onChange={(e) =>
+                setCaForm((p) => ({ ...p, requestType: e.target.value }))
+              }
               className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
             >
               <option value="Add New CA">Add New CA</option>
@@ -778,23 +885,31 @@ export default function ApprovalsAuditCAModule({
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block font-semibold text-[#142B4A] mb-1">CA Name *</label>
+              <label className="block font-semibold text-[#142B4A] mb-1">
+                CA Name *
+              </label>
               <input
                 type="text"
                 required
                 value={caForm.name}
-                onChange={(e) => setCaForm((p) => ({ ...p, name: e.target.value }))}
+                onChange={(e) =>
+                  setCaForm((p) => ({ ...p, name: e.target.value }))
+                }
                 placeholder="CA Rajesh Kulkarni"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block font-semibold text-[#142B4A] mb-1">Firm Name *</label>
+              <label className="block font-semibold text-[#142B4A] mb-1">
+                Firm Name *
+              </label>
               <input
                 type="text"
                 required
                 value={caForm.firm_name}
-                onChange={(e) => setCaForm((p) => ({ ...p, firm_name: e.target.value }))}
+                onChange={(e) =>
+                  setCaForm((p) => ({ ...p, firm_name: e.target.value }))
+                }
                 placeholder="Kulkarni & Co. Chartered Accountants"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
               />
@@ -807,16 +922,22 @@ export default function ApprovalsAuditCAModule({
                 type="text"
                 required
                 value={caForm.reg_number}
-                onChange={(e) => setCaForm((p) => ({ ...p, reg_number: e.target.value }))}
+                onChange={(e) =>
+                  setCaForm((p) => ({ ...p, reg_number: e.target.value }))
+                }
                 placeholder="FRN-310940W"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block font-semibold text-[#142B4A] mb-1">Branch</label>
+              <label className="block font-semibold text-[#142B4A] mb-1">
+                Branch
+              </label>
               <select
                 value={caForm.branch}
-                onChange={(e) => setCaForm((p) => ({ ...p, branch: e.target.value }))}
+                onChange={(e) =>
+                  setCaForm((p) => ({ ...p, branch: e.target.value }))
+                }
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
               >
                 <option value="">All Branches</option>
@@ -828,23 +949,31 @@ export default function ApprovalsAuditCAModule({
               </select>
             </div>
             <div>
-              <label className="block font-semibold text-[#142B4A] mb-1">Email *</label>
+              <label className="block font-semibold text-[#142B4A] mb-1">
+                Email *
+              </label>
               <input
                 type="email"
                 required
                 value={caForm.email}
-                onChange={(e) => setCaForm((p) => ({ ...p, email: e.target.value }))}
+                onChange={(e) =>
+                  setCaForm((p) => ({ ...p, email: e.target.value }))
+                }
                 placeholder="ca.firm@example.in"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block font-semibold text-[#142B4A] mb-1">Phone *</label>
+              <label className="block font-semibold text-[#142B4A] mb-1">
+                Phone *
+              </label>
               <input
                 type="tel"
                 required
                 value={caForm.phone}
-                onChange={(e) => setCaForm((p) => ({ ...p, phone: e.target.value }))}
+                onChange={(e) =>
+                  setCaForm((p) => ({ ...p, phone: e.target.value }))
+                }
                 placeholder="+91 98230 00000"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
               />
@@ -852,11 +981,15 @@ export default function ApprovalsAuditCAModule({
           </div>
 
           <div>
-            <label className="block font-semibold text-[#142B4A] mb-1">Notes</label>
+            <label className="block font-semibold text-[#142B4A] mb-1">
+              Notes
+            </label>
             <textarea
               rows={2}
               value={caForm.notes}
-              onChange={(e) => setCaForm((p) => ({ ...p, notes: e.target.value }))}
+              onChange={(e) =>
+                setCaForm((p) => ({ ...p, notes: e.target.value }))
+              }
               placeholder="Audit scope or GST filing notes"
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
             />
@@ -881,7 +1014,7 @@ export default function ApprovalsAuditCAModule({
               disabled={savingCA}
               className="rounded-xl bg-[#3478C8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#142B4A] disabled:opacity-60"
             >
-              {savingCA ? 'Submitting...' : 'Submit for Super Admin Approval'}
+              {savingCA ? "Submitting..." : "Submit for Super Admin Approval"}
             </button>
           </div>
         </form>
@@ -897,31 +1030,43 @@ export default function ApprovalsAuditCAModule({
       >
         <form onSubmit={handleAuditSubmit} className="space-y-3.5 text-xs">
           <div>
-            <label className="block font-semibold text-[#142B4A] mb-1">Report Title *</label>
+            <label className="block font-semibold text-[#142B4A] mb-1">
+              Report Title *
+            </label>
             <input
               type="text"
               required
               value={auditForm.title}
-              onChange={(e) => setAuditForm((p) => ({ ...p, title: e.target.value }))}
+              onChange={(e) =>
+                setAuditForm((p) => ({ ...p, title: e.target.value }))
+              }
               placeholder="e.g. Monthly Fee & Expense Audit Report"
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#142B4A]"
             />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block font-semibold text-[#142B4A] mb-1">Audit Period</label>
+              <label className="block font-semibold text-[#142B4A] mb-1">
+                Audit Period
+              </label>
               <input
                 type="text"
                 value={auditForm.period}
-                onChange={(e) => setAuditForm((p) => ({ ...p, period: e.target.value }))}
+                onChange={(e) =>
+                  setAuditForm((p) => ({ ...p, period: e.target.value }))
+                }
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#142B4A]"
               />
             </div>
             <div>
-              <label className="block font-semibold text-[#142B4A] mb-1">Branch</label>
+              <label className="block font-semibold text-[#142B4A] mb-1">
+                Branch
+              </label>
               <select
                 value={auditForm.branch}
-                onChange={(e) => setAuditForm((p) => ({ ...p, branch: e.target.value }))}
+                onChange={(e) =>
+                  setAuditForm((p) => ({ ...p, branch: e.target.value }))
+                }
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-[#142B4A]"
               >
                 {branchChoices.map((b) => (
@@ -932,33 +1077,45 @@ export default function ApprovalsAuditCAModule({
               </select>
             </div>
             <div>
-              <label className="block font-semibold text-[#142B4A] mb-1">Audited Amount (₹)</label>
+              <label className="block font-semibold text-[#142B4A] mb-1">
+                Audited Amount (₹)
+              </label>
               <input
                 type="number"
                 min="0"
                 value={auditForm.totalAmount}
-                onChange={(e) => setAuditForm((p) => ({ ...p, totalAmount: e.target.value }))}
+                onChange={(e) =>
+                  setAuditForm((p) => ({ ...p, totalAmount: e.target.value }))
+                }
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#142B4A]"
               />
             </div>
             <div>
-              <label className="block font-semibold text-[#142B4A] mb-1">Discrepancy Count</label>
+              <label className="block font-semibold text-[#142B4A] mb-1">
+                Discrepancy Count
+              </label>
               <input
                 type="number"
                 min="0"
                 value={auditForm.discrepancies}
-                onChange={(e) => setAuditForm((p) => ({ ...p, discrepancies: e.target.value }))}
+                onChange={(e) =>
+                  setAuditForm((p) => ({ ...p, discrepancies: e.target.value }))
+                }
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#142B4A]"
               />
             </div>
           </div>
           <div>
-            <label className="block font-semibold text-[#142B4A] mb-1">Findings Summary *</label>
+            <label className="block font-semibold text-[#142B4A] mb-1">
+              Findings Summary *
+            </label>
             <textarea
               rows={3}
               required
               value={auditForm.findings}
-              onChange={(e) => setAuditForm((p) => ({ ...p, findings: e.target.value }))}
+              onChange={(e) =>
+                setAuditForm((p) => ({ ...p, findings: e.target.value }))
+              }
               placeholder="Summarize ledger reconciliation, vouchers, and GST compliance findings..."
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-[#142B4A]"
             />
@@ -994,7 +1151,7 @@ export default function ApprovalsAuditCAModule({
         subtitle={
           selectedAuditInvoice
             ? `${selectedAuditInvoice.id} • ${selectedAuditInvoice.invoiceLink}`
-            : ''
+            : ""
         }
         maxWidth="max-w-md"
       >
@@ -1004,14 +1161,15 @@ export default function ApprovalsAuditCAModule({
               <strong>Record:</strong> {selectedAuditInvoice.target}
             </p>
             <p>
-              <strong>Action:</strong> {selectedAuditInvoice.action} by{' '}
+              <strong>Action:</strong> {selectedAuditInvoice.action} by{" "}
               {selectedAuditInvoice.actor}
             </p>
             <p>
               <strong>Timestamp:</strong> {selectedAuditInvoice.timestamp}
             </p>
             <p>
-              <strong>Attachment:</strong> {selectedAuditInvoice.invoiceLink} (Verified PDF/Scan)
+              <strong>Attachment:</strong> {selectedAuditInvoice.invoiceLink}{" "}
+              (Verified PDF/Scan)
             </p>
           </div>
         )}
