@@ -101,7 +101,7 @@ Dispatches WhatsApp fee reminders (`BEFORE_DUE` 3 days before due date or `ON_DU
 ## 6. Super Admin Unified Approvals & Audit
 
 ### `GET /api/super-admin/approvals?type=<type>&status=<status>&date_from=YYYY-MM-DD&date_to=YYYY-MM-DD&q=<search>`
-*Role: `Super Admin`.* Unified inbox including `New CA Details`, `Branch Access Request`, `Branch Expense`, `Trainer Claim`, and `Leave`.
+*Role: `Super Admin`.* Unified inbox including `New CA Details`, `Branch Access Request`, `Branch Expense`, `Trainer Claim`, and `Leave`. Any other `request_type` stored in `approval_requests` (e.g. a `Student Transfer` forwarded from the Branch Owner UI once it is created server-side) is also listable and filterable by `type`.
 
 ### `POST /api/super-admin/approvals/{approval_id}/decide`
 *Role: `Super Admin`.* Body: `{ "decision": "Approved" | "Rejected", "remarks": "optional", "expires_at": "optional ISO datetime" }`.
@@ -110,3 +110,16 @@ Dispatches WhatsApp fee reminders (`BEFORE_DUE` 3 days before due date or `ON_DU
 
 ### `GET /api/audit-logs?branch_id=<id>`
 *Roles: `Super Admin`, `Accountant`.* Returns financial and access audit logs.
+
+---
+
+## 7. Notifications
+
+### `GET /api/notifications`
+*Any authenticated role (Super Admin, Accountant, Branch Owner, ...).* Returns the 30 most recent notifications addressed to the user directly (`user_id`) or to the user's role (`target_role`):
+`{ "ok": true, "notifications": [ { "id", "alert_type", "title", "message", "is_read", "branch_id", "created_at" } ] }`.
+The Branch Owner module's Notifications page renders these rows alongside its locally derived branch alerts (overdue fees, low attendance, grievances, support requests, pending transfers, open audits) and announcements.
+
+### `PATCH /api/notifications/{notification_id}/read`
+Marks a notification as read for the owning user or role target. The Branch Owner Notifications page calls this on click / "Mark all read" whenever an auth token is present; failures are ignored so the local read-state still applies.
+
