@@ -11,6 +11,7 @@ import { api } from '../services/api.js';
 import { pillClass } from '../config.js';
 import { fmt, inRange } from '../utils/dates.js';
 import { downloadCSV } from '../utils/csv.js';
+import { tabIcon } from '../utils/tabIcons.js';
 import { loadErpSyncState, submitTransferRequest } from '../../../utils/erpSyncStore.js';
 
 export default function ModulePage() {
@@ -220,29 +221,34 @@ function ModuleView({ cfg }) {
     <>
       <div className="head">
         <div><h1>{cfg.name}</h1><p className="sub">{cfg.sub}</p></div>
-        {table.canAdd !== false && canWrite && (
-          <button className="btn" onClick={() => setDialog({ mode: 'add', record: null })}>
-            <Icon name="plus" size={18} />
-            {table.id && table.title === 'Student' ? 'Register student' : `Add ${table.title?.toLowerCase() || 'new'}`}
-          </button>
-        )}
+        <div className="head-actions">
+          {table.canAdd !== false && canWrite && (
+            <button className="btn" onClick={() => setDialog({ mode: 'add', record: null })}>
+              <Icon name="plus" size={18} />
+              {table.id && table.title === 'Student' ? 'Register student' : `Add ${table.title?.toLowerCase() || 'new'}`}
+            </button>
+          )}
+          <label className="search module-header-search">
+            <Icon name="search" size={16} />
+            <input
+              placeholder={`Search ${feature.toLowerCase()}${table.fields.some((f) => f.key === 'studentCode') ? ' or Student ID' : ''}…`}
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+              aria-label="Search records"
+            />
+          </label>
+        </div>
       </div>
 
-      <div className="tabs-row">
-        <div className="tabs" role="tablist">
+      <div className={`tabs-row tabs-no-scrollbar${['students', 'courses', 'academic'].includes(cfg.id) ? ' wrapping-tabs-row' : ''}`}>
+        <div className={`tabs${['students', 'courses', 'academic'].includes(cfg.id) ? ' wrapping-tabs' : ''}${cfg.id === 'courses' ? ' courses-tabs-grid' : ''}${cfg.id === 'academic' ? ' academic-tabs-grid' : ''}`} role="tablist">
           {cfg.features.map((f) => (
-            <button key={f} role="tab" aria-selected={f === feature} className={f === feature ? 'on' : ''} onClick={() => changeTab(f)}>{f}</button>
+            <button key={f} role="tab" aria-selected={f === feature} className={f === feature ? 'on' : ''} onClick={() => changeTab(f)}>
+              <Icon name={tabIcon(f)} size={16} />
+              <span>{f}</span>
+            </button>
           ))}
         </div>
-        <label className="search tabs-search">
-          <Icon name="search" size={16} />
-          <input
-            placeholder={`Search ${feature.toLowerCase()}${table.fields.some((f) => f.key === 'studentCode') ? ' or Student ID' : ''}…`}
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            aria-label="Search records"
-          />
-        </label>
       </div>
 
       {table.note && (
