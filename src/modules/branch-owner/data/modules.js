@@ -250,6 +250,21 @@ const COURSE_TABLES = {
     ...COURSE_BASE, canAdd: false,
     fields: [COURSE_FIELDS[0], ...pick(COURSE_FIELDS, ['name', 'category', 'description', 'status'], { category: { table: true }, description: { table: true } })]
   }),
+  'Course Completion': table('Course completion', {
+    derive: (get) => {
+      const students = get(...SRC.students);
+      return get(...SRC.courses).map((c) => {
+        const enrolled = students.filter((s) => s.course === c.name && s.status !== 'Dropped');
+        const done = enrolled.filter((s) => s.status === 'Completed').length;
+        return {
+          code: c.code, name: c.name, batches: get(...SRC.batches).filter((b) => b.course === c.name).length, enrolled: enrolled.length, completed: done,
+          completion: enrolled.length ? Math.round((done / enrolled.length) * 100) : 0,
+          status: !enrolled.length ? 'Upcoming' : done === enrolled.length ? 'Completed' : 'In Progress'
+        };
+      });
+    },
+    fields: [V('code', 'Course ID'), V('name', 'Course'), V('batches', 'Batches'), V('enrolled', 'Enrolled'), V('completed', 'Completed'), V('completion', 'Completion', { suffix: '%' }), V('status', 'Status')]
+  }),
   'Syllabus Management': table('Syllabus module', {
     endpoint: 'syllabus',
     seed: S.SYLLABUS,
@@ -282,21 +297,6 @@ const COURSE_TABLES = {
       });
     },
     fields: [V('batchCode', 'Batch ID'), V('name', 'Batch'), V('course', 'Course'), V('strength', 'Strength'), V('progress', 'Progress', { suffix: '%' }), V('endDate', 'Ends', { type: 'date' }), V('status', 'Status')]
-  }),
-  'Course Completion': table('Course completion', {
-    derive: (get) => {
-      const students = get(...SRC.students);
-      return get(...SRC.courses).map((c) => {
-        const enrolled = students.filter((s) => s.course === c.name && s.status !== 'Dropped');
-        const done = enrolled.filter((s) => s.status === 'Completed').length;
-        return {
-          code: c.code, name: c.name, batches: get(...SRC.batches).filter((b) => b.course === c.name).length, enrolled: enrolled.length, completed: done,
-          completion: enrolled.length ? Math.round((done / enrolled.length) * 100) : 0,
-          status: !enrolled.length ? 'Upcoming' : done === enrolled.length ? 'Completed' : 'In Progress'
-        };
-      });
-    },
-    fields: [V('code', 'Course ID'), V('name', 'Course'), V('batches', 'Batches'), V('enrolled', 'Enrolled'), V('completed', 'Completed'), V('completion', 'Completion', { suffix: '%' }), V('status', 'Status')]
   })
 };
 
@@ -343,18 +343,6 @@ const ACADEMIC_TABLES = {
     note: 'Read-only. Exam schedules and marks are maintained in the separate Examination module and synced here.',
     fields: [V('reference', 'Reference'), V('title', 'Exam'), V('batch', 'Batch'), V('examDate', 'Exam date', { type: 'date' }), V('startTime', 'Time'), V('maxMarks', 'Max marks'), V('avgMarks', 'Avg marks'), V('passPct', 'Pass rate', { suffix: '%' }), V('status', 'Status')],
     readOnly: true
-  }),
-  'Assessments': table('Assessment', {
-    endpoint: 'assessments',
-    seed: S.ASSESSMENTS,
-    fields: [
-      F('title', 'Assessment', 'text', { req: true }),
-      sel('type', 'Type', ['Quiz', 'Practical', 'Viva', 'Written']),
-      rs('batch', 'Batch', R_BATCH),
-      dt('date', 'Assessment date'),
-      F('avgScore', 'Average score (%)', 'number', { min: 0, max: 100, suffix: '%' }),
-      status(['Scheduled', 'Completed'])
-    ]
   }),
   'Projects': table('Project', {
     endpoint: 'projects',

@@ -10,6 +10,8 @@ import { attendanceByStudent, read, avg, sum } from '../data/analytics.js';
 import { downloadCSV } from '../utils/csv.js';
 import { fmt, inRange, inr } from '../utils/dates.js';
 import { COLORS } from '../styles/colors.js';
+import Icon from '../components/Icon.jsx';
+import { tabIcon } from '../utils/tabIcons.js';
 
 const V = (key, label, o = {}) => ({ key, label, ...o });
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
@@ -149,8 +151,13 @@ export default function Reports() {
         </div>
       </div>
 
-      <div className="tabs no-print" role="tablist">
-        {REPORTS.map((r) => <button key={r.id} role="tab" aria-selected={r.id === id} className={r.id === id ? 'on' : ''} onClick={() => (r.id === 'exam' ? navigate('/exam') : setId(r.id))}>{r.name}{r.id === 'exam' ? ' ↗' : ''}</button>)}
+      <div className="tabs tabs-no-scrollbar no-print" role="tablist">
+        {REPORTS.map((r) => (
+          <button key={r.id} role="tab" aria-selected={r.id === id} className={r.id === id ? 'on' : ''} onClick={() => (r.id === 'exam' ? navigate('/exam') : setId(r.id))}>
+            <Icon name={tabIcon(r.name)} size={16} />
+            <span>{r.name}{r.id === 'exam' ? ' ↗' : ''}</span>
+          </button>
+        ))}
       </div>
 
       <div className="card filters-card no-print">

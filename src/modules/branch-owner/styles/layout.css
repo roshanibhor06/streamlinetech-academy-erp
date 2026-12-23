@@ -13,6 +13,7 @@
   flex-wrap: wrap;
 }
 .hello { color: var(--primary); font-size: 13px; margin-bottom: 6px; font-weight: 600; }
-.head-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.head-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.head-actions .module-header-search { width: 280px; max-width: 280px; min-width: 200px; flex: 0 1 280px; height: 38px; }
 
 }
