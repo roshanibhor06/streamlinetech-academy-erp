@@ -84,15 +84,10 @@ const STUDENT_TABLES = {
     validate: validateBatchMatchesCourse,
     note: 'Student IDs (ST-PUN-2026-0001) are generated automatically on registration and never change or get reused.'
   }),
-  'Profile Management': table('Student profile', {
+  'Student Profile Management': table('Student profile', {
     ...STUDENT_BASE,
     canAdd: false,
-    fields: [STUDENT_FIELDS[0], ...pick(STUDENT_FIELDS, ['name', 'dob', 'gender', 'phone', 'email', 'guardian', 'address'], { dob: { table: true }, email: { table: true }, guardian: { table: true } })]
-  }),
-  'Academic Details': table('Academic details', {
-    ...STUDENT_BASE,
-    canAdd: false,
-    fields: [STUDENT_FIELDS[0], ...pick(STUDENT_FIELDS, ['name', 'qualification', 'college', 'yearOfPassing', 'percentage'], { college: { table: true }, yearOfPassing: { table: true }, percentage: { table: true } })]
+    fields: STUDENT_FIELDS
   }),
   'Document Management': table('Document', {
     endpoint: 'student-documents',
@@ -104,22 +99,15 @@ const STUDENT_TABLES = {
       dt('uploadedOn', 'Uploaded on', { dmax: 'today', default: '' }),
       status(['Pending', 'Verified', 'Rejected'])
     ],
-    nameKey: 'studentName',
-    actions: [
-      { label: 'Verify', patch: { status: 'Verified' }, when: (r) => r.status === 'Pending', tone: 'ok' },
-      { label: 'Reject', patch: { status: 'Rejected' }, when: (r) => r.status === 'Pending', tone: 'bad' }
-    ]
-  }),
-  'Status Management': table('Student status', {
-    ...STUDENT_BASE,
-    canAdd: false,
-    fields: [STUDENT_FIELDS[0], ...pick(STUDENT_FIELDS, ['name', 'status', 'statusReason', 'statusSince'], { statusReason: { table: true, req: false }, statusSince: { table: true } })]
+    nameKey: 'studentName'
   }),
   'Transfer Requests': table('Transfer request', {
     endpoint: 'student-transfers',
     seed: S.TRANSFERS,
     id: { key: 'reference', prefix: 'TRF' },
-    note: 'Student transfer requests are handled by Admin. Branch Owners can submit and track transfer requests here.',
+    readOnly: true,
+    canAdd: false,
+    note: 'Branch Owners can review and forward transfer requests to Super Admin.',
     fields: [
       F('reference', 'Reference', 'id'),
       ...stu(),
@@ -235,17 +223,16 @@ const BATCH_FIELDS = [
   F('batchCode', 'Batch ID', 'id'),
   F('name', 'Batch name', 'text', { req: true, hint: 'e.g. FSD-C' }),
   rs('course', 'Course', R_COURSE),
-  rs('trainer', 'Lead trainer', R_TRAINER, { table: false }),
   dt('startDate', 'Start date'),
   dt('endDate', 'End date', { dmin: { field: 'startDate' }, dminMsg: 'End date cannot be earlier than start date' }),
   tm('startTime', 'Class start time', { table: false }),
   tm('endTime', 'Class end time', { table: false, after: 'startTime' }),
   num('capacity', 'Capacity', { min: 1, max: 200 }),
-  status(['Upcoming', 'Running', 'Completed'])
+  status(['Active', 'Inactive', 'Completed'])
 ];
 
 const COURSE_TABLES = {
-  'Course Management': table('Course', { ...COURSE_BASE, fields: COURSE_FIELDS }),
+  'Course Management': table('Course', { ...COURSE_BASE, canAdd: false, fields: COURSE_FIELDS }),
   'Course Description': table('Course description', {
     ...COURSE_BASE, canAdd: false,
     fields: [COURSE_FIELDS[0], ...pick(COURSE_FIELDS, ['name', 'category', 'description', 'status'], { category: { table: true }, description: { table: true } })]
@@ -285,19 +272,6 @@ const COURSE_TABLES = {
     ...STUDENT_BASE, canAdd: false, validate: validateBatchMatchesCourse,
     fields: [STUDENT_FIELDS[0], ...pick(STUDENT_FIELDS, ['name', 'course', 'batch', 'status'], { batch: { table: true } })]
   }),
-  'Trainer Batch Allocation': ALLOC_TABLE,
-  'Batch Status': table('Batch status', {
-    derive: (get) => {
-      const students = get(...SRC.students).filter((s) => ['Active', 'Completed', 'Inactive'].includes(s.status));
-      const today = new Date().toISOString().slice(0, 10);
-      return get(...SRC.batches).map((b) => {
-        const span = (new Date(b.endDate) - new Date(b.startDate)) || 1;
-        const pct = Math.max(0, Math.min(100, Math.round(((new Date(b.status === 'Completed' ? b.endDate : today) - new Date(b.startDate)) / span) * 100)));
-        return { batchCode: b.batchCode, name: b.name, course: b.course, strength: `${students.filter((s) => s.batch === b.name).length} / ${b.capacity}`, progress: b.status === 'Upcoming' ? 0 : pct, endDate: b.endDate, status: b.status };
-      });
-    },
-    fields: [V('batchCode', 'Batch ID'), V('name', 'Batch'), V('course', 'Course'), V('strength', 'Strength'), V('progress', 'Progress', { suffix: '%' }), V('endDate', 'Ends', { type: 'date' }), V('status', 'Status')]
-  })
 };
 
 // ================== ACADEMIC MONITORING ==================
@@ -643,13 +617,25 @@ const COMM_TABLES = {
 };
 
 export const MODULES = {
-  students: { id: 'students', name: 'Students', sub: 'Register students, manage profiles, documents, enrollment and transfers.', features: Object.keys(STUDENT_TABLES), tables: STUDENT_TABLES },
-  trainers: { id: 'trainers', name: 'Trainers', sub: 'Manage trainers, availability, batch allocation, workload and performance.', features: Object.keys(TRAINER_TABLES), tables: TRAINER_TABLES },
+  students: {
+    id: 'students',
+    name: 'Students',
+    sub: 'Register students and manage complete student profiles.',
+    features: ['Registration & Records', 'Student Profile Management', 'Transfer Requests'],
+    tables: STUDENT_TABLES
+  },
+  trainers: {
+    id: 'trainers',
+    name: 'Trainers',
+    sub: 'Manage trainer records, availability, batch allocation, workload and performance.',
+    features: ['Trainer Records', 'Availability', 'Batch Allocation', 'Workload Monitoring', 'Performance Monitoring'],
+    tables: TRAINER_TABLES
+  },
   courses: {
     id: 'courses',
     name: 'Courses & Batches',
-    sub: 'Create courses, run batches and allocate students and trainers.',
-    features: ['Course Management', 'Course Completion', 'Batch Management', 'Student Batch Allocation', 'Trainer Batch Allocation', 'Batch Status'],
+    sub: 'Create courses, run batches and allocate students.',
+    features: ['Course Management', 'Course Completion', 'Student Batch Allocation', 'Batch Management'],
     tables: COURSE_TABLES
   },
   academic: { id: 'academic', name: 'Academic Monitoring', sub: 'Monitor attendance, assignments, projects and performance.', features: Object.keys(ACADEMIC_TABLES), tables: ACADEMIC_TABLES },

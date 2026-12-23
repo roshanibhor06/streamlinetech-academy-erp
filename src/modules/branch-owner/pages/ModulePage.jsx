@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
+import BranchOwnerAdmissionForm from '../components/BranchOwnerAdmissionForm.jsx';
 import RecordDialog from '../components/RecordDialog.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import DatePicker from '../components/DatePicker.jsx';
@@ -13,7 +14,53 @@ import { pillClass } from '../config.js';
 import { fmt, inRange } from '../utils/dates.js';
 import { downloadCSV } from '../utils/csv.js';
 import { tabIcon } from '../utils/tabIcons.js';
-import { loadErpSyncState, publishSyncedAnnouncement, pushErpNotification, submitCourseRequest, submitTransferRequest, syncLowAttendanceWarnings } from '../../../utils/erpSyncStore.js';
+import { forwardTransferRequestToSuperAdmin, loadErpSyncState, publishSyncedAnnouncement, pushErpNotification, submitCourseRequest, submitTransferRequest, syncAutoForwardTransferRequests, syncLowAttendanceWarnings } from '../../../utils/erpSyncStore.js';
+import { COURSES_SEED } from '../../super-admin/data/academicsMock';
+
+const readSuperAdminCourses = () => {
+  try {
+    const stored = localStorage.getItem('erp_super_admin_courses_v1');
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // Fall back to bundled Super Admin course data.
+  }
+  return COURSES_SEED;
+};
+
+const normalizeSuperAdminCourse = (course) => {
+  const parsedTotal = Number(course.fee);
+  const totalFee = Number.isFinite(parsedTotal) ? parsedTotal : 0;
+  const hasFeeStructure = course.tuitionFee != null || course.registrationFee != null || course.examFee != null || course.otherFee != null;
+  const parsedRegistration = Number(course.registrationFee);
+  const parsedExam = Number(course.examFee);
+  const parsedOther = Number(course.otherFee);
+  const registrationFee = hasFeeStructure && Number.isFinite(parsedRegistration) ? parsedRegistration : Math.round(totalFee * 0.1);
+  const examFee = hasFeeStructure && Number.isFinite(parsedExam) ? parsedExam : Math.round(totalFee * 0.1);
+  const otherFee = hasFeeStructure && Number.isFinite(parsedOther) ? parsedOther : 0;
+  const parsedTuition = Number(course.tuitionFee);
+  const tuitionFee = hasFeeStructure && Number.isFinite(parsedTuition)
+    ? parsedTuition
+    : Math.max(0, totalFee - registrationFee - examFee - otherFee);
+  return {
+    ...course,
+    id: `super-${course.id}`,
+    code: course.code || `CRS-SA-${String(course.id).padStart(4, '0')}`,
+    duration_weeks: course.duration_weeks || (Number(String(course.duration || '').match(/\d+/)?.[0]) || 0),
+    duration: course.duration || `${course.duration_weeks || 0} weeks`,
+    tuitionFee,
+    registrationFee,
+    examFee,
+    otherFee,
+    fee: tuitionFee + registrationFee + examFee + otherFee,
+    description: course.description || `${course.name} course offered by the academy.`,
+    installmentPlan: course.installmentPlan || '3 Installments',
+    students: Number(course.students || 0),
+    branch_ids: course.branch_ids || [course.branch_id || 1],
+  };
+};
 
 export default function ModulePage() {
   const { moduleId } = useParams();
@@ -51,6 +98,8 @@ function ModuleView({ cfg }) {
   const isTrainerCardView = cfg.id === 'trainers' && feature === 'Trainer Records';
   const isBatchCardView = cfg.id === 'courses' && feature === 'Batch Management';
   const isCourseCardView = cfg.id === 'courses' && feature === 'Course Management';
+  const isTransferRequestView = cfg.id === 'students' && feature === 'Transfer Requests';
+  const isStudentProfileCardView = cfg.id === 'students' && feature === 'Student Profile Management';
 
   const [search, setSearch] = useState(urlQ);
   const [status, setStatus] = useState('');
@@ -68,12 +117,45 @@ function ModuleView({ cfg }) {
   const [selectedBatch, setSelectedBatch] = useState(null);
   const [studentToAdd, setStudentToAdd] = useState('');
   const [studentAssignmentSearch, setStudentAssignmentSearch] = useState('');
+  const [admissionFormOpen, setAdmissionFormOpen] = useState(false);
+  const [selectedStudent, setSelectedStudent] = useState(null);
+  const [selectedTransfer, setSelectedTransfer] = useState(null);
+  const [studentProfileEditor, setStudentProfileEditor] = useState(null);
+  const [studentProfileDraft, setStudentProfileDraft] = useState({});
+  const [documentEditor, setDocumentEditor] = useState(null);
+  const [documentDraft, setDocumentDraft] = useState({ docType: 'Aadhaar Card', fileName: '', fileType: '', fileSize: '', fileData: '', uploadedOn: '', status: 'Pending' });
   const [selectedCourseId, setSelectedCourseId] = useState(null);
+  const [superAdminCourses, setSuperAdminCourses] = useState(() => readSuperAdminCourses().map(normalizeSuperAdminCourse));
   const [courseSyllabus, setCourseSyllabus] = useState([]);
+  const [transferRequests, setTransferRequests] = useState(() => loadErpSyncState().transferRequests || []);
   const [syllabusEditor, setSyllabusEditor] = useState(null);
   const [syllabusForm, setSyllabusForm] = useState({ module: '', topics: '', hours: '', status: 'Pending' });
 
   useEffect(() => { setSearch(urlQ); setPage(1); }, [urlQ]);
+
+  useEffect(() => {
+    if (!isTransferRequestView) return undefined;
+    syncAutoForwardTransferRequests();
+    const refresh = () => setTransferRequests(loadErpSyncState().transferRequests || []);
+    refresh();
+    const interval = window.setInterval(() => {
+      syncAutoForwardTransferRequests();
+      refresh();
+    }, 60 * 60 * 1000);
+    window.addEventListener('erp-sync-updated', refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('erp-sync-updated', refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, [isTransferRequestView]);
+
+  useEffect(() => {
+    const syncCourses = () => setSuperAdminCourses(readSuperAdminCourses().map(normalizeSuperAdminCourse));
+    window.addEventListener('storage', syncCourses);
+    return () => window.removeEventListener('storage', syncCourses);
+  }, []);
 
   useEffect(() => {
     setStatus(params.get('status') || '');
@@ -123,7 +205,7 @@ function ModuleView({ cfg }) {
       setCourseSyllabus([]);
       return;
     }
-    const course = (api.peek('courses', 'Course Management') || []).find((item) => item.id === selectedCourseId);
+    const course = superAdminCourses.find((item) => item.id === selectedCourseId);
     if (!course) {
       setCourseSyllabus([]);
       return;
@@ -131,11 +213,11 @@ function ModuleView({ cfg }) {
     setCourseSyllabus(
       (api.peek('courses', 'Syllabus Management') || []).filter((item) => item.course === course.name),
     );
-  }, [selectedCourseId, reload]);
+  }, [selectedCourseId, reload, superAdminCourses]);
 
   const courseScopedRows = useMemo(() => {
     let all = rows || [];
-    if (cfg.id === 'courses' && feature === 'Course Management') {
+    if (cfg.id === 'students') {
       const branchName = String(profile?.branch || 'Pune').replace(/\s+Main$/i, '').trim();
       const branchCodes = {
         pune: 'PUN',
@@ -147,16 +229,44 @@ function ModuleView({ cfg }) {
         kolhapur: 'KOL',
       };
       const branchCode = branchCodes[branchName.toLowerCase()] || branchName.slice(0, 3).toUpperCase();
-      all = all.filter((course) => {
-        const assigned = course.branch_ids || course.branchIds || course.branch || course.branchName || course.branchCode;
-        if (assigned) {
-          const values = (Array.isArray(assigned) ? assigned : [assigned]).map((value) => String(value).toUpperCase());
-          return values.some((value) => value === branchCode || value === branchName.toUpperCase());
-        }
-        const codeMatch = String(course.code || '').match(/^CRS-([A-Z0-9]+)-/i);
-        if (!codeMatch) return true;
-        return codeMatch[1].toUpperCase() === branchCode;
+      all = all.filter((student) => {
+        const codeMatch = String(student.studentCode || '').match(/^ST-([A-Z0-9]+)-/i);
+        if (codeMatch) return codeMatch[1].toUpperCase() === branchCode;
+        const assigned = student.branch || student.branchName || student.branchCode;
+        return assigned
+          ? [assigned].flat().some((value) => String(value).toUpperCase() === branchCode || String(value).toUpperCase() === branchName.toUpperCase())
+          : false;
       });
+    }
+    if (cfg.id === 'courses' && feature === 'Batch Management') {
+      const branchName = String(profile?.branch || 'Pune').replace(/\s+Main$/i, '').trim();
+      const branchCodes = {
+        pune: 'PUN',
+        nashik: 'NSK',
+        bangalore: 'BLR',
+        mumbai: 'MUM',
+        'mumbai central': 'MUM',
+        nagpur: 'NGP',
+        kolhapur: 'KOL',
+      };
+      const branchCode = branchCodes[branchName.toLowerCase()] || branchName.slice(0, 3).toUpperCase();
+      all = all.filter((batch) => {
+        const codeMatch = String(batch.batchCode || '').match(/^BAT-([A-Z0-9]+)-/i);
+        if (codeMatch) return codeMatch[1].toUpperCase() === branchCode;
+        const assigned = batch.branch || batch.branchName || batch.branchCode;
+        return assigned
+          ? [assigned].flat().some((value) => String(value).toUpperCase() === branchCode || String(value).toUpperCase() === branchName.toUpperCase())
+          : false;
+      });
+    }
+    if (cfg.id === 'courses' && feature === 'Course Management') {
+      const branchName = String(profile?.branch || 'Pune').replace(/\s+Main$/i, '').trim();
+      const branchIds = { pune: 1, nashik: 2, bangalore: 3 };
+      const branchId = branchIds[branchName.toLowerCase()];
+      const assignedSuperCourses = superAdminCourses.filter((course) =>
+        (course.branch_ids || []).some((id) => Number(id) === branchId),
+      );
+      all = assignedSuperCourses;
     }
     if (!selectedCourse) return all;
 
@@ -187,7 +297,7 @@ function ModuleView({ cfg }) {
       }
       return true;
     });
-  }, [rows, selectedCourse, cfg.id, feature, profile?.branch]);
+  }, [rows, selectedCourse, cfg.id, feature, profile?.branch, superAdminCourses]);
 
   const { list, view, pages, totals } = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -314,9 +424,188 @@ function ModuleView({ cfg }) {
   const allAllocations = api.peek('trainers', 'Batch Allocation') || [];
   const allPerf = api.peek('trainers', 'Performance Monitoring') || [];
   const allStudents = api.peek('students', 'Registration & Records') || [];
-  const allCourses = api.peek('courses', 'Course Management') || [];
+  const branchNameForCourses = String(profile?.branch || 'Pune').replace(/\s+Main$/i, '').trim();
+  const branchIdsForCourses = { pune: 1, nashik: 2, bangalore: 3 };
+  const branchIdForCourses = branchIdsForCourses[branchNameForCourses.toLowerCase()];
+  const assignedSuperCourses = superAdminCourses.filter((course) =>
+    (course.branch_ids || []).some((id) => Number(id) === branchIdForCourses),
+  );
+  const allCourses = assignedSuperCourses;
+  const allBatches = api.peek('courses', 'Batch Management') || [];
   const syllabusTable = MODULES.courses.tables['Syllabus Management'];
   const studentTable = MODULES.students.tables['Registration & Records'];
+
+  const openStudentProfileEditor = (section) => {
+    if (!selectedStudent) return;
+    setStudentProfileEditor(section);
+    setStudentProfileDraft({ ...selectedStudent });
+  };
+
+  const saveStudentProfile = async () => {
+    if (!selectedStudent) return;
+    try {
+      await api.save('students', 'Registration & Records', studentTable, {
+        ...selectedStudent,
+        ...studentProfileDraft,
+        id: selectedStudent.id,
+      });
+      setSelectedStudent({ ...selectedStudent, ...studentProfileDraft });
+      setStudentProfileEditor(null);
+      setReload((count) => count + 1);
+      toast('Student profile updated');
+    } catch (err) {
+      toast('Could not update student profile: ' + err.message);
+    }
+  };
+
+  const studentDocuments = selectedStudent
+    ? (api.peek('students', 'Document Management') || []).filter((document) =>
+      document.studentCode === selectedStudent.studentCode,
+    )
+    : [];
+
+  const openDocumentEditor = (document = null) => {
+    setDocumentEditor(document ? { mode: 'edit', id: document.id } : { mode: 'add' });
+    setDocumentDraft(document
+      ? { docType: document.docType || 'Aadhaar Card', fileName: document.fileName || '', fileType: document.fileType || '', fileSize: document.fileSize || '', fileData: document.fileData || '', uploadedOn: document.uploadedOn || '', status: document.status || 'Pending' }
+      : { docType: 'Aadhaar Card', fileName: '', fileType: '', fileSize: '', fileData: '', uploadedOn: new Date().toISOString().slice(0, 10), status: 'Pending' });
+  };
+
+  const handleDocumentUpload = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast('Document must be 5 MB or smaller.');
+      event.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setDocumentDraft((draft) => ({
+        ...draft,
+        fileName: file.name,
+        fileType: file.type,
+        fileSize: `${(file.size / 1024).toFixed(file.size < 102400 ? 1 : 0)} KB`,
+        fileData: String(reader.result || ''),
+      }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const saveDocument = async () => {
+    if (!selectedStudent || !documentDraft.fileName.trim()) {
+      toast('Upload a document file.');
+      return;
+    }
+    const documentTable = MODULES.students.tables['Document Management'];
+    try {
+      await api.save('students', 'Document Management', documentTable, {
+        ...(documentEditor?.mode === 'edit' ? { id: documentEditor.id } : {}),
+        studentCode: selectedStudent.studentCode,
+        studentName: selectedStudent.name,
+        ...documentDraft,
+      });
+      setDocumentEditor(null);
+      setReload((count) => count + 1);
+      toast(documentEditor?.mode === 'edit' ? 'Document updated' : 'Document added');
+    } catch (err) {
+      toast('Could not save document: ' + err.message);
+    }
+  };
+
+  const deleteDocument = async (document) => {
+    const documentTable = MODULES.students.tables['Document Management'];
+    try {
+      await api.remove('students', 'Document Management', documentTable, document.id);
+      setReload((count) => count + 1);
+      toast('Document deleted');
+    } catch (err) {
+      toast('Could not delete document: ' + err.message);
+    }
+  };
+
+  const updateBatchStatus = async (batch, status) => {
+    try {
+      await api.save('courses', 'Batch Management', table, { ...batch, status });
+      setSelectedBatch((current) => current?.id === batch.id ? { ...current, status } : current);
+      setReload((count) => count + 1);
+      toast(`Batch status updated to ${status}`);
+    } catch (err) {
+      toast('Could not update batch status: ' + err.message);
+    }
+  };
+
+  const submitAdmission = async (form) => {
+    const primaryEducation = form.education[0] || {};
+    const score = Number.parseFloat(String(primaryEducation.score || '').replace(/[^0-9.-]/g, ''));
+    const saved = await api.save('students', 'Registration & Records', studentTable, {
+      name: `${form.firstName} ${form.lastName}`.trim(),
+      dob: form.dob,
+      gender: form.gender,
+      phone: form.phone,
+      email: form.email,
+      guardian: form.guardianName,
+      address: form.address,
+      qualification: primaryEducation.level,
+      college: primaryEducation.institution,
+      yearOfPassing: Number(primaryEducation.year) || undefined,
+      percentage: Number.isFinite(score) ? score : undefined,
+      course: form.course,
+      batch: form.batch,
+      registrationDate: form.enrollmentDate,
+      admissionDate: form.enrollmentDate,
+      status: 'Active',
+      nationality: form.nationality,
+      alternatePhone: form.alternatePhone,
+      city: form.city,
+      state: form.state,
+      pincode: form.pincode,
+      guardianPhone: form.guardianPhone,
+      github: form.github,
+      linkedin: form.linkedin,
+      photoUrl: form.photoUrl,
+      education: form.education,
+      username: form.username,
+      password: form.password,
+      branchName: form.branchName,
+    });
+    try {
+      const key = 'erp_super_admin_admissions_v1';
+      const existing = JSON.parse(localStorage.getItem(key) || '[]');
+      localStorage.setItem(key, JSON.stringify([{
+        id: `APP-${Date.now()}`,
+        studentId: saved.studentCode,
+        firstName: form.firstName,
+        lastName: form.lastName,
+        fullName: `${form.firstName} ${form.lastName}`.trim(),
+        gender: form.gender,
+        dob: form.dob,
+        nationality: form.nationality,
+        email: form.email,
+        phone: form.phone,
+        alternatePhone: form.alternatePhone,
+        address: form.address,
+        city: form.city,
+        state: form.state,
+        pincode: form.pincode,
+        guardianName: form.guardianName,
+        guardianPhone: form.guardianPhone,
+        github: form.github,
+        linkedin: form.linkedin,
+        branchName: form.branchName,
+        course: form.course,
+        batch: form.batch,
+        enrollmentDate: form.enrollmentDate,
+        status: 'Admitted',
+        username: form.username,
+        photoUrl: form.photoUrl,
+        education: form.education,
+      }, ...(Array.isArray(existing) ? existing : [])]));
+    } catch {
+      // Keep admission usable even if shared Super Admin storage is unavailable.
+    }
+    setReload((count) => count + 1);
+  };
 
   const assignStudentToBatch = async (batch) => {
     if (!studentToAdd) return;
@@ -398,7 +687,13 @@ function ModuleView({ cfg }) {
         <div><h1>{cfg.name}</h1><p className="sub">{cfg.sub}</p></div>
         <div className="head-actions">
           {table.canAdd !== false && canWrite && (
-            <button className="btn" onClick={() => setDialog({ mode: 'add', record: null })}>
+            <button
+              className="btn"
+              onClick={() => {
+                if (cfg.id === 'students' && feature === 'Registration & Records') setAdmissionFormOpen(true);
+                else setDialog({ mode: 'add', record: null });
+              }}
+            >
               <Icon name="plus" size={18} />
               {cfg.id === 'courses' && feature === 'Course Management'
                 ? 'Request New Course'
@@ -474,7 +769,86 @@ function ModuleView({ cfg }) {
               <button className="btn ghost" onClick={exportCsv} title="Download the filtered rows as CSV">Export CSV</button>
             </div>
 
-            {isCourseCardView ? (
+            {isTransferRequestView ? (() => {
+              const branchName = String(profile?.branch || 'Pune').replace(/\s+Main$/i, '').trim();
+              const q = search.trim().toLowerCase();
+              const visibleTransfers = transferRequests.filter((request) =>
+                String(request.fromBranch || '').replace(/\s+Main$/i, '').trim() === branchName
+                && (!q || [request.reference, request.studentName, request.studentCode, request.toBranch, request.reason]
+                  .some((value) => String(value || '').toLowerCase().includes(q))),
+              );
+              const forwardTransfer = (reference) => {
+                forwardTransferRequestToSuperAdmin(reference);
+                setTransferRequests(loadErpSyncState().transferRequests || []);
+                toast('Transfer request forwarded to Super Admin');
+              };
+              return (
+                <div className="p-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {visibleTransfers.length ? visibleTransfers.map((request) => {
+                    const requested = new Date(`${request.requestedOn}T00:00:00`);
+                    const elapsed = Number.isNaN(requested.getTime()) ? 0 : Math.max(0, Math.floor((Date.now() - requested.getTime()) / 86400000));
+                    return (
+                      <article key={request.reference} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-xs font-semibold text-[#3478C8]">{request.reference}</p>
+                            <h3 className="mt-1 text-base font-bold text-[#142B4A]">{request.studentName}</h3>
+                            <p className="text-xs text-slate-500">{request.studentCode}</p>
+                          </div>
+                          <span className={`pill ${pillClass(request.status)}`}>{request.status}</span>
+                        </div>
+                        <div className="mt-4 space-y-2 rounded-xl bg-[#F3F6FB] p-3 text-xs">
+                          <p><b className="text-[#142B4A]">Transfer:</b> {request.fromBranch} → {request.toBranch}</p>
+                          <p><b className="text-[#142B4A]">Requested:</b> {request.requestedOn}</p>
+                          <p className="text-slate-500">{request.autoForwarded ? 'Automatically forwarded to Super Admin' : request.forwardedToSuperAdmin ? 'Forwarded to Super Admin' : `${elapsed}/3 days before auto-forward`}</p>
+                        </div>
+                        <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                          <button type="button" className="act-btn" onClick={() => setSelectedTransfer(request)}>View</button>
+                          {!request.forwardedToSuperAdmin && (
+                            <button type="button" className="btn" onClick={() => forwardTransfer(request.reference)}>Redirect to Super Admin</button>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  }) : (
+                    <p className="col-span-full py-8 text-center text-sm text-slate-500">No transfer requests for this branch.</p>
+                  )}
+                </div>
+              );
+            })() : isStudentProfileCardView ? (
+              <div className="p-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {view.length === 0 ? (
+                  <p className="col-span-full py-8 text-center text-sm text-slate-500">No students match your filters.</p>
+                ) : view.map((student) => (
+                  <article
+                    key={student.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setSelectedStudent(student)}
+                    onKeyDown={(event) => event.key === 'Enter' && setSelectedStudent(student)}
+                    className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:border-[#3478C8] hover:shadow-md"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#142B4A] text-sm font-bold text-white">
+                          {String(student.name || 'Student').split(' ').map((part) => part[0]).join('').slice(0, 2)}
+                        </div>
+                        <div>
+                          <h3 className="text-base font-bold text-[#142B4A]">{student.name}</h3>
+                          <p className="text-xs text-slate-500">{student.studentCode}</p>
+                        </div>
+                      </div>
+                      <span className={`pill ${pillClass(student.status)}`}>{student.status}</span>
+                    </div>
+                    <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-[#F3F6FB] p-3 text-xs">
+                      <div><span className="text-slate-500">Course</span><b className="block text-[#142B4A]">{student.course || '—'}</b></div>
+                      <div><span className="text-slate-500">Batch</span><b className="block text-[#142B4A]">{student.batch || '—'}</b></div>
+                    </div>
+                    <p className="mt-3 text-right text-xs font-semibold text-[#3478C8]">View profile →</p>
+                  </article>
+                ))}
+              </div>
+            ) : isCourseCardView ? (
               <div className="p-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {view.length === 0 ? (
                   <p className="col-span-full py-8 text-center text-sm text-slate-500">
@@ -488,29 +862,45 @@ function ModuleView({ cfg }) {
                       tabIndex={0}
                       onClick={() => setSelectedCourseId(course.id)}
                       onKeyDown={(event) => event.key === 'Enter' && setSelectedCourseId(course.id)}
-                      className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:border-[#3478C8] hover:shadow-md"
+                      className="flex cursor-pointer flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm transition-all hover:border-[#3478C8] hover:shadow-md"
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <span className="text-xs font-semibold text-[#3478C8]">{course.code}</span>
-                          <h3 className="mt-1 text-lg font-bold text-[#142B4A]">{course.name}</h3>
+                      <div>
+                        <div className="flex items-start justify-between gap-3">
+                          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#8EC5F5]/30 text-[#3478C8]">
+                            <Icon name="book" size={20} />
+                          </span>
+                          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${course.status === 'Active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>
+                            {course.status}
+                          </span>
                         </div>
-                        <span className={`pill ${pillClass(course.status)}`}>{course.status}</span>
-                      </div>
-                      <dl className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[#F3F6FB] p-3 text-xs">
-                        <div><dt className="text-slate-500">Duration</dt><dd className="font-semibold text-[#142B4A]">{course.duration || '—'}</dd></div>
-                        <div><dt className="text-slate-500">Fees</dt><dd className="font-semibold text-[#142B4A]">{inr(course.fee)}</dd></div>
-                      </dl>
-                      <div className="mt-4 flex items-center justify-between gap-2">
-                        <button type="button" className="text-xs font-semibold text-[#3478C8]" onClick={(event) => { event.stopPropagation(); setSelectedCourseId(course.id); }}>
-                          View details →
-                        </button>
-                        {canWrite && (
-                          <div className="flex gap-2">
-                            <button type="button" className="act-btn" onClick={(event) => { event.stopPropagation(); setDialog({ mode: 'edit', record: course }); }}>Edit</button>
-                            <button type="button" className="act-btn danger" onClick={(event) => { event.stopPropagation(); setConfirm(course); }}>Delete</button>
+                        <h3 className="mt-4 text-lg font-bold text-[#142B4A]">{course.name}</h3>
+                        {course.code && <p className="mt-0.5 text-xs font-semibold text-[#3478C8]">{course.code}</p>}
+                        <p className="mt-1 text-xs text-slate-500 line-clamp-2">{course.description}</p>
+                        <div className="mt-3 space-y-1.5 rounded-xl bg-[#F3F6FB] p-3 text-xs">
+                          <div className="flex justify-between font-bold text-[#142B4A]">
+                            <span>Total Course Fee</span><span>{inr(course.fee)}</span>
                           </div>
-                        )}
+                          <div className="flex justify-between text-slate-500">
+                            <span>Tuition / Reg / Exam</span>
+                            <span>{inr(course.tuitionFee)} / {inr(course.registrationFee)} / {inr(course.examFee)}</span>
+                          </div>
+                          {Number(course.otherFee) > 0 && (
+                            <div className="flex justify-between text-slate-500"><span>Other Charges</span><span>{inr(course.otherFee)}</span></div>
+                          )}
+                          <div className="flex justify-between text-slate-500"><span>Installment Plan</span><span>{course.installmentPlan || '3 Installments'}</span></div>
+                        </div>
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                          <span>{course.duration_weeks ? `${course.duration_weeks} weeks` : course.duration}</span>
+                          <span>{Number(course.students || 0).toLocaleString('en-IN')} enrolled</span>
+                          <span className="font-medium text-[#3478C8]">
+                            {(course.branch_ids || []).map((id) => ({ 1: 'Pune', 2: 'Nashik', 3: 'Bangalore' }[id])).filter(Boolean).join(', ') || 'All Branches'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="mt-4 flex items-center border-t border-slate-100 pt-3">
+                        <button type="button" className="text-xs font-semibold text-[#3478C8]" onClick={(event) => { event.stopPropagation(); setSelectedCourseId(course.id); }}>
+                          View details &amp; syllabus →
+                        </button>
                       </div>
                     </article>
                   ))
@@ -594,10 +984,21 @@ function ModuleView({ cfg }) {
                             <h4 className="text-base font-bold text-[#142B4A]">{b.name}</h4>
                             <p className="text-xs text-slate-500">{b.course}</p>
                           </div>
-                          <span className={`pill ${pillClass(b.status)}`}>{b.status}</span>
+                          {canWrite ? (
+                            <select
+                              aria-label={`Status for ${b.name}`}
+                              value={b.status || 'Inactive'}
+                              onClick={(event) => event.stopPropagation()}
+                              onChange={(event) => updateBatchStatus(b, event.target.value)}
+                              className="rounded-full border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-[#142B4A]"
+                            >
+                              {['Active', 'Inactive', 'Completed'].map((status) => <option key={status}>{status}</option>)}
+                            </select>
+                          ) : (
+                            <span className={`pill ${pillClass(b.status)}`}>{b.status}</span>
+                          )}
                         </div>
                         <div className="text-xs text-slate-600 space-y-1">
-                          <p><strong>Lead Trainer:</strong> {b.trainer || 'Unassigned'}</p>
                           <p><strong>Schedule:</strong> {b.startTime || '10:00'} – {b.endTime || '12:00'}</p>
                           <p><strong>Dates:</strong> {fmt(b.startDate)} → {fmt(b.endDate)}</p>
                         </div>
@@ -791,6 +1192,16 @@ function ModuleView({ cfg }) {
                   </p>
                 </div>
                 <div className="rounded-xl bg-[#F3F6FB] p-3">
+                  <p className="text-slate-500">Employment Details</p>
+                  <p className="mt-0.5 font-bold text-[#142B4A]">
+                    {selectedTrainer.employmentType || 'Not specified'}
+                  </p>
+                  <p className="text-slate-500">
+                    Joining: {fmt(selectedTrainer.joiningDate)} · Monthly Pay: ₹{Number(selectedTrainer.monthlyPay || 0).toLocaleString('en-IN')}
+                  </p>
+                  <p className="text-slate-500">Status: {selectedTrainer.status || '—'}</p>
+                </div>
+                <div className="rounded-xl bg-[#F3F6FB] p-3">
                   <p className="text-slate-500">Contact</p>
                   <p className="mt-0.5 font-semibold text-[#142B4A]">{selectedTrainer.phone}</p>
                   <p className="text-slate-500">{selectedTrainer.email}</p>
@@ -842,11 +1253,178 @@ function ModuleView({ cfg }) {
         );
       })()}
 
+      {selectedTransfer && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#142B4A]/45 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <p className="text-xs font-semibold text-[#3478C8]">{selectedTransfer.reference}</p>
+                <h3 className="text-lg font-bold text-[#142B4A]">{selectedTransfer.studentName}</h3>
+                <p className="text-xs text-slate-500">{selectedTransfer.studentCode}</p>
+              </div>
+              <span className={`pill ${pillClass(selectedTransfer.status)}`}>{selectedTransfer.status}</span>
+            </div>
+            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+              <div className="rounded-xl bg-[#F3F6FB] p-3"><dt className="text-xs text-slate-500">From branch</dt><dd className="font-semibold text-[#142B4A]">{selectedTransfer.fromBranch}</dd></div>
+              <div className="rounded-xl bg-[#F3F6FB] p-3"><dt className="text-xs text-slate-500">To branch</dt><dd className="font-semibold text-[#142B4A]">{selectedTransfer.toBranch}</dd></div>
+              <div className="rounded-xl bg-[#F3F6FB] p-3"><dt className="text-xs text-slate-500">Requested on</dt><dd className="font-semibold text-[#142B4A]">{selectedTransfer.requestedOn}</dd></div>
+              <div className="rounded-xl bg-[#F3F6FB] p-3"><dt className="text-xs text-slate-500">Course</dt><dd className="font-semibold text-[#142B4A]">{selectedTransfer.course || '—'}</dd></div>
+              <div className="rounded-xl bg-[#F3F6FB] p-3 sm:col-span-2"><dt className="text-xs text-slate-500">Reason</dt><dd className="mt-1 text-[#142B4A]">{selectedTransfer.reason || '—'}</dd></div>
+            </dl>
+            <div className="mt-5 flex justify-end gap-2">
+              {!selectedTransfer.forwardedToSuperAdmin && (
+                <button type="button" className="btn" onClick={() => {
+                  forwardTransferRequestToSuperAdmin(selectedTransfer.reference);
+                  setTransferRequests(loadErpSyncState().transferRequests || []);
+                  setSelectedTransfer(null);
+                  toast('Transfer request forwarded to Super Admin');
+                }}>Redirect to Super Admin</button>
+              )}
+              <button type="button" className="act-btn" onClick={() => setSelectedTransfer(null)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {selectedStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#142B4A]/45 p-4">
+          <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white shadow-xl">
+            <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-slate-100 bg-white px-6 py-4">
+              <div>
+                <h3 className="text-xl font-bold text-[#142B4A]">{selectedStudent.name}</h3>
+                <p className="text-xs text-slate-500">{selectedStudent.studentCode} · {selectedStudent.course}</p>
+              </div>
+              <button type="button" className="act-btn" onClick={() => { setSelectedStudent(null); setStudentProfileEditor(null); }}>Close</button>
+            </div>
+            <div className="space-y-5 p-6">
+              {[
+                ['personal', 'Personal Details', [
+                  ['name', 'Full name'], ['dob', 'Date of birth'], ['gender', 'Gender'], ['phone', 'Phone'],
+                  ['email', 'Email'], ['guardian', 'Guardian name'], ['address', 'Address'],
+                ]],
+                ['academic', 'Academic Details', [
+                  ['qualification', 'Qualification'], ['college', 'College / School'], ['yearOfPassing', 'Year of passing'], ['percentage', 'Percentage / CGPA'],
+                ]],
+                ['status', 'Student Status', [
+                  ['status', 'Status'], ['statusReason', 'Status reason'], ['statusSince', 'Status since'],
+                ]],
+              ].map(([section, title, fields]) => (
+                <section key={section} className="rounded-xl border border-[#E2E8F0] p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <h4 className="text-sm font-bold text-[#142B4A]">{title}</h4>
+                    {canWrite && (
+                      <button type="button" className="act-btn" onClick={() => studentProfileEditor === section ? setStudentProfileEditor(null) : openStudentProfileEditor(section)}>
+                        {studentProfileEditor === section ? 'Cancel' : 'Edit'}
+                      </button>
+                    )}
+                  </div>
+                  {studentProfileEditor === section ? (
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      {fields.map(([key, label]) => (
+                        <label key={key} className="text-xs font-semibold text-slate-600">
+                          {label}
+                          {key === 'gender' ? (
+                            <select className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={studentProfileDraft[key] || ''} onChange={(event) => setStudentProfileDraft((draft) => ({ ...draft, [key]: event.target.value }))}>
+                              {['Male', 'Female', 'Other'].map((value) => <option key={value}>{value}</option>)}
+                            </select>
+                          ) : key === 'status' ? (
+                            <select className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={studentProfileDraft[key] || ''} onChange={(event) => setStudentProfileDraft((draft) => ({ ...draft, [key]: event.target.value }))}>
+                              {['Active', 'Inactive', 'Dropped', 'Completed'].map((value) => <option key={value}>{value}</option>)}
+                            </select>
+                          ) : (
+                            <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={studentProfileDraft[key] ?? ''} onChange={(event) => setStudentProfileDraft((draft) => ({ ...draft, [key]: event.target.value }))} />
+                          )}
+                        </label>
+                      ))}
+                      <div className="sm:col-span-2 flex justify-end"><button type="button" className="btn" onClick={saveStudentProfile}>Save changes</button></div>
+                    </div>
+                  ) : (
+                    <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+                      {fields.map(([key, label]) => (
+                        <div key={key} className="rounded-lg bg-[#F3F6FB] p-3">
+                          <dt className="text-xs text-slate-500">{label}</dt>
+                          <dd className="mt-1 text-sm font-semibold text-[#142B4A]">{selectedStudent[key] || '—'}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                </section>
+              ))}
+
+              <section className="rounded-xl border border-[#E2E8F0] p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <h4 className="text-sm font-bold text-[#142B4A]">Documents</h4>
+                  {canWrite && <button type="button" className="act-btn" onClick={() => openDocumentEditor()}>Add document</button>}
+                </div>
+                <div className="mt-3 space-y-2">
+                  {studentDocuments.length ? studentDocuments.map((document) => (
+                    <div key={document.id} className="flex items-center justify-between gap-3 rounded-lg bg-[#F3F6FB] p-3 text-xs">
+                      <div>
+                        <b className="text-[#142B4A]">{document.docType}</b>
+                        {document.fileData ? (
+                          <a
+                            href={document.fileData}
+                            download={document.fileName}
+                            className="block text-[#3478C8] hover:underline"
+                          >
+                            {document.fileName}{document.fileSize ? ` (${document.fileSize})` : ''}
+                          </a>
+                        ) : (
+                          <p className="text-slate-500">{document.fileName}</p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className={`pill ${pillClass(document.status)}`}>{document.status}</span>
+                        {canWrite && <button type="button" className="act-btn" onClick={() => openDocumentEditor(document)}>Edit</button>}
+                        {canWrite && <button type="button" className="act-btn danger" onClick={() => deleteDocument(document)}>Delete</button>}
+                      </div>
+                    </div>
+                  )) : <p className="rounded-lg bg-[#F3F6FB] p-3 text-xs text-slate-500">No documents found for this student.</p>}
+                </div>
+                {documentEditor && (
+                  <div className="mt-3 grid gap-3 rounded-xl border border-[#8EC5F5] bg-[#F3F8FD] p-4 sm:grid-cols-2">
+                    <label className="text-xs font-semibold text-slate-600">Document type
+                      <select className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={documentDraft.docType} onChange={(event) => setDocumentDraft((draft) => ({ ...draft, docType: event.target.value }))}>
+                        {['Aadhaar Card', 'Passport Photo', 'SSC Marksheet', 'HSC Marksheet', 'Degree Marksheet', 'Transfer Certificate', 'Other'].map((value) => <option key={value}>{value}</option>)}
+                      </select>
+                    </label>
+                    <label className="text-xs font-semibold text-slate-600">Document file
+                      <input
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,image/*,application/pdf"
+                        className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm file:mr-3 file:border-0 file:bg-[#EAF2FC] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#3478C8]"
+                        onChange={handleDocumentUpload}
+                      />
+                      {documentDraft.fileName && (
+                        <p className="mt-1 text-[11px] font-normal text-slate-500">
+                          Selected: {documentDraft.fileName}{documentDraft.fileSize ? ` (${documentDraft.fileSize})` : ''}
+                        </p>
+                      )}
+                    </label>
+                    <label className="text-xs font-semibold text-slate-600">Uploaded on
+                      <input type="date" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={documentDraft.uploadedOn} onChange={(event) => setDocumentDraft((draft) => ({ ...draft, uploadedOn: event.target.value }))} />
+                    </label>
+                    <label className="text-xs font-semibold text-slate-600">Status
+                      <select className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={documentDraft.status} onChange={(event) => setDocumentDraft((draft) => ({ ...draft, status: event.target.value }))}>
+                        {['Pending', 'Verified', 'Rejected'].map((value) => <option key={value}>{value}</option>)}
+                      </select>
+                    </label>
+                    <div className="sm:col-span-2 flex justify-end gap-2">
+                      <button type="button" className="act-btn" onClick={() => setDocumentEditor(null)}>Cancel</button>
+                      <button type="button" className="btn" onClick={saveDocument}>Save document</button>
+                    </div>
+                  </div>
+                )}
+              </section>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Batch Management Detail Modal (3.7) */}
       {selectedBatch && (() => {
         const courseInfo = allCourses.find((c) => c.name === selectedBatch.course);
         const enrolled = allStudents.filter((s) => s.batch === selectedBatch.name && s.status !== 'Dropped');
-        const allocs = allAllocations.filter((a) => a.batch === selectedBatch.name);
         const availableStudents = allStudents.filter(
           (student) => student.course === selectedBatch.course
             && student.batch !== selectedBatch.name
@@ -874,17 +1452,6 @@ function ModuleView({ cfg }) {
               </div>
 
               <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
-                <div className="rounded-xl bg-[#F3F6FB] p-3">
-                  <p className="text-slate-500">Assigned Trainers</p>
-                  <p className="mt-0.5 font-bold text-[#142B4A]">
-                    {selectedBatch.trainer || 'Unassigned'}
-                  </p>
-                  {allocs.map((a) => (
-                    <p key={a.id} className="text-[11px] text-slate-500">
-                      {a.trainer} ({a.hoursPerWeek} hrs/wk)
-                    </p>
-                  ))}
-                </div>
                 <div className="rounded-xl bg-[#F3F6FB] p-3">
                   <p className="text-slate-500">Schedule &amp; Dates</p>
                   <p className="mt-0.5 font-bold text-[#142B4A]">
@@ -996,6 +1563,16 @@ function ModuleView({ cfg }) {
           </div>
         );
       })()}
+
+      {admissionFormOpen && (
+        <BranchOwnerAdmissionForm
+          branchName={String(profile?.branch || 'Pune').replace(/\s+Main$/i, '')}
+          courses={allCourses}
+          batches={allBatches}
+          onSubmit={submitAdmission}
+          onClose={() => setAdmissionFormOpen(false)}
+        />
+      )}
 
       {dialog && (
         <RecordDialog
