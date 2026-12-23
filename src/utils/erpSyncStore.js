@@ -3,6 +3,7 @@
 
 export const ERP_SYNC_KEY = 'streamline_erp_sync_v1';
 export const ERP_SYNC_EVENT = 'erp-sync-updated';
+const LOW_ATTENDANCE_THRESHOLD = 75;
 
 const INITIAL_NOTIFICATIONS = [
   {
@@ -592,12 +593,21 @@ export function emitErpSync() {
 }
 
 /* ---------------- Notifications ---------------- */
-export function getNotificationsForRole(role) {
+export function getNotificationsForRole(role, identity = null) {
   const state = loadErpSyncState();
-  return state.notifications.filter((n) => !n.roles || n.roles.includes(role));
+  return state.notifications.filter((n) => {
+    if (n.roles && !n.roles.includes(role)) return false;
+    const hasRecipients = n.recipientNames?.length || n.recipientCodes?.length;
+    if (!hasRecipients) return true;
+    if (!identity) return false;
+    const names = identity.names || (identity.name ? [identity.name] : []);
+    const codes = identity.codes || (identity.code ? [identity.code] : []);
+    return n.recipientNames?.some((name) => names.includes(name))
+      || n.recipientCodes?.some((code) => codes.includes(code));
+  });
 }
 
-export function pushErpNotification({ roles, branch = 'All Branches', type = 'info', title, message }) {
+export function pushErpNotification({ roles, branch = 'All Branches', type = 'info', title, message, recipientNames = [], recipientCodes = [], studentCode = '' }) {
   const item = {
     id: `ntf-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     roles: Array.isArray(roles) && roles.length ? roles : ['Super Admin'],
@@ -607,12 +617,47 @@ export function pushErpNotification({ roles, branch = 'All Branches', type = 'in
     message,
     time: 'Just now',
     read: false,
+    recipientNames,
+    recipientCodes,
+    studentCode,
   };
   updateErpSyncState((s) => ({
     ...s,
     notifications: [item, ...s.notifications],
   }));
   return item;
+}
+
+export function syncLowAttendanceWarnings(lowAttendanceRows = []) {
+  const state = loadErpSyncState();
+  const existing = new Set(
+    state.notifications
+      .filter((n) => n.type === 'low-attendance')
+      .map((n) => n.studentCode)
+      .filter(Boolean),
+  );
+  const warnings = lowAttendanceRows.filter((row) => row.studentCode && !existing.has(row.studentCode));
+  if (!warnings.length) return;
+
+  updateErpSyncState((s) => ({
+    ...s,
+    notifications: [
+      ...warnings.map((row, index) => ({
+        id: `ntf-low-attendance-${row.studentCode}-${Date.now()}-${index}`,
+        roles: ['Student'],
+        branch: row.branch || 'Pune',
+        type: 'low-attendance',
+        title: 'Low Attendance Warning',
+        message: `Your attendance is ${row.pct}%, which is below the required ${LOW_ATTENDANCE_THRESHOLD}% minimum.`,
+        time: 'Just now',
+        read: false,
+        recipientNames: row.studentName ? [row.studentName] : [],
+        recipientCodes: [row.studentCode],
+        studentCode: row.studentCode,
+      })),
+      ...s.notifications,
+    ],
+  }));
 }
 
 export function markErpNotificationRead(id) {
@@ -633,11 +678,16 @@ export function markAllErpNotificationsRead(role) {
 
 /* ---------------- Announcements & Queries ---------------- */
 export function publishSyncedAnnouncement({ title, category = 'General', audience = 'All', branch = 'All Branches', postedBy = 'Super Admin', message }) {
+  const normalizedAudience =
+    String(audience || 'All').trim().toLowerCase() === 'everyone' ? 'All'
+      : String(audience || 'All').trim().toLowerCase() === 'students' ? 'Students'
+        : String(audience || 'All').trim().toLowerCase() === 'trainers' ? 'Trainers'
+          : 'All';
   const item = {
     id: Date.now(),
     title: title.trim(),
     category,
-    audience,
+    audience: normalizedAudience,
     branch,
     postedBy,
     date: new Date().toISOString().slice(0, 10),
@@ -645,9 +695,9 @@ export function publishSyncedAnnouncement({ title, category = 'General', audienc
     pinned: false,
   };
   const targetRoles =
-    audience === 'Students'
+    normalizedAudience === 'Students'
       ? ['Student', 'Super Admin']
-      : audience === 'Trainers'
+      : normalizedAudience === 'Trainers'
         ? ['Trainer / Mentor', 'Super Admin']
         : ['Student', 'Trainer / Mentor', 'Branch Owner', 'Accountant', 'Super Admin'];
 

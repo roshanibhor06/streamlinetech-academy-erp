@@ -49,17 +49,16 @@ const REPORTS = [
     id: 'academic', name: 'Academic Reports', dateField: 'dueDate',
     build({ get, from, to, batchSet }) {
       const asg = read(get, 'assignments').filter((a) => batchSet.has(a.batch) && inRange(a.dueDate, from, to));
-      const ass = read(get, 'assessments').filter((a) => batchSet.has(a.batch));
       const prj = read(get, 'projects').filter((p) => batchSet.has(p.batch));
-      const batches = [...new Set([...asg.map((a) => a.batch), ...ass.map((a) => a.batch), ...prj.map((p) => p.batch)])].sort();
+      const batches = [...new Set([...asg.map((a) => a.batch), ...prj.map((p) => p.batch)])].sort();
       const rows = batches.map((b) => {
-        const a = asg.filter((x) => x.batch === b), s = ass.filter((x) => x.batch === b && x.avgScore !== ''), p = prj.filter((x) => x.batch === b);
-        return { batch: b, assignments: a.length, submission: pct(sum(a.map((x) => x.submitted)), sum(a.map((x) => x.total))), assessments: s.length, assessScore: s.length ? Math.round(avg(s.map((x) => x.avgScore))) : '', projects: p.length, projectsDone: p.filter((x) => x.status === 'Completed').length };
+        const a = asg.filter((x) => x.batch === b), p = prj.filter((x) => x.batch === b);
+        return { batch: b, assignments: a.length, submission: pct(sum(a.map((x) => x.submitted)), sum(a.map((x) => x.total))), projects: p.length, projectsDone: p.filter((x) => x.status === 'Completed').length };
       });
       return {
-        kpis: [['Assignments', asg.length], ['Avg. submission', asg.length ? `${pct(sum(asg.map((x) => x.submitted)), sum(asg.map((x) => x.total)))}%` : '-'], ['Assessments done', ass.filter((x) => x.status === 'Completed').length], ['Projects completed', `${prj.filter((x) => x.status === 'Completed').length}/${prj.length}`]],
-        chart: { type: 'bar', title: 'Submission % and assessment score by batch', labels: rows.map((r) => r.batch), series: [{ name: 'Assignment submission %', values: rows.map((r) => r.submission) }, { name: 'Assessment score %', values: rows.map((r) => Number(r.assessScore) || 0), color: COLORS.ice }], format: (v) => `${Math.round(v)}%` },
-        cols: [V('batch', 'Batch'), V('assignments', 'Assignments'), V('submission', 'Submission', { suffix: '%' }), V('assessments', 'Assessments'), V('assessScore', 'Avg. score', { suffix: '%' }), V('projects', 'Projects'), V('projectsDone', 'Completed')],
+        kpis: [['Assignments', asg.length], ['Avg. submission', asg.length ? `${pct(sum(asg.map((x) => x.submitted)), sum(asg.map((x) => x.total)))}%` : '-'], ['Projects', prj.length], ['Projects completed', prj.filter((x) => x.status === 'Completed').length]],
+        chart: { type: 'bar', title: 'Assignment submission and project completion by batch', labels: rows.map((r) => r.batch), series: [{ name: 'Assignment submission %', values: rows.map((r) => r.submission) }, { name: 'Projects completed', values: rows.map((r) => r.projectsDone), color: COLORS.ice }], format: (v) => `${Math.round(v)}${typeof v === 'number' ? '' : ''}` },
+        cols: [V('batch', 'Batch'), V('assignments', 'Assignments'), V('submission', 'Submission', { suffix: '%' }), V('projects', 'Projects'), V('projectsDone', 'Completed')],
         rows
       };
     }

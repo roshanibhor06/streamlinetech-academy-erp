@@ -8,6 +8,7 @@ from backend.routes.finance_routes import router as finance_router
 from backend.routes.ca_routes import router as ca_router
 from backend.routes.branch_access_routes import router as branch_access_router
 from backend.routes.super_admin_routes import router as super_admin_router
+from backend.routes.students_routes import router as students_router
 
 app = FastAPI(
     title="Streamline Tech Academy ERP API",
@@ -29,6 +30,7 @@ app.include_router(finance_router)
 app.include_router(ca_router)
 app.include_router(branch_access_router)
 app.include_router(super_admin_router)
+app.include_router(students_router)
 
 
 if __name__ == "__main__":

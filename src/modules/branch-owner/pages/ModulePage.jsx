@@ -6,13 +6,14 @@ import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import DatePicker from '../components/DatePicker.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { useOwner } from '../components/OwnerContext.jsx';
+import { useProfile } from '../components/ProfileContext.jsx';
 import { MODULES } from '../data/modules.js';
 import { api } from '../services/api.js';
 import { pillClass } from '../config.js';
 import { fmt, inRange } from '../utils/dates.js';
 import { downloadCSV } from '../utils/csv.js';
 import { tabIcon } from '../utils/tabIcons.js';
-import { loadErpSyncState, submitTransferRequest } from '../../../utils/erpSyncStore.js';
+import { loadErpSyncState, publishSyncedAnnouncement, pushErpNotification, submitTransferRequest, syncLowAttendanceWarnings } from '../../../utils/erpSyncStore.js';
 
 export default function ModulePage() {
   const { moduleId } = useParams();
@@ -36,6 +37,7 @@ function Cell({ col, row, table }) {
 function ModuleView({ cfg }) {
   const toast = useToast();
   const { selectedCourse } = useOwner();
+  const { profile } = useProfile();
   const [params, setParams] = useSearchParams();
   const urlQ = params.get('q') || '';
   const tab = params.get('tab');
@@ -95,6 +97,19 @@ function ModuleView({ cfg }) {
       .catch((e) => live && setError(e.message));
     return () => { live = false; };
   }, [cfg.id, feature, table, reload]);
+
+  useEffect(() => {
+    if (cfg.id !== 'academic') return undefined;
+    let live = true;
+    api.preload().then(() => {
+      if (!live) return;
+      const branch = String(profile?.branch || 'Pune').replace(/\s+Main$/i, '');
+      const lowAttendanceRows = (api.peek('academic', 'Low Attendance') || [])
+        .map((row) => ({ ...row, branch }));
+      syncLowAttendanceWarnings(lowAttendanceRows);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [cfg.id, reload, profile?.branch]);
 
   const courseScopedRows = useMemo(() => {
     const all = rows || [];
@@ -166,6 +181,34 @@ function ModuleView({ cfg }) {
   const save = async (rec) => {
     try {
       const saved = await api.save(cfg.id, feature, table, rec);
+      if (cfg.id === 'communication' && !rec.id) {
+        const branch = String(profile?.branch || 'Pune').replace(/\s+Main$/i, '');
+        if (feature === 'Announcements' && !['Scheduled', 'Expired'].includes(saved.status)) {
+          publishSyncedAnnouncement({
+            title: saved.title,
+            message: saved.message,
+            audience: saved.audience,
+            branch,
+            postedBy: 'Branch Owner',
+          });
+        } else if (feature === 'Student Notifications' && saved.status !== 'Scheduled') {
+          pushErpNotification({
+            roles: ['Student'],
+            branch,
+            type: 'notification',
+            title: saved.title,
+            message: saved.message,
+          });
+        } else if (feature === 'Trainer Notifications' && saved.status !== 'Scheduled') {
+          pushErpNotification({
+            roles: ['Trainer / Mentor'],
+            branch,
+            type: 'notification',
+            title: saved.title,
+            message: saved.message,
+          });
+        }
+      }
       if (cfg.id === 'students' && feature === 'Transfer Requests' && !rec.id) {
         submitTransferRequest({
           studentCode: saved.studentCode,
