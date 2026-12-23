@@ -1,3 +1,5 @@
+import asyncio
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
@@ -9,11 +11,25 @@ from backend.routes.ca_routes import router as ca_router
 from backend.routes.branch_access_routes import router as branch_access_router
 from backend.routes.super_admin_routes import router as super_admin_router
 from backend.routes.students_routes import router as students_router
+from backend.services.reminder_scheduler import reminder_scheduler_loop
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    task = None
+    if settings.REMINDER_AUTO_ENABLED:
+        task = asyncio.create_task(reminder_scheduler_loop())
+    try:
+        yield
+    finally:
+        if task is not None:
+            task.cancel()
 
 app = FastAPI(
     title="Streamline Tech Academy ERP API",
     version="2.0.0",
     description="Python FastAPI + MySQL backend with RBAC, Accountant Branch Isolation, CA Approval Workflow, and Branch Owner Access Control.",
+    lifespan=lifespan,
 )
 
 app.add_middleware(

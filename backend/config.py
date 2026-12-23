@@ -24,16 +24,49 @@ class Settings:
     SMTP_PASS: str = (os.getenv("SMTP_PASS") or "").replace(" ", "")
     SMTP_FROM_NAME: str = (os.getenv("SMTP_FROM_NAME") or "Streamline Tech ERP").strip()
 
+    EMAIL_PROVIDER: str = (os.getenv("EMAIL_PROVIDER") or "resend").strip().lower()
+    RESEND_API_KEY: str = (os.getenv("RESEND_API_KEY") or "").strip()
+    RESEND_FROM_EMAIL: str = (
+        os.getenv("RESEND_FROM_EMAIL") or "Streamline Tech Academy <onboarding@resend.dev>"
+    ).strip()
+    CA_EMAIL_TARGET_OVERRIDE: str = (os.getenv("CA_EMAIL_TARGET_OVERRIDE") or "").strip()
+
     TWILIO_ACCOUNT_SID: str = (os.getenv("TWILIO_ACCOUNT_SID") or "").strip()
     TWILIO_AUTH_TOKEN: str = (os.getenv("TWILIO_AUTH_TOKEN") or "").strip()
     TWILIO_WHATSAPP_FROM: str = (os.getenv("TWILIO_WHATSAPP_FROM") or "+17372508034").strip()
     TWILIO_CONTENT_SID: str = (os.getenv("TWILIO_CONTENT_SID") or "").strip()
     TWILIO_USE_FREEFORM_BODY: bool = (os.getenv("TWILIO_USE_FREEFORM_BODY") or "false").lower() == "true"
 
-    WHATSAPP_API_KEY: str = (os.getenv("WHATSAPP_API_KEY") or "").strip()
+    # WHATSAPP_PROVIDER: str = (os.getenv("WHATSAPP_PROVIDER") or "auto").strip().lower()
+    # WHATSAPP_API_KEY: str = (os.getenv("WHATSAPP_API_KEY") or "").strip()
+    # WHATSAPP_PHONE_NUMBER_ID: str = (os.getenv("WHATSAPP_PHONE_NUMBER_ID") or "").strip()
+    # WHATSAPP_TEMPLATE_NAME: str = (os.getenv("WHATSAPP_TEMPLATE_NAME") or "").strip()
+    # WHATSAPP_LANGUAGE_CODE: str = (os.getenv("WHATSAPP_LANGUAGE_CODE") or "en_US").strip()
+
+    WHATSAPP_PROVIDER: str = (os.getenv("WHATSAPP_PROVIDER") or "auto").strip().lower()
+    WHATSAPP_ACCESS_TOKEN: str = (
+        os.getenv("WHATSAPP_ACCESS_TOKEN") or os.getenv("WHATSAPP_API_KEY") or ""
+    ).strip()
+    WHATSAPP_API_KEY: str = WHATSAPP_ACCESS_TOKEN
     WHATSAPP_PHONE_NUMBER_ID: str = (os.getenv("WHATSAPP_PHONE_NUMBER_ID") or "").strip()
+    WHATSAPP_BUSINESS_ACCOUNT_ID: str = (os.getenv("WHATSAPP_BUSINESS_ACCOUNT_ID") or "").strip()
+    WHATSAPP_GRAPH_VERSION: str = (os.getenv("WHATSAPP_GRAPH_VERSION") or "v27.0").strip()
     WHATSAPP_TEMPLATE_NAME: str = (os.getenv("WHATSAPP_TEMPLATE_NAME") or "").strip()
+    WHATSAPP_TEMPLATE_LANG: str = (
+        os.getenv("WHATSAPP_TEMPLATE_LANG") or os.getenv("WHATSAPP_LANGUAGE_CODE") or "en_US"
+    ).strip()
+    WHATSAPP_LANGUAGE_CODE: str = WHATSAPP_TEMPLATE_LANG
+    WHATSAPP_VERIFY_TOKEN: str = (os.getenv("WHATSAPP_VERIFY_TOKEN") or "").strip()
+
+
+
+    CALLMEBOT_API_KEY: str = (os.getenv("CALLMEBOT_API_KEY") or "").strip()
+    CALLMEBOT_PHONE: str = (os.getenv("CALLMEBOT_PHONE") or "").strip()
+    WHATSAPP_TARGET_OVERRIDE: str = (os.getenv("WHATSAPP_TARGET_OVERRIDE") or "").strip()
+
     REMINDER_DRY_RUN: bool = (os.getenv("REMINDER_DRY_RUN") or "true").lower() != "false"
+    REMINDER_AUTO_ENABLED: bool = (os.getenv("REMINDER_AUTO_ENABLED") or "false").lower() == "true"
+    REMINDER_AUTO_INTERVAL_MINUTES: int = max(1, int(os.getenv("REMINDER_AUTO_INTERVAL_MINUTES") or 60))
 
 
 settings = Settings()

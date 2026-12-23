@@ -61,7 +61,9 @@ import TrainerLessons from "./trainer/pages/Lessons";
 import TrainerAssignments from "./trainer/pages/Assignments";
 import TrainerProjects from "./trainer/pages/TrainerProjects";
 import TrainerInternships from "./trainer/pages/TrainerInternships";
-import TrainerExtraPage, { isTrainerExtraId } from "./trainer/TrainerExtraPages";
+import TrainerExtraPage, {
+  isTrainerExtraId,
+} from "./trainer/TrainerExtraPages";
 
 function getDefaultModuleForRole(role) {
   if (role === "Branch Owner") return "bo-dashboard";
@@ -203,13 +205,21 @@ export default function App() {
     let cancelled = false;
     apiRequest("/api/branches")
       .then((res) => {
-        if (!cancelled && res?.ok && Array.isArray(res.branches) && res.branches.length > 0) {
+        if (
+          !cancelled &&
+          res?.ok &&
+          Array.isArray(res.branches) &&
+          res.branches.length > 0
+        ) {
           setDbBranches(res.branches);
         }
       })
       .catch(() => {});
 
-    if (loggedInUser.role === "Accountant" || loggedInUser.role === "Super Admin") {
+    if (
+      loggedInUser.role === "Accountant" ||
+      loggedInUser.role === "Super Admin"
+    ) {
       apiRequest("/api/ca/details")
         .then((res) => {
           if (!cancelled && res?.ok && Array.isArray(res.ca_details)) {
@@ -360,20 +370,40 @@ export default function App() {
     currentRole === "Branch Owner"
       ? loggedInUser?.branch || "Pune"
       : selectedBranch;
+  const selectedBranchId =
+    effectiveBranch === "All Branches"
+      ? null
+      : dbBranches.find((b) => b.name === effectiveBranch)?.id || null;
 
   const isVisibleToAccountant = (branchName) =>
     currentRole !== "Accountant" ||
     branchName === "All Branches" ||
     accountantAssignedBranches.includes(branchName);
 
-  const scopedStudents = students.filter((s) => isVisibleToAccountant(s.branch));
-  const scopedEmployees = employees.filter((e) => isVisibleToAccountant(e.branch));
-  const scopedExpenses = expenses.filter((ex) => isVisibleToAccountant(ex.branch));
-  const scopedTransactions = transactions.filter((t) => isVisibleToAccountant(t.branch));
-  const scopedApprovals = approvals.filter((a) => isVisibleToAccountant(a.branch));
-  const scopedAuditLogs = auditLogs.filter((l) => isVisibleToAccountant(l.branch));
-  const scopedReminderLogs = reminderLogs.filter((l) => isVisibleToAccountant(l.branch));
-  const scopedCallbacks = callbacks.filter((cb) => isVisibleToAccountant(cb.branch));
+  const scopedStudents = students.filter((s) =>
+    isVisibleToAccountant(s.branch),
+  );
+  const scopedEmployees = employees.filter((e) =>
+    isVisibleToAccountant(e.branch),
+  );
+  const scopedExpenses = expenses.filter((ex) =>
+    isVisibleToAccountant(ex.branch),
+  );
+  const scopedTransactions = transactions.filter((t) =>
+    isVisibleToAccountant(t.branch),
+  );
+  const scopedApprovals = approvals.filter((a) =>
+    isVisibleToAccountant(a.branch),
+  );
+  const scopedAuditLogs = auditLogs.filter((l) =>
+    isVisibleToAccountant(l.branch),
+  );
+  const scopedReminderLogs = reminderLogs.filter((l) =>
+    isVisibleToAccountant(l.branch),
+  );
+  const scopedCallbacks = callbacks.filter((cb) =>
+    isVisibleToAccountant(cb.branch),
+  );
 
   // Helper: Append Audit Log entry
   const addAuditLog = (
@@ -514,8 +544,8 @@ export default function App() {
       triggerType === "ON_DUE"
         ? "On due date -> WhatsApp Due-Day Reminder"
         : triggerType === "AFTER_DUE"
-        ? "After due date -> Overdue Alert"
-        : "3 days before due date -> WhatsApp Reminder";
+          ? "After due date -> Overdue Alert"
+          : "3 days before due date -> WhatsApp Reminder";
 
     try {
       const response = await fetch("/api/reminders/send-whatsapp", {
@@ -530,33 +560,36 @@ export default function App() {
           forceLive: true,
         }),
       });
-      const data = await response.json();
+      const raw = await response.json();
+      const data =
+        raw?.detail && typeof raw.detail === "object" ? raw.detail : raw;
 
       const newLog = {
         id: `LOG-${510 + reminderLogs.length}`,
         studentId: "WA-MSG",
         studentName: `${studentName} (${data.phone || phone})`,
-        branch:
-          effectiveBranch === "All Branches" ? "Pune" : effectiveBranch,
+        branch: effectiveBranch === "All Branches" ? "Pune" : effectiveBranch,
         channel: "WhatsApp",
         rule: ruleLabel,
         timestamp: new Date().toLocaleString("en-IN"),
-        status: data.ok ? (data.status || "Delivered") : "Failed",
+        status: data.ok ? data.status || "Delivered" : "Failed",
       };
       setReminderLogs((prev) => [newLog, ...prev]);
 
-      if (!data.ok) {
-        showToast(
-          data.errorMessage || data.error || "WhatsApp reminder failed.",
-          "warning",
-        );
-        return { ok: false, ...data };
+      if (!response.ok || !data.ok) {
+        const errMsg =
+          data.errorMessage ||
+          (typeof raw?.detail === "string" ? raw.detail : null) ||
+          data.error ||
+          "WhatsApp reminder failed.";
+        showToast(errMsg, "warning");
+        return { ok: false, ...data, errorMessage: errMsg };
       }
 
       showToast(
         data.status === "Queued"
           ? `WhatsApp queued to ${data.phone}. Click Refresh Delivery Status to verify.`
-          : `WhatsApp delivered to ${data.phone}.`,
+          : `WhatsApp delivered to ${data.phone} (${data.providerName || "whatsapp"}).`,
       );
       return { ok: true, ...data };
     } catch (err) {
@@ -596,14 +629,15 @@ export default function App() {
 
     if (matches.length === 0) {
       const fallbackStudent =
-        students.find(
-          (s) => (s.installments || []).some((i) => i.status !== "Paid"),
+        students.find((s) =>
+          (s.installments || []).some((i) => i.status !== "Paid"),
         ) || students[0];
-      const fallbackInst =
-        (fallbackStudent.installments || []).find((i) => i.status !== "Paid") || {
-          amount: 25000,
-          dueDate: "2026-12-18",
-        };
+      const fallbackInst = (fallbackStudent.installments || []).find(
+        (i) => i.status !== "Paid",
+      ) || {
+        amount: 25000,
+        dueDate: "2026-12-18",
+      };
       await handleSendWhatsAppReminder({
         phone: fallbackStudent.phone,
         studentName: fallbackStudent.name,
@@ -623,6 +657,181 @@ export default function App() {
         triggerType: m.triggerType,
       });
     }
+  };
+
+  const buildLocalDueCandidates = (scope = "all_due") => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const list = [];
+    for (const stu of scopedStudents) {
+      for (const inst of stu.installments || []) {
+        if (inst.status === "Paid") continue;
+        const due = new Date(`${inst.dueDate}T00:00:00`);
+        const diffDays = Math.round(
+          (due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
+        );
+        let triggerType = "UPCOMING_DUE";
+        let dueBadge = `Due in ${diffDays}d`;
+        if (diffDays === 3) {
+          triggerType = "BEFORE_DUE";
+          dueBadge = "3 Days Left";
+        } else if (diffDays === 0) {
+          triggerType = "ON_DUE";
+          dueBadge = "Due Today";
+        } else if (diffDays < 0) {
+          triggerType = "AFTER_DUE";
+          dueBadge = `Overdue (${Math.abs(diffDays)}d)`;
+        }
+        if (
+          scope === "due_rules" &&
+          !["BEFORE_DUE", "ON_DUE", "AFTER_DUE"].includes(triggerType)
+        ) {
+          continue;
+        }
+        if (
+          scope === "upcoming_3_and_today" &&
+          !["BEFORE_DUE", "ON_DUE"].includes(triggerType)
+        ) {
+          continue;
+        }
+        if (scope === "overdue" && triggerType !== "AFTER_DUE") {
+          continue;
+        }
+        list.push({
+          installment_id: inst.id,
+          installment_label: inst.label,
+          student_id: stu.id,
+          student_code: stu.id,
+          student_name: stu.name,
+          phone: stu.phone,
+          branch_name: stu.branch,
+          pending_amount: Number(inst.amount) || 0,
+          due_date: inst.dueDate,
+          diff_days: diffDays,
+          trigger_type: triggerType,
+          due_badge: dueBadge,
+          installment_status: inst.status,
+        });
+      }
+    }
+    return list;
+  };
+
+  const handleFetchDueCandidates = async (scope = "all_due") => {
+    if (getAuthToken()) {
+      try {
+        const qs = new URLSearchParams({ scope });
+        if (selectedBranchId) qs.set("branch_id", String(selectedBranchId));
+        const res = await apiRequest(
+          `/api/finance/reminders/due-candidates?${qs.toString()}`,
+        );
+        return {
+          ok: true,
+          candidates: res.candidates || [],
+          providerStatus: res.provider_status || null,
+          source: "mysql",
+        };
+      } catch {
+        // Fall through to local scopedStudents scan if API token lacks backend DB session
+      }
+    }
+    return {
+      ok: true,
+      candidates: buildLocalDueCandidates(scope),
+      providerStatus: null,
+      source: "local",
+    };
+  };
+
+  const handleBulkSendWhatsApp = async ({
+    scope = "all_due",
+    installmentIds = null,
+    overridePhone = "",
+    provider = "",
+    candidates = [],
+  }) => {
+    if (getAuthToken()) {
+      try {
+        const numericIds = Array.isArray(installmentIds)
+          ? installmentIds
+              .filter((id) => Number.isInteger(Number(id)))
+              .map(Number)
+          : null;
+        const res = await apiRequest("/api/finance/reminders/send-bulk", {
+          method: "POST",
+          body: JSON.stringify({
+            branch_id: selectedBranchId,
+            scope,
+            installment_ids: numericIds,
+            override_phone: overridePhone.trim() || null,
+            force_live: true,
+            provider: provider || null,
+          }),
+        });
+        const newLogs = (res.results || []).map((r, idx) => ({
+          id: r.log_code || `LOG-${Date.now()}-${idx}`,
+          studentId: String(r.student_id || "WA-BULK"),
+          studentName: `${r.student_name} (${r.recipient})`,
+          branch:
+            r.branch_name ||
+            (effectiveBranch === "All Branches" ? "Pune" : effectiveBranch),
+          channel: "WhatsApp",
+          rule: r.trigger_type || "Bulk Due-Date Reminder",
+          timestamp: new Date().toLocaleString("en-IN"),
+          status: r.ok ? "Delivered" : "Failed",
+        }));
+        if (newLogs.length > 0) {
+          setReminderLogs((prev) => [...newLogs, ...prev]);
+        }
+        showToast(
+          `Bulk WhatsApp finished: ${res.sent} sent, ${res.failed} failed out of ${res.matched} due installments.`,
+          res.failed > 0 && res.sent === 0 ? "warning" : "success",
+        );
+        return res;
+      } catch (err) {
+        if (err?.status === 403) {
+          showToast(err.message, "warning");
+          return {
+            ok: false,
+            errorMessage: err.message,
+            sent: 0,
+            failed: 0,
+            matched: 0,
+            results: [],
+          };
+        }
+      }
+    }
+
+    const targets =
+      installmentIds && installmentIds.length > 0
+        ? candidates.filter((c) => installmentIds.includes(c.installment_id))
+        : candidates;
+    const results = [];
+    let sent = 0;
+    let failed = 0;
+    for (const c of targets) {
+      const targetPhone = overridePhone.trim() || c.phone;
+      const r = await handleSendWhatsAppReminder({
+        phone: targetPhone,
+        studentName: c.student_name,
+        amount: c.pending_amount,
+        dueDate: c.due_date,
+        triggerType:
+          c.trigger_type === "UPCOMING_DUE" ? "BEFORE_DUE" : c.trigger_type,
+      });
+      if (r.ok) sent += 1;
+      else failed += 1;
+      results.push({ ...c, recipient: targetPhone, ...r });
+    }
+    return {
+      ok: true,
+      matched: targets.length,
+      sent,
+      failed,
+      skipped: 0,
+      results,
+    };
   };
 
   // Module 4 Handlers: Payroll
@@ -772,10 +981,121 @@ export default function App() {
     }));
   };
 
+  // const handleSendCAEmail = async (isResend, caId) => {
+  //   const approvedCA =
+  //     caDetails.find((c) => (caId ? c.id === caId : c.status === "APPROVED")) || null;
+  //   if (!approvedCA || approvedCA.status !== "APPROVED") {
+  //     showToast(
+  //       "CA report submission blocked: Super Admin must approve CA details first.",
+  //       "warning",
+  //     );
+  //     return;
+  //   }
+
+  //   if (getAuthToken()) {
+  //     try {
+  //       await apiRequest("/api/ca/submissions", {
+  //         method: "POST",
+  //         body: JSON.stringify({
+  //           ca_id: approvedCA.id,
+  //           period_label: caData.currentPeriod,
+  //           remarks: isResend
+  //             ? "Resent consolidated package via email"
+  //             : "Dispatched monthly statements package",
+  //         }),
+  //       });
+  //     } catch (err) {
+  //       showToast(err.message, "warning");
+  //       return;
+  //     }
+  //   }
+
+  //   setCaData((prev) => ({
+  //     ...prev,
+  //     deliveryStatus: "Sent",
+  //     pastSubmissions: [
+  //       {
+  //         id: `CA-SUB-${11 + prev.pastSubmissions.length}`,
+  //         month: prev.currentPeriod,
+  //         sentOn: "2026-12-19 Just Now",
+  //         sentBy: loggedInUser?.name || currentRole,
+  //         status: "Sent",
+  //         remarks: isResend
+  //           ? "Resent consolidated package via email"
+  //           : "Dispatched monthly statements package",
+  //       },
+  //       ...prev.pastSubmissions.filter((p) => p.month !== prev.currentPeriod),
+  //     ],
+  //   }));
+  //   addAuditLog(
+  //     "Dispatched Monthly CA Package",
+  //     caData.currentPeriod,
+  //     "All Branches",
+  //   );
+  //   showToast(
+  //     isResend
+  //       ? `CA Report resent to ${approvedCA.email || caData.profile.email}!`
+  //       : `Monthly CA Report sent to ${approvedCA.email || caData.profile.email}!`,
+  //   );
+  // };
+
+  // const handleSendCAEmail = async (isResend, caId) => {
+  //   const approvedCA =
+  //     caDetails.find((c) => (caId ? c.id === caId : c.status === "APPROVED")) ||
+  //     null;
+  //   if (!approvedCA || approvedCA.status !== "APPROVED") {
+  //     showToast(
+  //       "CA report submission blocked: Super Admin must approve CA details first.",
+  //       "warning",
+  //     );
+  //     return;
+  //   }
+
   const handleSendCAEmail = async (isResend, caId) => {
-    const approvedCA =
-      caDetails.find((c) => (caId ? c.id === caId : c.status === "APPROVED")) || null;
-    if (!approvedCA || approvedCA.status !== "APPROVED") {
+    if (!getAuthToken()) {
+      showToast(
+        "No backend auth token found. Sign out and log in with email/password to send real CA emails.",
+        "warning",
+      );
+      return;
+    }
+
+    const isApproved = (c) =>
+      String(c?.status || "")
+        .trim()
+        .toUpperCase() === "APPROVED";
+    let liveCADetails = Array.isArray(caDetails) ? caDetails : [];
+
+    let approvedCA =
+      (caId != null
+        ? liveCADetails.find(
+            (c) => String(c.id) === String(caId) || c.ca_code === caId,
+          )
+        : null) ||
+      liveCADetails.find(isApproved) ||
+      null;
+
+    if (!approvedCA || !isApproved(approvedCA)) {
+      try {
+        const freshRes = await apiRequest("/api/ca/details");
+        if (Array.isArray(freshRes?.ca_details)) {
+          liveCADetails = freshRes.ca_details;
+          approvedCA =
+            (caId != null
+              ? liveCADetails.find(
+                  (c) => String(c.id) === String(caId) || c.ca_code === caId,
+                )
+              : null) ||
+            liveCADetails.find(isApproved) ||
+            null;
+        }
+      } catch (err) {
+        showToast(err.message, "warning");
+        return;
+      }
+    }
+
+    if (!approvedCA || !isApproved(approvedCA)) {
       showToast(
         "CA report submission blocked: Super Admin must approve CA details first.",
         "warning",
@@ -783,9 +1103,20 @@ export default function App() {
       return;
     }
 
+    const checklistItems = Array.isArray(caData.checklist)
+      ? caData.checklist
+          .map((item) =>
+            typeof item === "string"
+              ? item
+              : item?.title || item?.label || item?.name || "",
+          )
+          .filter(Boolean)
+      : [];
+
+    let sendRes = null;
     if (getAuthToken()) {
       try {
-        await apiRequest("/api/ca/submissions", {
+        sendRes = await apiRequest("/api/ca/submissions", {
           method: "POST",
           body: JSON.stringify({
             ca_id: approvedCA.id,
@@ -793,22 +1124,36 @@ export default function App() {
             remarks: isResend
               ? "Resent consolidated package via email"
               : "Dispatched monthly statements package",
+            checklist_items: checklistItems,
           }),
         });
       } catch (err) {
         showToast(err.message, "warning");
         return;
       }
+    } else {
+      showToast(
+        "No backend auth token found. Sign out and log in with email/password to send real CA emails.",
+        "warning",
+      );
+      return;
     }
+
+    const deliveredTo =
+      sendRes?.email?.recipient || approvedCA.email || caData.profile.email;
+    const resendRef = sendRes?.email?.providerRef || "";
+    const submissionId =
+      sendRes?.submission?.submission_code ||
+      `CA-SUB-${11 + (caData.pastSubmissions?.length || 0)}`;
 
     setCaData((prev) => ({
       ...prev,
       deliveryStatus: "Sent",
       pastSubmissions: [
         {
-          id: `CA-SUB-${11 + prev.pastSubmissions.length}`,
+          id: submissionId,
           month: prev.currentPeriod,
-          sentOn: "2026-12-19 Just Now",
+          sentOn: `${new Date().toISOString().slice(0, 10)} Just Now`,
           sentBy: loggedInUser?.name || currentRole,
           status: "Sent",
           remarks: isResend
@@ -823,10 +1168,11 @@ export default function App() {
       caData.currentPeriod,
       "All Branches",
     );
+    const refSuffix = resendRef ? ` (Ref: ${resendRef})` : "";
     showToast(
       isResend
-        ? `CA Report resent to ${approvedCA.email || caData.profile.email}!`
-        : `Monthly CA Report sent to ${approvedCA.email || caData.profile.email}!`,
+        ? `CA Report resent to ${deliveredTo}${refSuffix}!`
+        : `Monthly CA Report sent to ${deliveredTo}${refSuffix}!`,
     );
   };
 
@@ -847,7 +1193,8 @@ export default function App() {
       });
       createdCA = res.ca_detail;
     } else {
-      const nextId = caDetails.reduce((m, c) => Math.max(m, Number(c.id) || 0), 0) + 1;
+      const nextId =
+        caDetails.reduce((m, c) => Math.max(m, Number(c.id) || 0), 0) + 1;
       createdCA = {
         id: nextId,
         ca_code: `CA-${String(nextId).padStart(3, "0")}`,
@@ -868,8 +1215,14 @@ export default function App() {
     setCaDetails(nextCADetails);
 
     const gov = loadGovernanceState() || {};
-    const currentSuperApprovals = gov.superAdminApprovals || [...APPROVALS_SEED];
-    const nextAprId = currentSuperApprovals.reduce((m, a) => Math.max(m, Number(a.id) || 0), 0) + 1;
+    const currentSuperApprovals = gov.superAdminApprovals || [
+      ...APPROVALS_SEED,
+    ];
+    const nextAprId =
+      currentSuperApprovals.reduce(
+        (m, a) => Math.max(m, Number(a.id) || 0),
+        0,
+      ) + 1;
     const newSuperApr = {
       id: nextAprId,
       type: "New CA Details",
@@ -895,10 +1248,16 @@ export default function App() {
       `${createdCA.name} (${createdCA.reg_number})`,
       createdCA.branch_name || "All Branches",
     );
-    showToast("CA details saved as PENDING and sent to Super Admin for approval.");
+    showToast(
+      "CA details saved as PENDING and sent to Super Admin for approval.",
+    );
   };
 
-  const handleRequestBranchAccess = async ({ targetBranch, targetBranchId, reason }) => {
+  const handleRequestBranchAccess = async ({
+    targetBranch,
+    targetBranchId,
+    reason,
+  }) => {
     if (getAuthToken() && targetBranchId) {
       try {
         const res = await apiRequest("/api/branch-access/requests", {
@@ -918,7 +1277,10 @@ export default function App() {
           ...branchAccessRequests,
         ];
         setBranchAccessRequests(nextReqs);
-        showToast(res.message || "Access request sent to Super Admin, awaiting approval.");
+        showToast(
+          res.message ||
+            "Access request sent to Super Admin, awaiting approval.",
+        );
         return;
       } catch (err) {
         showToast(err.message, "warning");
@@ -942,8 +1304,14 @@ export default function App() {
     setBranchAccessRequests(nextReqs);
 
     const gov = loadGovernanceState() || {};
-    const currentSuperApprovals = gov.superAdminApprovals || [...APPROVALS_SEED];
-    const nextAprId = currentSuperApprovals.reduce((m, a) => Math.max(m, Number(a.id) || 0), 0) + 1;
+    const currentSuperApprovals = gov.superAdminApprovals || [
+      ...APPROVALS_SEED,
+    ];
+    const nextAprId =
+      currentSuperApprovals.reduce(
+        (m, a) => Math.max(m, Number(a.id) || 0),
+        0,
+      ) + 1;
     const newSuperApr = {
       id: nextAprId,
       type: "Branch Access Request",
@@ -963,7 +1331,11 @@ export default function App() {
       superAdminApprovals: [newSuperApr, ...currentSuperApprovals],
     });
 
-    addAuditLog("Requested Cross-Branch Access", `${targetBranch} (${reason})`, targetBranch);
+    addAuditLog(
+      "Requested Cross-Branch Access",
+      `${targetBranch} (${reason})`,
+      targetBranch,
+    );
     showToast("Access request sent to Super Admin, awaiting approval.");
   };
 
@@ -1124,13 +1496,15 @@ export default function App() {
         />
 
         {/* Read-Only Banner for Branch Owner */}
-        {isReadOnly && !activeModule.startsWith("bo-") && activeModule !== "dashboard" && (
-          <div className="bg-[#8EC5F5]/30 border-b border-[#8EC5F5] px-6 py-2 text-xs font-semibold text-[#142B4A]">
-            Read-Only Branch Owner Mode — Showing financial data filtered to{" "}
-            <span className="underline">{effectiveBranch}</span>. Editing & approval
-            actions are hidden.
-          </div>
-        )}
+        {isReadOnly &&
+          !activeModule.startsWith("bo-") &&
+          activeModule !== "dashboard" && (
+            <div className="bg-[#8EC5F5]/30 border-b border-[#8EC5F5] px-6 py-2 text-xs font-semibold text-[#142B4A]">
+              Read-Only Branch Owner Mode — Showing financial data filtered to{" "}
+              <span className="underline">{effectiveBranch}</span>. Editing &
+              approval actions are hidden.
+            </div>
+          )}
 
         {/* Accountant Branch Filter Bar */}
         {currentRole === "Accountant" && (
@@ -1147,7 +1521,10 @@ export default function App() {
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <label htmlFor="accountant-branch-filter" className="text-xs font-medium text-slate-500">
+              <label
+                htmlFor="accountant-branch-filter"
+                className="text-xs font-medium text-slate-500"
+              >
                 Switch branch
               </label>
               <select
@@ -1212,7 +1589,8 @@ export default function App() {
               onAddPlacementDrive={handleAddPlacementDrive}
               onNotify={showToast}
             />
-          ) : currentRole === "Branch Owner" && activeModule.startsWith("bo-") ? (
+          ) : currentRole === "Branch Owner" &&
+            activeModule.startsWith("bo-") ? (
             <BranchOwnerPages
               activeModule={activeModule}
               onSelectModule={setActiveModule}
@@ -1220,37 +1598,39 @@ export default function App() {
             />
           ) : (
             <>
-              {activeModule === "dashboard" && currentRole === "Branch Owner" && (
-                <BranchOwnerFinanceOverview
-                  loggedInUser={loggedInUser}
-                  branches={dbBranches}
-                  students={students}
-                  employees={employees}
-                  expenses={expenses}
-                  transactions={transactions}
-                  approvals={approvals}
-                  caData={caData}
-                  branchAccessRequests={branchAccessRequests}
-                  branchAccessGrants={branchAccessGrants}
-                  onRequestBranchAccess={handleRequestBranchAccess}
-                  onNavigate={setActiveModule}
-                />
-              )}
+              {activeModule === "dashboard" &&
+                currentRole === "Branch Owner" && (
+                  <BranchOwnerFinanceOverview
+                    loggedInUser={loggedInUser}
+                    branches={dbBranches}
+                    students={students}
+                    employees={employees}
+                    expenses={expenses}
+                    transactions={transactions}
+                    approvals={approvals}
+                    caData={caData}
+                    branchAccessRequests={branchAccessRequests}
+                    branchAccessGrants={branchAccessGrants}
+                    onRequestBranchAccess={handleRequestBranchAccess}
+                    onNavigate={setActiveModule}
+                  />
+                )}
 
-              {activeModule === "dashboard" && currentRole !== "Branch Owner" && (
-                <DashboardOverview
-                  students={scopedStudents}
-                  employees={scopedEmployees}
-                  expenses={scopedExpenses}
-                  transactions={scopedTransactions}
-                  approvals={scopedApprovals}
-                  caData={caData}
-                  selectedBranch={effectiveBranch}
-                  availableBranches={accountantAssignedBranches}
-                  isReadOnly={isReadOnly}
-                  onNavigate={setActiveModule}
-                />
-              )}
+              {activeModule === "dashboard" &&
+                currentRole !== "Branch Owner" && (
+                  <DashboardOverview
+                    students={scopedStudents}
+                    employees={scopedEmployees}
+                    expenses={scopedExpenses}
+                    transactions={scopedTransactions}
+                    approvals={scopedApprovals}
+                    caData={caData}
+                    selectedBranch={effectiveBranch}
+                    availableBranches={accountantAssignedBranches}
+                    isReadOnly={isReadOnly}
+                    onNavigate={setActiveModule}
+                  />
+                )}
 
               {activeModule === "student-fees" && (
                 <StudentFeeModule
@@ -1268,10 +1648,13 @@ export default function App() {
                   callbacks={scopedCallbacks}
                   students={scopedStudents}
                   selectedBranch={effectiveBranch}
+                  selectedBranchId={selectedBranchId}
                   onToggleRule={handleToggleRule}
                   onResolveCallback={handleResolveCallback}
                   onTriggerTestReminder={handleTriggerTestReminder}
                   onSendWhatsAppReminder={handleSendWhatsAppReminder}
+                  onFetchDueCandidates={handleFetchDueCandidates}
+                  onBulkSendWhatsApp={handleBulkSendWhatsApp}
                 />
               )}
 

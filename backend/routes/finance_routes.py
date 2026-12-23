@@ -5,8 +5,14 @@ from pydantic import BaseModel
 from backend.audit_utils import write_audit_log
 from backend.auth import require_roles, resolve_finance_branch_scope
 from backend.db import db_transaction, fetch_all, fetch_one
+from backend.services.reminder_scheduler import (
+    get_due_installments,
+    run_bulk_due_date_dispatch,
+)
 from backend.services.whatsapp_service import (
     build_whatsapp_message,
+    fetch_twilio_message_status,
+    get_whatsapp_provider_status,
     normalize_phone_e164,
     send_whatsapp_message,
 )
@@ -56,6 +62,16 @@ class WhatsAppSendPayload(BaseModel):
     message: Optional[str] = None
     branch_id: Optional[int] = None
     forceLive: bool = True
+    provider: Optional[str] = None
+
+
+class BulkWhatsAppPayload(BaseModel):
+    branch_id: Optional[int] = None
+    scope: Literal["all_due", "due_rules", "upcoming_3_and_today", "overdue"] = "all_due"
+    installment_ids: Optional[list[int]] = None
+    override_phone: Optional[str] = None
+    force_live: bool = True
+    provider: Optional[str] = None
 
 
 @router.get("/finance/dashboard")
@@ -575,7 +591,63 @@ def get_reminders(
         cb_params,
     )
     # Note: Student Reminder Consent Preferences have been removed.
-    return {"ok": True, "rules": rules, "logs": logs, "callbacks": callbacks}
+    return {
+        "ok": True,
+        "rules": rules,
+        "logs": logs,
+        "callbacks": callbacks,
+        "provider_status": get_whatsapp_provider_status(),
+    }
+
+
+@router.get("/finance/reminders/due-candidates")
+def get_due_candidates(
+    branch_id: Optional[int] = Query(default=None),
+    scope: Literal["all_due", "due_rules", "upcoming_3_and_today", "overdue"] = Query(default="all_due"),
+    user: dict = Depends(require_roles("Super Admin", "Accountant")),
+):
+    branch_ids = resolve_finance_branch_scope(user, branch_id)
+    candidates = get_due_installments(branch_ids=branch_ids, scope=scope)
+    return {
+        "ok": True,
+        "candidates": candidates,
+        "count": len(candidates),
+        "provider_status": get_whatsapp_provider_status(),
+    }
+
+
+@router.post("/finance/reminders/send-bulk")
+def send_bulk_whatsapp_reminders(
+    payload: BulkWhatsAppPayload,
+    user: dict = Depends(require_roles("Super Admin", "Accountant")),
+):
+    branch_ids = resolve_finance_branch_scope(user, payload.branch_id)
+    summary = run_bulk_due_date_dispatch(
+        branch_ids=branch_ids,
+        scope=payload.scope,
+        installment_ids=payload.installment_ids,
+        override_phone=payload.override_phone,
+        force_live=payload.force_live,
+        provider_override=payload.provider,
+        skip_duplicate_today=False,
+    )
+    with db_transaction() as (_conn, cur):
+        write_audit_log(
+            cur,
+            actor=user,
+            action="BULK_WHATSAPP_REMINDERS",
+            entity_type="reminder_dispatch_logs",
+            entity_id=payload.scope,
+            branch_id=payload.branch_id,
+            new_values={
+                "scope": payload.scope,
+                "matched": summary["matched"],
+                "sent": summary["sent"],
+                "failed": summary["failed"],
+                "overriddenRecipient": summary["overriddenRecipient"],
+            },
+        )
+    return {**summary, "provider_status": get_whatsapp_provider_status()}
 
 
 @router.patch("/finance/reminders/rules/{rule_id}")
@@ -604,7 +676,17 @@ def send_whatsapp_endpoint(payload: WhatsAppSendPayload):
         payload.amount,
         payload.dueDate,
     )
-    res = send_whatsapp_message(phone, message_content, force_live=payload.forceLive)
+    res = send_whatsapp_message(
+        phone,
+        message_content,
+        force_live=payload.forceLive,
+        provider_override=payload.provider,
+    )
     if not res["ok"]:
         raise HTTPException(status_code=400, detail={"ok": False, "phone": phone, "messageContent": message_content, **res})
     return {"ok": True, "phone": phone, "triggerType": payload.triggerType, "messageContent": message_content, **res}
+
+
+@router.get("/reminders/whatsapp-status/{sid}")
+def get_whatsapp_status(sid: str):
+    return fetch_twilio_message_status(sid)

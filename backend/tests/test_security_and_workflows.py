@@ -14,6 +14,7 @@ import backend.routes.branches_routes as branches_routes
 import backend.routes.ca_routes as ca_routes
 import backend.routes.finance_routes as finance_routes
 import backend.routes.super_admin_routes as sa_routes
+import backend.services.reminder_scheduler as reminder_scheduler
 from backend.main import app
 
 
@@ -392,6 +393,11 @@ def _init_sqlite_db():
         "INSERT INTO reminder_rules (rule_code, trigger_type, trigger_label, action_label, channel, days_offset, description) VALUES ('RULE-1', 'BEFORE_DUE', '3 days before due date', 'WhatsApp Reminder', 'WhatsApp', -3, '3-day notice')"
     )
     cur.execute(
+        """INSERT INTO student_installments (student_id, installment_no, label, amount, paid_amount, due_date, status)
+           VALUES (1, 1, 'Installment 1 (Pune)', 25000, 0, '2026-12-22', 'Pending'),
+                  (3, 1, 'Installment 1 (Bangalore)', 35000, 0, '2026-11-28', 'Overdue')"""
+    )
+    cur.execute(
         "INSERT INTO ca_details (ca_code, user_id, name, firm_name, reg_number, email, phone, branch_id, status, requested_by) VALUES ('CA-001', 4, 'CA Arvind Deshpande', 'Deshpande & Co', 'FRN-114920W', 'audit.desk@deshpandeca.in', '+919822560900', NULL, 'APPROVED', 2)"
     )
     conn.commit()
@@ -422,7 +428,17 @@ def client(monkeypatch):
             conn.rollback()
             raise
 
-    for mod in (db_mod, auth_mod, auth_routes, branches_routes, ba_routes, ca_routes, finance_routes, sa_routes):
+    for mod in (
+        db_mod,
+        auth_mod,
+        auth_routes,
+        branches_routes,
+        ba_routes,
+        ca_routes,
+        finance_routes,
+        sa_routes,
+        reminder_scheduler,
+    ):
         if hasattr(mod, "fetch_all"):
             monkeypatch.setattr(mod, "fetch_all", _fetch_all)
         if hasattr(mod, "fetch_one"):
@@ -619,3 +635,51 @@ def test_branch_owner_cross_branch_blocked_until_approved(client):
     assert granted_dash.status_code == 200
     assert granted_dash.json()["branch_ids"] == [3]
     assert granted_dash.json()["kpis"]["total_fees_collected"] == 40000
+
+
+def test_bulk_due_date_whatsapp_and_branch_isolation(client):
+    acc_token = _login(client, "accounts@apexacademy.edu")
+
+    # 1. Accountant sees ONLY Pune due installment, NOT Bangalore overdue installment
+    cand_resp = client.get(
+        "/api/finance/reminders/due-candidates?scope=all_due",
+        headers={"Authorization": f"Bearer {acc_token}"},
+    )
+    assert cand_resp.status_code == 200
+    cands = cand_resp.json()["candidates"]
+    assert len(cands) == 1
+    assert cands[0]["branch_name"] == "Pune"
+    assert cands[0]["student_name"] == "Aarav Pune"
+
+    # Unassigned branch_id=3 blocked with 403
+    denied_cand = client.get(
+        "/api/finance/reminders/due-candidates?branch_id=3",
+        headers={"Authorization": f"Bearer {acc_token}"},
+    )
+    assert denied_cand.status_code == 403
+
+    # 2. Bulk send routing to a particular test number in sandbox mode writes MySQL/SQLite log & audit trail
+    bulk_resp = client.post(
+        "/api/finance/reminders/send-bulk",
+        headers={"Authorization": f"Bearer {acc_token}"},
+        json={
+            "scope": "all_due",
+            "override_phone": "+918830650253",
+            "provider": "sandbox",
+        },
+    )
+    assert bulk_resp.status_code == 200
+    body = bulk_resp.json()
+    assert body["matched"] == 1
+    assert body["sent"] == 1
+    assert body["failed"] == 0
+    assert body["overriddenRecipient"] == "+918830650253"
+    assert body["results"][0]["recipient"] == "+918830650253"
+
+    # Confirm dispatch log and audit entry were persisted
+    logs = client.get("/api/finance/reminders", headers={"Authorization": f"Bearer {acc_token}"}).json()["logs"]
+    assert any(l["recipient"] == "+918830650253" for l in logs)
+
+    sa_token = _login(client, "admin@apexacademy.edu")
+    audits = client.get("/api/audit-logs", headers={"Authorization": f"Bearer {sa_token}"}).json()["audit_logs"]
+    assert any(a["action"] == "BULK_WHATSAPP_REMINDERS" for a in audits)
