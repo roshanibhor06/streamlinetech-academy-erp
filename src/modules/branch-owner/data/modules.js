@@ -646,7 +646,7 @@ export const MODULES = {
   students: { id: 'students', name: 'Students', sub: 'Register students, manage profiles, documents, enrollment and transfers.', features: Object.keys(STUDENT_TABLES), tables: STUDENT_TABLES },
   trainers: { id: 'trainers', name: 'Trainers', sub: 'Manage trainers, availability, batch allocation, workload and performance.', features: Object.keys(TRAINER_TABLES), tables: TRAINER_TABLES },
   courses: { id: 'courses', name: 'Courses & Batches', sub: 'Create courses and syllabus, run batches and allocate students and trainers.', features: Object.keys(COURSE_TABLES), tables: COURSE_TABLES },
-  academic: { id: 'academic', name: 'Academic Monitoring', sub: 'Monitor attendance, assignments, assessments, projects and performance.', features: Object.keys(ACADEMIC_TABLES), tables: ACADEMIC_TABLES },
+  academic: { id: 'academic', name: 'Academic Monitoring', sub: 'Monitor attendance, assignments, projects and performance.', features: Object.keys(ACADEMIC_TABLES), tables: ACADEMIC_TABLES },
   operations: { id: 'operations', name: 'Branch Operations', sub: 'Classrooms, labs, equipment, timetable, scheduling, audits and inspections.', features: Object.keys(OPERATIONS_TABLES), tables: OPERATIONS_TABLES },
   development: { id: 'development', name: 'Student Development', sub: 'Internal data source.', features: [], tables: DEVELOPMENT_TABLES },
   finance: { id: 'finance', name: 'Finance & Fees', sub: 'Fee records, payments, pending fees and branch financial summaries.', features: Object.keys(FINANCE_TABLES), tables: FINANCE_TABLES },

@@ -56,7 +56,10 @@ export default function CommunicationDocuments() {
     const syncComm = () => {
       if (!active) return;
       const sync = loadErpSyncState();
-      setNotifications(getNotificationsForRole("Student"));
+      setNotifications(getNotificationsForRole("Student", {
+        names: [student?.fullName].filter(Boolean),
+        codes: [student?.id].filter(Boolean),
+      }));
       setAnnouncements(sync.announcements);
       setQueries(sync.studentQueries);
     };
@@ -78,7 +81,7 @@ export default function CommunicationDocuments() {
       window.removeEventListener(ERP_SYNC_EVENT, syncComm);
       window.removeEventListener("storage", syncComm);
     };
-  }, []);
+  }, [student?.fullName, student?.id]);
 
   const handleMarkAll = async () => {
     try {

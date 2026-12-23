@@ -60,6 +60,7 @@ function RouterSync({ activeModule, onSelectModule }) {
 
 export default function BranchOwnerPages({ activeModule, onSelectModule, user }) {
   const seed = user ? { name: user.name, branch: user.branch } : undefined;
+  api.configureBranch(user || {});
   const initialPath = MODULE_TO_PATH[activeModule] || '/';
   const [selectedCourse, setSelectedCourse] = useState('');
   const [courses, setCourses] = useState(() => SEED_COURSES.map((c) => c.name));
