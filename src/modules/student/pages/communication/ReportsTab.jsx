@@ -4,11 +4,7 @@ import StatusBadge from "../../components/common/StatusBadge";
 
 import { getAttendanceRecords } from "../../services/attendanceService";
 import { getMarksAndFeedback } from "../../services/assignmentService";
-import {
-  getTechnicalSkills,
-  getSoftSkills,
-  getSkillPassport,
-} from "../../services/performanceService";
+import { computeArenaSkillSync } from "../../services/codingChallengeService";
 import {
   getProjects,
   getTeamMembers,
@@ -61,27 +57,16 @@ const BUILDERS = {
     ]);
   },
   async skills(student) {
-    const [tech, soft, passport] = await Promise.all([
-      getTechnicalSkills(),
-      getSoftSkills(),
-      getSkillPassport(),
-    ]);
+    const synced = computeArenaSkillSync(student?.id);
     const skillRows = (list) =>
       list.map((s) => [s.name, `${s.level}%`, skillLevel(s.level)]);
     printReport(
-      "Skill Passport Summary",
+      "Skills Summary",
       who(student) +
-        "<h3>Verified skills</h3>" +
-        table(
-          ["Skill", "Level", "Verified by", "Date"],
-          passport
-            .filter((p) => p.date)
-            .map((p) => [p.skill, p.level, p.verifiedBy, formatDate(p.date)]),
-        ) +
-        "<h3>Technical skills (self-assessed)</h3>" +
-        table(["Skill", "Level", "Rating"], skillRows(tech)) +
-        "<h3>Soft skills (self-assessed)</h3>" +
-        table(["Skill", "Level", "Rating"], skillRows(soft)),
+        "<h3>Technical skills (Practical Challenge Arena)</h3>" +
+        table(["Skill", "Level", "Rating"], skillRows(synced.technicalSkills)) +
+        "<h3>Soft skills (Projects &amp; HR Round)</h3>" +
+        table(["Skill", "Level", "Rating"], skillRows(synced.softSkills)),
     );
   },
   async contribution(student) {

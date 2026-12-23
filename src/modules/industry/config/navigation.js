@@ -12,6 +12,7 @@ export const PIPELINE_STAGES = [
 ];
 
 export const STAGE_COLORS = {
+  New: "bg-[#8EC5F5]/25 text-[#142B4A] border-[#8EC5F5]",
   "New Application": "bg-[#8EC5F5]/25 text-[#142B4A] border-[#8EC5F5]",
   "Under Review": "bg-amber-50 text-amber-700 border-amber-200",
   Shortlisted: "bg-blue-50 text-[#3478C8] border-blue-200",
@@ -43,6 +44,11 @@ export const STAGE_COLORS = {
   "Under Academy Review": "bg-amber-50 text-amber-700 border-amber-200",
   "Curriculum Planned": "bg-[#8EC5F5]/25 text-[#142B4A] border-[#8EC5F5]",
 };
+
+export function displayStatusLabel(stage) {
+  if (stage === "New Application" || stage === "Under Review") return "New";
+  return stage || "New";
+}
 
 export const INDUSTRY_PAGES_META = [
   { id: "industry-dashboard", label: "Dashboard", subtitle: "Recruitment overview, pipeline metrics & hiring activity" },

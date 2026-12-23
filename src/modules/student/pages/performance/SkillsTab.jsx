@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 
 import ProgressBar from "../../components/common/ProgressBar";
 import StatusBadge from "../../components/common/StatusBadge";
@@ -49,7 +48,9 @@ export default function SkillsTab({ kind, skills, arenaSummary }) {
               {skillLevel(avg)}
             </div>
             <div className="small text-muted">
-              Across {skills.length} skills · Synced with Challenge Arena
+              {technical
+                ? `Across ${skills.length} skills · Synced with Challenge Arena`
+                : `Across ${skills.length} skills · From Projects & HR Round`}
             </div>
             <div className="d-flex justify-content-center flex-wrap gap-2 mt-3">
               {counts
@@ -81,8 +82,9 @@ export default function SkillsTab({ kind, skills, arenaSummary }) {
               ))
             )}
             <div className="small text-muted mt-2">
-              Your three lowest skills. Solving related Coding, Aptitude, and
-              Interview Prep challenges automatically boosts these scores.
+              {technical
+                ? "Your three lowest skills. Solving related Coding, Aptitude, and Technical Interview challenges automatically boosts these scores."
+                : "Your three lowest soft skills. Completing Project tasks/reviews and answering HR Round questions builds these scores."}
             </div>
           </div>
         </div>
@@ -90,22 +92,24 @@ export default function SkillsTab({ kind, skills, arenaSummary }) {
 
       <div className="col-lg-8">
         <div className="card mb-3">
-          <div className="card-body d-flex flex-wrap align-items-center justify-between gap-3">
-            <div>
-              <div className="fw-semibold" style={{ color: "var(--navy)" }}>
-                <i className="bi bi-trophy me-2 text-primary" />
-                Live Practical Challenge Arena Integration
-              </div>
-              <div className="small text-muted mt-1">
-                {arenaSummary
-                  ? `Coding: ${arenaSummary.codingSolved}/${arenaSummary.codingTotal} · Aptitude: ${arenaSummary.aptitudeSolved}/${arenaSummary.aptitudeTotal} · Interview Prep: ${arenaSummary.interviewSolved}/${arenaSummary.interviewTotal} solved (${arenaSummary.totalPoints} pts)`
-                  : "Skill levels update automatically as you solve Arena challenges."}
-              </div>
+          <div className="card-body">
+            <div className="fw-semibold" style={{ color: "var(--navy)" }}>
+              <i
+                className={`bi ${technical ? "bi-trophy" : "bi-people"} me-2 text-primary`}
+              />
+              {technical
+                ? "Live Practical Challenge Arena Integration"
+                : "Projects & HR Round Interview Integration"}
             </div>
-            <Link to="/challenge-arena" className="btn btn-primary btn-sm">
-              <i className="bi bi-lightning-charge me-1" />
-              Practice in Arena
-            </Link>
+            <div className="small text-muted mt-1">
+              {technical
+                ? arenaSummary
+                  ? `Coding: ${arenaSummary.codingSolved}/${arenaSummary.codingTotal} · Aptitude: ${arenaSummary.aptitudeSolved}/${arenaSummary.aptitudeTotal} · Interview Prep: ${arenaSummary.interviewSolved}/${arenaSummary.interviewTotal} solved (${arenaSummary.totalPoints} pts)`
+                  : "Skill levels update automatically from your Practical Challenge Arena activity."
+                : arenaSummary
+                  ? `HR Round: ${arenaSummary.hrSolved}/${arenaSummary.hrTotal} answered (${arenaSummary.hrSignalsCount} signals) · Projects: ${arenaSummary.avgProjectShare}% avg share · ${arenaSummary.tasksDone}/${arenaSummary.tasksTotal} tasks · ${arenaSummary.reviewsGiven} PR reviews · ${arenaSummary.docsUploaded} doc(s)`
+                  : "Soft skills update automatically from Project Contributions and HR Round answers."}
+            </div>
           </div>
         </div>
 
@@ -144,10 +148,16 @@ export default function SkillsTab({ kind, skills, arenaSummary }) {
                       {s.category && (
                         <span className="chip ms-2 mb-0">{s.category}</span>
                       )}
-                      {typeof s.totalCount === "number" && (
+                      {technical && typeof s.totalCount === "number" && (
                         <span className="small text-muted ms-2">
                           <i className="bi bi-activity text-primary me-1" />
                           Arena: {s.solvedCount}/{s.totalCount} solved
+                        </span>
+                      )}
+                      {!technical && (s.projectEvidence || s.hrEvidence) && (
+                        <span className="small text-muted ms-2">
+                          <i className="bi bi-link-45deg text-primary me-1" />
+                          {s.projectEvidence} · HR: {s.hrEvidence}
                         </span>
                       )}
                     </div>
@@ -170,9 +180,9 @@ export default function SkillsTab({ kind, skills, arenaSummary }) {
               ))
             )}
             <div className="small text-muted mt-3">
-              {technical ? "Technical" : "Soft"} skill levels and progress are
-              updated automatically from your Practical Challenge Arena
-              submissions — no separate skill tests required.
+              {technical
+                ? "Technical skill levels and progress are updated automatically from your Practical Challenge Arena submissions — no separate skill tests required."
+                : "Soft skill levels are identified automatically from your Project Contributions (tasks, commits, PR reviews, docs, leadership) and your written HR Round Interview Prep answers."}
             </div>
           </div>
         </div>

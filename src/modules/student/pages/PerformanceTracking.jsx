@@ -6,14 +6,12 @@ import Toast from "../components/common/Toast";
 
 import AcademicTab from "./performance/AcademicTab";
 import SkillsTab from "./performance/SkillsTab";
-import PassportTab from "./performance/PassportTab";
 import ReportsTab from "./performance/ReportsTab";
 import TimelineTab from "./performance/TimelineTab";
 
 import {
   getAcademicPerformance,
   getPerformanceTrend,
-  getSkillPassport,
   getPerformanceReports,
   getProgressTimeline,
 } from "../services/performanceService";
@@ -26,7 +24,6 @@ const TABS = [
   { id: "academic", label: "Academic", icon: "bi-mortarboard" },
   { id: "technical", label: "Technical skills", icon: "bi-code-slash" },
   { id: "soft", label: "Soft skills", icon: "bi-people" },
-  { id: "passport", label: "Skill passport", icon: "bi-patch-check" },
   { id: "reports", label: "Reports", icon: "bi-file-earmark-bar-graph" },
   { id: "timeline", label: "Timeline", icon: "bi-clock-history" },
 ];
@@ -41,7 +38,6 @@ export default function PerformanceTracking() {
   const [tech, setTech] = useState([]);
   const [soft, setSoft] = useState([]);
   const [arenaSummary, setArenaSummary] = useState(null);
-  const [passport, setPassport] = useState([]);
   const [reports, setReports] = useState([]);
   const [events, setEvents] = useState([]);
   const [tab, setTab] = useState("academic");
@@ -60,15 +56,13 @@ export default function PerformanceTracking() {
     Promise.all([
       getAcademicPerformance(),
       getPerformanceTrend(),
-      getSkillPassport(),
       getPerformanceReports(),
       getProgressTimeline(),
     ])
-      .then(([a, t, sp, rp, tl]) => {
+      .then(([a, t, rp, tl]) => {
         if (!active) return;
         setAcademic(a);
         setTrend(t);
-        setPassport(sp);
         setReports(rp);
         setEvents(tl);
         refreshArenaSkills();
@@ -108,12 +102,10 @@ export default function PerformanceTracking() {
   const first = trend[0];
   const last = trend[trend.length - 1];
   const change = first && last ? last.value - first.value : 0;
-  const verifiedCount = passport.filter((p) => p.date).length;
 
   const tabsWithCounts = TABS.map((t) => {
     if (t.id === "technical") return { ...t, count: tech.length };
     if (t.id === "soft") return { ...t, count: soft.length };
-    if (t.id === "passport") return { ...t, count: passport.length };
     if (t.id === "reports") return { ...t, count: reports.length };
     return t;
   });
@@ -150,10 +142,10 @@ export default function PerformanceTracking() {
         </div>
         <div className="col-6 col-xl-3">
           <StatCard
-            icon="bi-patch-check"
-            label="Verified skills"
-            value={`${verifiedCount}/${passport.length}`}
-            sub="In your passport"
+            icon="bi-people"
+            label="Soft skills"
+            value={`${average(soft, "level")}%`}
+            sub={`${soft.length} skills tracked`}
             color="warning"
           />
         </div>
@@ -176,15 +168,6 @@ export default function PerformanceTracking() {
           arenaSummary={arenaSummary}
         />
       )}
-      {tab === "passport" && (
-        <PassportTab
-          passport={passport}
-          setPassport={setPassport}
-          tech={tech}
-          student={student}
-          notify={setToast}
-        />
-      )}
       {tab === "reports" && (
         <ReportsTab
           reports={reports}
@@ -193,7 +176,6 @@ export default function PerformanceTracking() {
           academic={academic}
           tech={tech}
           soft={soft}
-          passport={passport}
           notify={setToast}
         />
       )}

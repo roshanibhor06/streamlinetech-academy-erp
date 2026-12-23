@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import StatCard from "../components/common/StatCard";
 import Tabs from "../components/common/Tabs";
@@ -29,6 +30,10 @@ import {
 } from "../services/projectService";
 import { useStudent } from "../context/StudentContext";
 import {
+  getSavedProjectSnapshot,
+  saveProjectSnapshot,
+} from "../services/codingChallengeService";
+import {
   computeContributions,
   isSubmitted,
   teamOf,
@@ -48,6 +53,10 @@ const TABS = [
 
 export default function ProjectManagement() {
   const { student } = useStudent();
+  const [searchParams] = useSearchParams();
+  const initialTab = TABS.some((t) => t.id === searchParams.get("tab"))
+    ? searchParams.get("tab")
+    : "projects";
 
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
@@ -58,12 +67,13 @@ export default function ProjectManagement() {
   const [pullRequests, setPullRequests] = useState([]);
   const [docs, setDocs] = useState([]);
   const [notes, setNotes] = useState([]);
-  const [tab, setTab] = useState("projects");
+  const [tab, setTab] = useState(initialTab);
   const [selectedId, setSelectedId] = useState("");
   const [toast, setToast] = useState("");
 
   useEffect(() => {
     let active = true;
+    const saved = getSavedProjectSnapshot(student?.id);
     Promise.all([
       getProjects(),
       getTeamMembers(),
@@ -74,20 +84,33 @@ export default function ProjectManagement() {
     ])
       .then(([p, m, t, c, pr, d]) => {
         if (!active) return;
-        setProjects(p);
-        setMembers(m);
-        setTasks(t);
-        setCommits(c);
-        setPullRequests(pr);
-        setDocs(d);
-        setSelectedId(p[0] ? p[0].id : "");
+        const resolvedProjects = saved?.projects?.length ? saved.projects : p;
+        setProjects(resolvedProjects);
+        setMembers(saved?.members?.length ? saved.members : m);
+        setTasks(saved?.tasks?.length ? saved.tasks : t);
+        setCommits(saved?.commits?.length ? saved.commits : c);
+        setPullRequests(saved?.pullRequests?.length ? saved.pullRequests : pr);
+        setDocs(saved?.docs?.length ? saved.docs : d);
+        setSelectedId(resolvedProjects[0] ? resolvedProjects[0].id : "");
         setLoaded(true);
       })
       .catch((err) => active && setError(err.message));
     return () => {
       active = false;
     };
-  }, []);
+  }, [student?.id]);
+
+  const syncProjects = (overrides = {}) => {
+    if (!student?.id) return;
+    saveProjectSnapshot(student.id, {
+      projects: overrides.projects || projects,
+      members: overrides.members || members,
+      tasks: overrides.tasks || tasks,
+      commits: overrides.commits || commits,
+      pullRequests: overrides.pullRequests || pullRequests,
+      docs: overrides.docs || docs,
+    });
+  };
 
   // Runs a service call, shows a message, and reports success or failure.
   const attempt = async (call, success) => {
@@ -108,9 +131,11 @@ export default function ProjectManagement() {
     id
       ? attempt(async () => {
           await updateProject(id, data);
-          setProjects((prev) =>
-            prev.map((p) => (p.id === id ? { ...p, ...data } : p)),
+          const nextProjects = projects.map((p) =>
+            p.id === id ? { ...p, ...data } : p,
           );
+          setProjects(nextProjects);
+          syncProjects({ projects: nextProjects });
         }, "Project updated")
       : attempt(async () => {
           await createProject(data);
@@ -125,29 +150,43 @@ export default function ProjectManagement() {
             review: { status: "Not Submitted", feedback: "", reviewedOn: null },
             verified: false,
           };
-          setProjects((prev) => [created, ...prev]);
+          const nextProjects = [created, ...projects];
+          setProjects(nextProjects);
           setSelectedId(created.id);
+          syncProjects({ projects: nextProjects });
         }, "Project created");
 
   const handleDeleteProject = (id) =>
     attempt(async () => {
       await deleteProject(id);
-      setProjects((prev) => prev.filter((p) => p.id !== id));
-      setTasks((prev) => prev.filter((t) => t.projectId !== id));
-      setCommits((prev) => prev.filter((c) => c.projectId !== id));
-      setPullRequests((prev) => prev.filter((p) => p.projectId !== id));
-      setDocs((prev) => prev.filter((d) => d.projectId !== id));
+      const nextProjects = projects.filter((p) => p.id !== id);
+      const nextTasks = tasks.filter((t) => t.projectId !== id);
+      const nextCommits = commits.filter((c) => c.projectId !== id);
+      const nextPRs = pullRequests.filter((p) => p.projectId !== id);
+      const nextDocs = docs.filter((d) => d.projectId !== id);
+      setProjects(nextProjects);
+      setTasks(nextTasks);
+      setCommits(nextCommits);
+      setPullRequests(nextPRs);
+      setDocs(nextDocs);
+      syncProjects({
+        projects: nextProjects,
+        tasks: nextTasks,
+        commits: nextCommits,
+        pullRequests: nextPRs,
+        docs: nextDocs,
+      });
     }, "Project deleted");
 
   const handleSaveTask = (task, isNew) =>
     attempt(
       async () => {
         await saveTask(task);
-        setTasks((prev) =>
-          isNew
-            ? [task, ...prev]
-            : prev.map((t) => (t.id === task.id ? task : t)),
-        );
+        const nextTasks = isNew
+          ? [task, ...tasks]
+          : tasks.map((t) => (t.id === task.id ? task : t));
+        setTasks(nextTasks);
+        syncProjects({ tasks: nextTasks });
       },
       isNew ? "Task added" : "Task updated",
     );
@@ -155,22 +194,30 @@ export default function ProjectManagement() {
   const handleMoveTask = (id, status) =>
     attempt(async () => {
       await saveTask({ id, status });
-      setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, status } : t)));
+      const nextTasks = tasks.map((t) => (t.id === id ? { ...t, status } : t));
+      setTasks(nextTasks);
+      syncProjects({ tasks: nextTasks });
     }, `Task moved to ${status}`);
 
   const handleDeleteTask = (id) => {
-    setTasks((prev) => prev.filter((t) => t.id !== id));
+    const nextTasks = tasks.filter((t) => t.id !== id);
+    setTasks(nextTasks);
+    syncProjects({ tasks: nextTasks });
     setToast("Task deleted");
   };
 
   const handleUploadDoc = (doc) =>
     attempt(async () => {
       await uploadProjectDocument(doc);
-      setDocs((prev) => [doc, ...prev]);
+      const nextDocs = [doc, ...docs];
+      setDocs(nextDocs);
+      syncProjects({ docs: nextDocs });
     }, "Document uploaded");
 
   const handleDeleteDoc = (id) => {
-    setDocs((prev) => prev.filter((d) => d.id !== id));
+    const nextDocs = docs.filter((d) => d.id !== id);
+    setDocs(nextDocs);
+    syncProjects({ docs: nextDocs });
     setToast("Document deleted");
   };
 
@@ -178,22 +225,22 @@ export default function ProjectManagement() {
     attempt(async () => {
       const submittedOn = todayISO();
       await updateProject(id, { submittedOn });
-      setProjects((prev) =>
-        prev.map((p) =>
-          p.id === id
-            ? {
-                ...p,
-                submittedOn,
-                review: {
-                  ...p.review,
-                  status: "Under Review",
-                  feedback: "",
-                  reviewedOn: null,
-                },
-              }
-            : p,
-        ),
+      const nextProjects = projects.map((p) =>
+        p.id === id
+          ? {
+              ...p,
+              submittedOn,
+              review: {
+                ...p.review,
+                status: "Under Review",
+                feedback: "",
+                reviewedOn: null,
+              },
+            }
+          : p,
       );
+      setProjects(nextProjects);
+      syncProjects({ projects: nextProjects });
     }, "Project submitted for trainer review");
 
   /* ---------- render ---------- */

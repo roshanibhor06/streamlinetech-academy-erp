@@ -123,10 +123,10 @@ export const TRAINER_NAV_ITEMS = [
 
 export const INDUSTRY_NAV_ITEMS = [
   { id: "industry-dashboard", label: "Home", icon: LayoutDashboard },
-  { id: "industry-opportunities", label: "Openings", icon: Briefcase },
-  { id: "industry-talent", label: "Candidates", icon: Users },
-  { id: "industry-hiring", label: "Hiring", icon: UserCheck },
-  { id: "industry-company", label: "Company", icon: Building2 },
+  { id: "industry-opportunities", label: "Opportunities", icon: Briefcase },
+  { id: "industry-talent", label: "Students", icon: Users },
+  { id: "industry-hiring", label: "Applications", icon: UserCheck },
+  { id: "industry-company", label: "Company & Chat", icon: Building2 },
 ];
 export const BRANCH_OWNER_NAV_ITEMS = [
   { id: "bo-dashboard", label: "Home", icon: LayoutDashboard },

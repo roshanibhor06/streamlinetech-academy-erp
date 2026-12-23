@@ -1,135 +1,163 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { CheckCircle2, AlertCircle, Info, X } from "lucide-react";
 import { IndustryProvider, useIndustry } from "./context/IndustryContext";
-import CandidateProfileModal from "./components/CandidateProfileModal";
-
 import DashboardPage from "./pages/DashboardPage";
 import InternshipManagementPage from "./pages/InternshipManagementPage";
 import TalentPoolPage from "./pages/TalentPoolPage";
 import HiringPipelinePage from "./pages/HiringPipelinePage";
 import CompanyUpdatesPage from "./pages/CompanyUpdatesPage";
+import CandidateProfileModal from "./components/CandidateProfileModal";
+
+function ToastBar({ toast, onDismiss }) {
+  if (!toast) return null;
+
+  const styles =
+    toast.type === "error"
+      ? "border-rose-200 bg-rose-50 text-rose-800"
+      : toast.type === "warning"
+        ? "border-amber-200 bg-amber-50 text-amber-800"
+        : toast.type === "info"
+          ? "border-sky-200 bg-sky-50 text-sky-800"
+          : "border-emerald-200 bg-emerald-50 text-emerald-800";
+
+  const Icon =
+    toast.type === "error" || toast.type === "warning"
+      ? AlertCircle
+      : toast.type === "info"
+        ? Info
+        : CheckCircle2;
+
+  return (
+    <div
+      role="status"
+      className={`fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-2xl border px-4 py-3 text-xs font-semibold shadow-lg ${styles}`}
+    >
+      <Icon className="h-4 w-4 shrink-0" />
+      <span>{toast.message}</span>
+      <button
+        type="button"
+        onClick={onDismiss}
+        className="ml-1 rounded-full p-0.5 hover:bg-black/5 cursor-pointer"
+        aria-label="Dismiss message"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
 
 function IndustryWorkspace({
   activeModule,
-  onSelectModule,
-  loggedInUser,
+  onNavigate,
+  toast,
+  onDismissToast,
   corporateInvoices,
   placementDrives,
-  onPayCorporateInvoice,
-  onAddPlacementDrive,
 }) {
   const { loading } = useIndustry();
-  const [hiringState, setHiringState] = useState({ tab: null, prefill: null });
+  const [interviewPrefill, setInterviewPrefill] = useState(null);
+  const [selectedOpportunityId, setSelectedOpportunityId] = useState("");
 
-  const handleRequestScheduleInterview = (
-    candidateId,
-    opportunityId,
-    applicationId = "",
-  ) => {
-    setHiringState({
-      tab: "interviews",
-      prefill: { candidateId, opportunityId, applicationId },
-    });
-    if (onSelectModule) onSelectModule("industry-hiring");
+  const handleScheduleFromProfile = (candidateId, opportunityId) => {
+    setInterviewPrefill({ candidateId, opportunityId });
+    onNavigate?.("industry-hiring");
+  };
+
+  const handleViewApplications = (oppId) => {
+    setSelectedOpportunityId(oppId);
+    onNavigate?.("industry-hiring");
   };
 
   if (loading) {
     return (
-      <div className="flex min-h-[45vh] items-center justify-center">
-        <div className="text-center space-y-2">
-          <div className="mx-auto h-7 w-7 animate-spin rounded-full border-2 border-[#3478C8] border-t-transparent" />
-          <p className="text-xs font-medium text-slate-500">
-            Loading Industry &amp; Placement Workspace...
-          </p>
-        </div>
+      <div className="flex min-h-[260px] items-center justify-center rounded-2xl border border-slate-200/80 bg-white text-xs font-medium text-slate-500">
+        Loading recruitment workspace...
       </div>
     );
   }
 
-  const isTalent =
-    activeModule === "industry-talent" ||
-    activeModule === "industry-students" ||
-    activeModule === "industry-search" ||
-    activeModule === "industry-compare";
-
-  const isHiring =
-    activeModule === "industry-hiring" ||
-    activeModule === "industry-shortlist" ||
-    activeModule === "industry-interviews" ||
-    activeModule === "industry-offers" ||
-    activeModule === "industry-placements";
-
-  const isCompany =
-    activeModule === "industry-company" ||
-    activeModule === "industry-profile" ||
-    activeModule === "industry-skills" ||
-    activeModule === "industry-notifications" ||
-    activeModule === "industry-invoices";
-
-  const hiringInitialTab =
-    hiringState.tab ||
-    (activeModule === "industry-interviews"
-      ? "interviews"
-      : activeModule === "industry-offers"
-        ? "offers"
-        : activeModule === "industry-placements"
-          ? "placements"
-          : "shortlist");
-
-  const companyInitialTab =
-    activeModule === "industry-skills"
-      ? "skills"
-      : activeModule === "industry-notifications"
-        ? "notifications"
-        : activeModule === "industry-invoices"
-          ? "invoices"
-          : "profile";
-
-  return (
-    <>
-      {activeModule === "industry-opportunities" ? (
-        <InternshipManagementPage />
-      ) : isTalent ? (
-        <TalentPoolPage />
-      ) : isHiring ? (
-        <HiringPipelinePage
-          key={`${hiringInitialTab}-${hiringState.prefill?.candidateId || ""}`}
-          initialTab={hiringInitialTab}
-          externalInterviewPrefill={hiringState.prefill}
-          onClearExternalInterviewPrefill={() =>
-            setHiringState({ tab: null, prefill: null })
-          }
-          placementDrives={placementDrives}
-          onAddPlacementDrive={onAddPlacementDrive}
+  let page = null;
+  switch (activeModule) {
+    case "industry-dashboard":
+      page = <DashboardPage />;
+      break;
+    case "industry-opportunities":
+      page = (
+        <InternshipManagementPage
+          onViewApplications={handleViewApplications}
         />
-      ) : isCompany ? (
+      );
+      break;
+    case "industry-talent":
+      page = <TalentPoolPage />;
+      break;
+    case "industry-hiring":
+      page = (
+        <HiringPipelinePage
+          externalInterviewPrefill={interviewPrefill}
+          onClearExternalInterviewPrefill={() => setInterviewPrefill(null)}
+          initialOpportunityId={selectedOpportunityId}
+          onClearOpportunityFilter={() => setSelectedOpportunityId("")}
+        />
+      );
+      break;
+    case "industry-company":
+      page = (
         <CompanyUpdatesPage
-          key={companyInitialTab}
-          initialTab={companyInitialTab}
           corporateInvoices={corporateInvoices}
           placementDrives={placementDrives}
-          loggedInUser={loggedInUser}
-          onPayCorporateInvoice={onPayCorporateInvoice}
-          onAddPlacementDrive={onAddPlacementDrive}
         />
-      ) : (
-        <DashboardPage />
-      )}
+      );
+      break;
+    default:
+      page = <DashboardPage />;
+      break;
+  }
 
-      <CandidateProfileModal
-        onRequestScheduleInterview={handleRequestScheduleInterview}
-      />
-    </>
+  return (
+    <div className="min-h-full">
+      {page}
+      <CandidateProfileModal onScheduleInterview={handleScheduleFromProfile} />
+      <ToastBar toast={toast} onDismiss={onDismissToast} />
+    </div>
   );
 }
 
-export default function IndustryModule(props) {
+export default function IndustryModule({
+  activeModule = "industry-dashboard",
+  onSelectModule,
+  onNavigate,
+  loggedInUser,
+  corporateInvoices = [],
+  placementDrives = [],
+}) {
+  const [toast, setToast] = useState(null);
+  const handleNavigate = onSelectModule || onNavigate;
+
+  const handleNotify = useCallback((message, type = "success") => {
+    setToast({ id: Date.now(), message, type });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
   return (
     <IndustryProvider
-      loggedInUser={props.loggedInUser}
-      onNavigate={props.onSelectModule}
-      onNotify={props.onNotify}
+      onNavigate={handleNavigate}
+      loggedInUser={loggedInUser}
+      onNotify={handleNotify}
     >
-      <IndustryWorkspace {...props} />
+      <IndustryWorkspace
+        activeModule={activeModule}
+        onNavigate={handleNavigate}
+        toast={toast}
+        onDismissToast={() => setToast(null)}
+        corporateInvoices={corporateInvoices}
+        placementDrives={placementDrives}
+      />
     </IndustryProvider>
   );
 }

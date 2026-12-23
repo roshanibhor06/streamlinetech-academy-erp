@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import StatCard from "../components/common/StatCard";
 import Tabs from "../components/common/Tabs";
@@ -28,6 +29,11 @@ const TABS = [
 export default function PracticalChallengeArena() {
   const { student } = useStudent();
   const studentId = student?.id || "STL-2026-0142";
+  const [searchParams] = useSearchParams();
+  const initialTab = TABS.some((t) => t.id === searchParams.get("tab"))
+    ? searchParams.get("tab")
+    : "coding";
+  const initialRound = searchParams.get("round") || null;
 
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
@@ -43,7 +49,7 @@ export default function PracticalChallengeArena() {
   });
   const [leaderboard, setLeaderboard] = useState([]);
   const [achievements, setAchievements] = useState([]);
-  const [tab, setTab] = useState("coding");
+  const [tab, setTab] = useState(initialTab);
   const [toast, setToast] = useState("");
 
   useEffect(() => {
@@ -230,8 +236,10 @@ export default function PracticalChallengeArena() {
       )}
       {tab === "interview" && (
         <CodingChallengeArena
+          key={initialRound || "all"}
           section="interview"
           heading="Interview prep"
+          initialRound={initialRound}
           challenges={sectionChallenges.interview}
           submissions={sectionSubmissions.interview}
           studentId={studentId}

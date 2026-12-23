@@ -17,11 +17,15 @@ import {
   submitAssignment,
   getOnlineTests,
   getMarksAndFeedback,
+  getSyncedTrainerAssignments,
+  getSyncedStudentSubmissions,
+  mergeMarksWithVerifiedSubmissions,
   syncDeclaredExamResults,
   recordDeclaredExamResult,
   mergeTestsWithSyncedResults,
   mergeMarksWithSyncedResults,
 } from "../services/assignmentService";
+import { ERP_SYNC_EVENT } from "../../../utils/erpSyncStore";
 import {
   getExamPortalConfig,
   saveExamPortalConfig,
@@ -32,11 +36,12 @@ import {
 } from "../config/examPortal";
 import { useStudent } from "../context/StudentContext";
 import { daysUntil, formatDate, formatFileSize } from "../utils/formatters";
-import { downloadCSV } from "../utils/downloads";
+import { downloadBlob, downloadCSV } from "../utils/downloads";
 
 const TABS = [
   { id: "assignments", label: "Assignment list", icon: "bi-clipboard-check" },
   { id: "submission", label: "Assignment submission", icon: "bi-upload" },
+  { id: "tracking", label: "Submission tracking", icon: "bi-check2-square" },
   { id: "tests", label: "Online tests", icon: "bi-laptop" },
   { id: "marks", label: "Marks", icon: "bi-award" },
 ];
@@ -66,14 +71,6 @@ function gradeVariant(grade) {
 
 const percentOf = (marks, max) => (max ? Math.round((marks / max) * 100) : 0);
 
-// A pending item whose due date has passed is shown as Overdue
-function effectiveStatus(a) {
-  if (a.status === "Pending" && daysUntil(a.dueDate) < 0) return "Overdue";
-  return a.status;
-}
-
-const canSubmit = (a) => a.status === "Pending" || a.status === "Overdue";
-
 function dueLabel(dateString) {
   const d = daysUntil(dateString);
   if (d < 0) return `${Math.abs(d)} day${Math.abs(d) === 1 ? "" : "s"} overdue`;
@@ -91,11 +88,59 @@ function Info({ label, value }) {
   );
 }
 
-/* ---------------- Tab 1: Assignment list ---------------- */
-function AssignmentsTab({ items, onSubmitClick }) {
+function readFileAsDataUrl(file) {
+  if (!file || file.size > 1.5 * 1024 * 1024) return Promise.resolve("");
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+    reader.onerror = () => resolve("");
+    reader.readAsDataURL(file);
+  });
+}
+
+function triggerFileDownload(fileName, dataUrl, fallbackText) {
+  const safeName = fileName || "assignment.txt";
+  if (dataUrl) {
+    const link = document.createElement("a");
+    link.href = dataUrl;
+    link.download = safeName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    return;
+  }
+  const blob = new Blob([fallbackText || safeName], {
+    type: "text/plain;charset=utf-8",
+  });
+  downloadBlob(blob, safeName);
+}
+
+/* ---------------- Tab 1: Assignment list (Download only) ---------------- */
+function AssignmentsTab({ items, onDownload }) {
   const [viewingId, setViewingId] = useState(null);
   const viewing = items.find((a) => a.id === viewingId);
   const courses = [...new Set(items.map((a) => a.course))];
+
+  const downloadRow = (row) => {
+    const text = [
+      `STREAMLINE TECH ACADEMY - ASSIGNMENT BRIEF`,
+      `==========================================`,
+      `Title: ${row.title}`,
+      `Course: ${row.course}`,
+      `Batch: ${row.batch || "All Batches"}`,
+      `Due Date: ${formatDate(row.dueDate)}`,
+      `Uploaded By: ${row.uploadedBy || "Trainer / Mentor"}`,
+      ``,
+      `INSTRUCTIONS`,
+      row.description || "Follow trainer guidelines and submit completed work in Assignment submission.",
+    ].join("\n");
+    triggerFileDownload(
+      row.attachmentName || `${row.title.replace(/\s+/g, "_")}.txt`,
+      row.attachmentDataUrl,
+      text,
+    );
+    if (onDownload) onDownload(row);
+  };
 
   const columns = [
     {
@@ -107,7 +152,10 @@ function AssignmentsTab({ items, onSubmitClick }) {
           <div className="fw-semibold" style={{ color: "var(--navy)" }}>
             {r.title}
           </div>
-          <div className="small text-muted">{r.course}</div>
+          <div className="small text-muted">
+            {r.course}
+            {r.uploadedBy ? ` · Uploaded by ${r.uploadedBy}` : ""}
+          </div>
         </div>
       ),
     },
@@ -115,25 +163,17 @@ function AssignmentsTab({ items, onSubmitClick }) {
       key: "dueDate",
       label: "Due date",
       sortable: true,
+      render: (r) => formatDate(r.dueDate),
+    },
+    {
+      key: "attachmentName",
+      label: "File",
       render: (r) => (
-        <div>
-          {formatDate(r.dueDate)}
-          {canSubmit(r) && (
-            <div className="small text-muted">{dueLabel(r.dueDate)}</div>
-          )}
-        </div>
+        <span className="small text-muted">
+          <i className="bi bi-file-earmark-text me-1" />
+          {r.attachmentName || "Assignment_Brief.txt"}
+        </span>
       ),
-    },
-    { key: "maxMarks", label: "Max marks", sortable: true },
-    {
-      key: "marks",
-      label: "Marks",
-      render: (r) => (r.marks !== null ? `${r.marks}/${r.maxMarks}` : "-"),
-    },
-    {
-      key: "status",
-      label: "Status",
-      render: (r) => <StatusBadge status={r.status} />,
     },
   ];
 
@@ -144,38 +184,29 @@ function AssignmentsTab({ items, onSubmitClick }) {
         <DataTable
           columns={columns}
           data={items}
-          searchKeys={["title", "course"]}
-          filters={[
-            {
-              key: "status",
-              label: "Status",
-              options: ["Pending", "Overdue", "Submitted", "Graded"],
-            },
-            { key: "course", label: "Course", options: courses },
-          ]}
+          searchKeys={["title", "course", "attachmentName"]}
+          filters={[{ key: "course", label: "Course", options: courses }]}
           pageSize={6}
           emptyTitle="No assignments"
-          emptyText="No assignments match your search or filters."
+          emptyText="Trainer-uploaded assignments will appear here for download."
           actions={(row) => (
             <div className="row-actions">
               <button
                 type="button"
+                className="btn btn-outline-primary btn-sm"
+                onClick={() => downloadRow(row)}
+              >
+                <i className="bi bi-download me-1" /> Download
+              </button>
+              <button
+                type="button"
                 className="action-btn"
                 onClick={() => setViewingId(row.id)}
-                aria-label="View"
+                aria-label="View instructions"
+                title="View instructions"
               >
                 <i className="bi bi-eye" />
               </button>
-              {canSubmit(row) && (
-                <button
-                  type="button"
-                  className="action-btn"
-                  onClick={() => onSubmitClick(row.id)}
-                  aria-label="Submit"
-                >
-                  <i className="bi bi-upload" />
-                </button>
-              )}
             </div>
           )}
         />
@@ -192,54 +223,27 @@ function AssignmentsTab({ items, onSubmitClick }) {
           <>
             <h5 className="mb-1">{viewing.title}</h5>
             <div className="text-muted mb-3">{viewing.course}</div>
-            <p>{viewing.description}</p>
+            <p>{viewing.description || "Follow instructions attached by your trainer."}</p>
 
             <div className="info-grid mb-3">
               <Info label="Due date" value={formatDate(viewing.dueDate)} />
-              <Info label="Maximum marks" value={viewing.maxMarks} />
               <Info
-                label="Submitted on"
-                value={
-                  viewing.submittedOn
-                    ? formatDate(viewing.submittedOn)
-                    : "Not submitted"
-                }
+                label="Uploaded by"
+                value={viewing.uploadedBy || "Trainer / Mentor"}
               />
-              <div className="info-item">
-                <div className="label">Status</div>
-                <div className="value">
-                  <StatusBadge status={viewing.status} />
-                </div>
-              </div>
+              <Info
+                label="File"
+                value={viewing.attachmentName || "Assignment_Brief.txt"}
+              />
             </div>
 
-            {viewing.status === "Graded" && (
-              <div
-                className="p-3 rounded mb-3"
-                style={{ background: "var(--bg)" }}
-              >
-                <div className="fw-semibold" style={{ color: "var(--navy)" }}>
-                  Marks: {viewing.marks}/{viewing.maxMarks}
-                </div>
-                <div className="small text-muted">
-                  Feedback: {viewing.feedback}
-                </div>
-              </div>
-            )}
-
-            {canSubmit(viewing) && (
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => {
-                  const id = viewing.id;
-                  setViewingId(null);
-                  onSubmitClick(id);
-                }}
-              >
-                <i className="bi bi-upload me-1" /> Submit now
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => downloadRow(viewing)}
+            >
+              <i className="bi bi-download me-1" /> Download assignment
+            </button>
           </>
         )}
       </FormModal>
@@ -247,13 +251,31 @@ function AssignmentsTab({ items, onSubmitClick }) {
   );
 }
 
-/* ---------------- Tab 2: Assignment submission ---------------- */
-function SubmissionTab({ items, selectedId, setSelectedId, onSubmit }) {
-  const open = items.filter(canSubmit);
-  const done = items
-    .filter((a) => a.submittedOn)
-    .sort((a, b) => b.submittedOn.localeCompare(a.submittedOn));
-  const selected = open.find((a) => a.id === selectedId);
+/* ---------------- Tab 2: Assignment submission (Sent to Trainer) ---------------- */
+function SubmissionTab({
+  items,
+  submissions,
+  selectedId,
+  setSelectedId,
+  onSubmit,
+  onOpenTracking,
+}) {
+  const submissionByAssignment = useMemo(() => {
+    const map = {};
+    for (const sub of submissions) {
+      map[sub.assignmentId] = sub;
+    }
+    return map;
+  }, [submissions]);
+
+  const submittable = items.filter((a) => {
+    const existing = submissionByAssignment[a.id];
+    return !existing || existing.status === "Needs Revision";
+  });
+
+  const selected = submittable.find((a) => a.id === selectedId);
+  const existingForSelected = selected ? submissionByAssignment[selected.id] : null;
+  const isOverdue = selected ? daysUntil(selected.dueDate) < 0 : false;
 
   const [files, setFiles] = useState([]);
   const [comments, setComments] = useState("");
@@ -263,11 +285,16 @@ function SubmissionTab({ items, selectedId, setSelectedId, onSubmit }) {
   const [uploadKey, setUploadKey] = useState(0);
   const [saving, setSaving] = useState(false);
 
+  const sentCount = submissions.filter(
+    (s) => s.status === "Sent for Verification",
+  ).length;
+  const verifiedCount = submissions.filter((s) => s.status === "Verified").length;
+
   const submit = async (e) => {
     e.preventDefault();
     const errs = {};
     if (!selected) errs.assignment = "Select an assignment to submit";
-    if (!files[0]) errs.file = "Attach your work before submitting";
+    if (!files[0]) errs.file = "Attach your completed work before submitting";
     if (link.trim() && !/^https?:\/\/\S+$/i.test(link.trim())) {
       errs.link = "Enter a valid link starting with http:// or https://";
     }
@@ -276,12 +303,14 @@ function SubmissionTab({ items, selectedId, setSelectedId, onSubmit }) {
     if (Object.keys(errs).length) return;
 
     setSaving(true);
+    const fileDataUrl = await readFileAsDataUrl(files[0]);
     const ok = await onSubmit(selected.id, {
       fileName: files[0].name,
       fileSize: formatFileSize(files[0].size),
+      fileDataUrl,
       comments: comments.trim(),
       link: link.trim(),
-      late: selected.status === "Overdue",
+      late: isOverdue,
     });
     setSaving(false);
 
@@ -298,15 +327,15 @@ function SubmissionTab({ items, selectedId, setSelectedId, onSubmit }) {
 
   return (
     <div className="row g-3">
-      <div className="col-lg-7">
+      <div className="col-lg-8">
         <div className="card h-100">
           <div className="card-header">Submit an assignment</div>
           <div className="card-body">
-            {open.length === 0 ? (
+            {submittable.length === 0 ? (
               <EmptyState
                 icon="bi-check2-circle"
-                title="Nothing to submit"
-                text="You have no pending assignments."
+                title="All assignments submitted"
+                text="All available assignments have been sent for verification or verified. Check Submission tracking for status."
               />
             ) : (
               <form onSubmit={submit} noValidate>
@@ -323,12 +352,18 @@ function SubmissionTab({ items, selectedId, setSelectedId, onSubmit }) {
                       setErrors({});
                     }}
                   >
-                    <option value="">Select...</option>
-                    {open.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.title} ({a.status})
-                      </option>
-                    ))}
+                    <option value="">Select assignment...</option>
+                    {submittable.map((a) => {
+                      const prev = submissionByAssignment[a.id];
+                      return (
+                        <option key={a.id} value={a.id}>
+                          {a.title}
+                          {prev?.status === "Needs Revision"
+                            ? " (Resubmit - Needs Revision)"
+                            : ""}
+                        </option>
+                      );
+                    })}
                   </select>
                   {errors.assignment && (
                     <div className="field-error">{errors.assignment}</div>
@@ -347,15 +382,19 @@ function SubmissionTab({ items, selectedId, setSelectedId, onSubmit }) {
                       {selected.title}
                     </div>
                     <div className="small text-muted mb-2">
-                      {selected.course} · {selected.maxMarks} marks ·{" "}
-                      {dueLabel(selected.dueDate)}
+                      {selected.course} · {dueLabel(selected.dueDate)}
                     </div>
                     <div className="small">{selected.description}</div>
-                    {selected.status === "Overdue" && (
+                    {existingForSelected?.feedback && (
+                      <div className="small text-danger mt-2">
+                        <i className="bi bi-chat-left-text me-1" />
+                        Trainer feedback: {existingForSelected.feedback}
+                      </div>
+                    )}
+                    {isOverdue && (
                       <div className="small text-danger mt-2">
                         <i className="bi bi-exclamation-triangle me-1" />
-                        This assignment is overdue. It will be marked as a late
-                        submission.
+                        This assignment is past its due date and will be marked as a late submission.
                       </div>
                     )}
                   </div>
@@ -364,10 +403,10 @@ function SubmissionTab({ items, selectedId, setSelectedId, onSubmit }) {
                 <div className="mb-3">
                   <FileUpload
                     key={uploadKey}
-                    label="Your work *"
-                    accept=".pdf,.zip,.doc,.docx,.py,.txt,.png,.jpg"
+                    label="Completed assignment file *"
+                    accept=".pdf,.zip,.doc,.docx,.py,.sql,.txt,.png,.jpg"
                     maxSizeMB={10}
-                    hint="PDF, ZIP, DOCX, PY, TXT or image, up to 10 MB"
+                    hint="PDF, ZIP, DOCX, PY, SQL, TXT or image, up to 10 MB"
                     onFilesChange={setFiles}
                   />
                   {errors.file && (
@@ -403,7 +442,7 @@ function SubmissionTab({ items, selectedId, setSelectedId, onSubmit }) {
                     onChange={(e) => setAgree(e.target.checked)}
                   />
                   <label className="form-check-label" htmlFor="declaration">
-                    I confirm this is my own work.
+                    I confirm this is my own work and ready for trainer verification.
                   </label>
                   {errors.agree && (
                     <div className="field-error">{errors.agree}</div>
@@ -416,7 +455,7 @@ function SubmissionTab({ items, selectedId, setSelectedId, onSubmit }) {
                   disabled={saving}
                 >
                   <i className="bi bi-send me-1" />{" "}
-                  {saving ? "Submitting..." : "Submit assignment"}
+                  {saving ? "Sending..." : "Submit for verification"}
                 </button>
               </form>
             )}
@@ -424,47 +463,283 @@ function SubmissionTab({ items, selectedId, setSelectedId, onSubmit }) {
         </div>
       </div>
 
-      <div className="col-lg-5">
+      <div className="col-lg-4">
         <div className="card h-100">
-          <div className="card-header">My submissions</div>
-          <div className="card-body">
-            {done.length === 0 ? (
-              <EmptyState
-                icon="bi-inbox"
-                title="No submissions yet"
-                text="Submitted work appears here."
-              />
-            ) : (
-              done.map((a) => (
-                <div className="sub-item" key={a.id}>
-                  <div className="d-flex justify-content-between align-items-start gap-2">
-                    <div
-                      className="fw-semibold"
-                      style={{ color: "var(--navy)" }}
-                    >
-                      {a.title}
-                    </div>
-                    <StatusBadge status={a.status} />
-                  </div>
-                  <div className="small text-muted">
-                    Submitted {formatDate(a.submittedOn)}
-                    {a.late ? " (late)" : ""}
-                    {a.marks !== null
-                      ? ` · ${a.marks}/${a.maxMarks} marks`
-                      : ""}
-                  </div>
-                  {a.fileName && (
-                    <div className="small text-muted">
-                      <i className="bi bi-paperclip me-1" />
-                      {a.fileName}
-                    </div>
-                  )}
-                </div>
-              ))
-            )}
+          <div className="card-header">Verification workflow</div>
+          <div className="card-body d-flex flex-column justify-content-between gap-3">
+            <div>
+              <p className="small text-muted mb-3">
+                Completed assignments uploaded here are sent directly to your trainer portal for verification.
+              </p>
+              <div className="info-grid mb-3">
+                <Info label="Sent for verification" value={sentCount} />
+                <Info label="Verified" value={verifiedCount} />
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-outline-primary w-100"
+              onClick={onOpenTracking}
+            >
+              <i className="bi bi-check2-square me-1" />
+              Open Submission tracking
+            </button>
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/* ---------------- Tab 3: Submission tracking (Sent & Verified) ---------------- */
+function TrackingTab({ submissions, onResubmit }) {
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [viewingId, setViewingId] = useState(null);
+
+  const counts = useMemo(
+    () => ({
+      All: submissions.length,
+      "Sent for Verification": submissions.filter(
+        (s) => s.status === "Sent for Verification",
+      ).length,
+      Verified: submissions.filter((s) => s.status === "Verified").length,
+      "Needs Revision": submissions.filter(
+        (s) => s.status === "Needs Revision",
+      ).length,
+    }),
+    [submissions],
+  );
+
+  const filtered = useMemo(() => {
+    if (statusFilter === "All") return submissions;
+    return submissions.filter((s) => s.status === statusFilter);
+  }, [submissions, statusFilter]);
+
+  const viewing = submissions.find((s) => s.id === viewingId);
+
+  const handleDownloadSubmission = (sub) => {
+    const fallback = [
+      `SUBMITTED ASSIGNMENT COPY`,
+      `Assignment: ${sub.assignmentTitle}`,
+      `Student: ${sub.studentName} (${sub.studentId})`,
+      `Submitted On: ${formatDate(sub.submittedOn)}`,
+      `File: ${sub.fileName}`,
+      sub.link ? `Link: ${sub.link}` : "",
+      sub.comments ? `Notes: ${sub.comments}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+    triggerFileDownload(sub.fileName, sub.fileDataUrl, fallback);
+  };
+
+  const columns = [
+    {
+      key: "assignmentTitle",
+      label: "Assignment",
+      sortable: true,
+      render: (r) => (
+        <div>
+          <div className="fw-semibold" style={{ color: "var(--navy)" }}>
+            {r.assignmentTitle}
+          </div>
+          <div className="small text-muted">{r.course}</div>
+        </div>
+      ),
+    },
+    {
+      key: "submittedOn",
+      label: "Sent date",
+      sortable: true,
+      render: (r) => (
+        <div>
+          {formatDate(r.submittedOn)}
+          {r.late && <div className="small text-danger">Late</div>}
+        </div>
+      ),
+    },
+    {
+      key: "fileName",
+      label: "Submitted file",
+      render: (r) => (
+        <button
+          type="button"
+          className="btn btn-link btn-sm p-0 text-decoration-none"
+          onClick={() => handleDownloadSubmission(r)}
+        >
+          <i className="bi bi-paperclip me-1" />
+          {r.fileName}
+        </button>
+      ),
+    },
+    {
+      key: "status",
+      label: "Verification status",
+      render: (r) => <StatusBadge status={r.status} />,
+    },
+    {
+      key: "verifiedOn",
+      label: "Trainer verification",
+      render: (r) =>
+        r.status === "Verified" ? (
+          <div>
+            <div className="fw-semibold" style={{ color: "var(--navy)" }}>
+              {r.marks !== null && r.marks !== undefined
+                ? `${r.marks}/${r.maxMarks} marks`
+                : "Verified"}
+            </div>
+            <div className="small text-muted">
+              {r.verifiedBy || "Trainer"} · {formatDate(r.verifiedOn)}
+            </div>
+          </div>
+        ) : r.status === "Needs Revision" ? (
+          <div className="small text-danger">
+            Revision requested · {formatDate(r.verifiedOn)}
+          </div>
+        ) : (
+          <span className="small text-muted">Awaiting trainer review</span>
+        ),
+    },
+  ];
+
+  return (
+    <div className="card">
+      <div className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>Submission tracking (Sent &amp; Verified)</span>
+        <div className="d-flex flex-wrap gap-1">
+          {["All", "Sent for Verification", "Verified", "Needs Revision"].map(
+            (st) => (
+              <button
+                key={st}
+                type="button"
+                className={`btn btn-sm ${
+                  statusFilter === st
+                    ? "btn-primary"
+                    : "btn-outline-secondary"
+                }`}
+                onClick={() => setStatusFilter(st)}
+              >
+                {st} ({counts[st] ?? 0})
+              </button>
+            ),
+          )}
+        </div>
+      </div>
+
+      <div className="card-body">
+        <DataTable
+          columns={columns}
+          data={filtered}
+          searchKeys={["assignmentTitle", "course", "fileName", "status"]}
+          pageSize={8}
+          emptyTitle="No tracked submissions"
+          emptyText="Assignments you submit for trainer verification will appear here."
+          actions={(row) => (
+            <div className="row-actions">
+              <button
+                type="button"
+                className="action-btn"
+                onClick={() => setViewingId(row.id)}
+                aria-label="View tracking details"
+              >
+                <i className="bi bi-eye" />
+              </button>
+              {row.status === "Needs Revision" && (
+                <button
+                  type="button"
+                  className="btn btn-outline-primary btn-sm"
+                  onClick={() => onResubmit(row.assignmentId)}
+                >
+                  Resubmit
+                </button>
+              )}
+            </div>
+          )}
+        />
+      </div>
+
+      <FormModal
+        show={!!viewing}
+        title="Submission & verification details"
+        size="lg"
+        onClose={() => setViewingId(null)}
+        hideFooter
+      >
+        {viewing && (
+          <>
+            <h5 className="mb-1">{viewing.assignmentTitle}</h5>
+            <div className="text-muted mb-3">{viewing.course}</div>
+
+            <div className="info-grid mb-3">
+              <Info label="Sent on" value={formatDate(viewing.submittedOn)} />
+              <Info label="Uploaded file" value={viewing.fileName} />
+              <div className="info-item">
+                <div className="label">Status</div>
+                <div className="value">
+                  <StatusBadge status={viewing.status} />
+                </div>
+              </div>
+              <Info
+                label="Verified on"
+                value={
+                  viewing.verifiedOn
+                    ? formatDate(viewing.verifiedOn)
+                    : "Pending verification"
+                }
+              />
+              {viewing.marks !== null && viewing.marks !== undefined && (
+                <Info
+                  label="Awarded marks"
+                  value={`${viewing.marks}/${viewing.maxMarks}`}
+                />
+              )}
+              {viewing.verifiedBy && (
+                <Info label="Verified by" value={viewing.verifiedBy} />
+              )}
+            </div>
+
+            {viewing.comments && (
+              <div className="p-3 rounded mb-3" style={{ background: "var(--bg)" }}>
+                <div className="small text-muted text-uppercase mb-1">
+                  Your notes
+                </div>
+                <div>{viewing.comments}</div>
+              </div>
+            )}
+
+            {viewing.feedback && (
+              <div className="p-3 rounded mb-3" style={{ background: "var(--bg)" }}>
+                <div className="small text-muted text-uppercase mb-1">
+                  Trainer feedback
+                </div>
+                <div>{viewing.feedback}</div>
+              </div>
+            )}
+
+            <div className="d-flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn btn-outline-primary btn-sm"
+                onClick={() => handleDownloadSubmission(viewing)}
+              >
+                <i className="bi bi-download me-1" /> Download uploaded file
+              </button>
+              {viewing.status === "Needs Revision" && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => {
+                    const id = viewing.assignmentId;
+                    setViewingId(null);
+                    onResubmit(id);
+                  }}
+                >
+                  <i className="bi bi-upload me-1" /> Resubmit assignment
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </FormModal>
     </div>
   );
 }
@@ -1289,10 +1564,12 @@ function MarksTab({ marks }) {
 export default function AssignmentManagement() {
   const { student } = useStudent();
   const studentId = student?.id || "STL-2026-0142";
+  const studentName = student?.name || "Rohan Deshmukh";
 
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [assignments, setAssignments] = useState([]);
+  const [submissions, setSubmissions] = useState([]);
   const [tests, setTests] = useState([]);
   const [marks, setMarks] = useState([]);
   const [tab, setTab] = useState("assignments");
@@ -1306,11 +1583,12 @@ export default function AssignmentManagement() {
     Promise.all([
       getAssignments(),
       getOnlineTests(studentId),
-      getMarksAndFeedback(studentId),
+      getMarksAndFeedback(studentId, studentName),
     ])
       .then(([a, t, m]) => {
         if (!active) return;
         setAssignments(a);
+        setSubmissions(getSyncedStudentSubmissions(studentId, studentName));
         setTests(t);
         setMarks(m);
         setLoaded(true);
@@ -1319,7 +1597,19 @@ export default function AssignmentManagement() {
     return () => {
       active = false;
     };
-  }, [studentId]);
+  }, [studentId, studentName]);
+
+  useEffect(() => {
+    const syncFromStore = () => {
+      const latestAssignments = getSyncedTrainerAssignments();
+      const latestSubs = getSyncedStudentSubmissions(studentId, studentName);
+      setAssignments(latestAssignments);
+      setSubmissions(latestSubs);
+      setMarks((prev) => mergeMarksWithVerifiedSubmissions(prev, latestSubs));
+    };
+    window.addEventListener(ERP_SYNC_EVENT, syncFromStore);
+    return () => window.removeEventListener(ERP_SYNC_EVENT, syncFromStore);
+  }, [studentId, studentName]);
 
   useEffect(() => {
     const handlePortalMessage = (event) => {
@@ -1412,29 +1702,17 @@ export default function AssignmentManagement() {
     setToast("Cleared synced examination result preview.");
   };
 
-  // Assignments with Overdue worked out from today's date
-  const items = useMemo(
-    () => assignments.map((a) => ({ ...a, status: effectiveStatus(a) })),
-    [assignments],
-  );
-
   const handleSubmitAssignment = async (id, payload) => {
     try {
-      await submitAssignment(id, payload);
-      setAssignments((prev) =>
-        prev.map((a) =>
-          a.id === id
-            ? {
-                ...a,
-                status: "Submitted",
-                submittedOn: todayISO(),
-                fileName: payload.fileName,
-                late: payload.late,
-              }
-            : a,
-        ),
+      const saved = await submitAssignment(id, {
+        ...payload,
+        studentId,
+        studentName,
+      });
+      setSubmissions(getSyncedStudentSubmissions(studentId, studentName));
+      setToast(
+        `Sent "${saved.assignmentTitle}" to Trainer Portal for verification.`,
       );
-      setToast("Assignment submitted successfully");
       return true;
     } catch (err) {
       setToast(`Could not submit: ${err.message}`);
@@ -1463,10 +1741,20 @@ export default function AssignmentManagement() {
     );
   }
 
-  const pendingItems = items.filter(canSubmit);
-  const overdueCount = items.filter((a) => a.status === "Overdue").length;
-  const doneCount = items.filter(
-    (a) => a.status === "Submitted" || a.status === "Graded",
+  const submittedIds = new Set(
+    submissions
+      .filter((s) => s.status !== "Needs Revision")
+      .map((s) => s.assignmentId),
+  );
+  const pendingItems = assignments.filter((a) => !submittedIds.has(a.id));
+  const overdueCount = pendingItems.filter(
+    (a) => daysUntil(a.dueDate) < 0,
+  ).length;
+  const sentCount = submissions.filter(
+    (s) => s.status === "Sent for Verification",
+  ).length;
+  const verifiedCount = submissions.filter(
+    (s) => s.status === "Verified",
   ).length;
   const upcomingTests = tests.filter((t) => t.status === "Upcoming");
   const average = marks.length
@@ -1477,7 +1765,8 @@ export default function AssignmentManagement() {
     : 0;
 
   const tabsWithCounts = TABS.map((t) => {
-    if (t.id === "assignments") return { ...t, count: items.length };
+    if (t.id === "assignments") return { ...t, count: assignments.length };
+    if (t.id === "tracking") return { ...t, count: submissions.length };
     if (t.id === "tests") return { ...t, count: tests.length };
     if (t.id === "marks") return { ...t, count: marks.length };
     return t;
@@ -1489,18 +1778,22 @@ export default function AssignmentManagement() {
         <div className="col-6 col-xl-3">
           <StatCard
             icon="bi-clipboard-check"
-            label="Pending assignments"
+            label="Pending submission"
             value={pendingItems.length}
-            sub={overdueCount ? `${overdueCount} overdue` : "None overdue"}
+            sub={
+              overdueCount
+                ? `${overdueCount} past due date`
+                : `of ${assignments.length} uploaded`
+            }
             color={overdueCount ? "danger" : "warning"}
           />
         </div>
         <div className="col-6 col-xl-3">
           <StatCard
-            icon="bi-check2-circle"
-            label="Submitted"
-            value={doneCount}
-            sub={`of ${items.length} assignments`}
+            icon="bi-check2-square"
+            label="Sent & verified"
+            value={submissions.length}
+            sub={`${sentCount} awaiting · ${verifiedCount} verified`}
             color="success"
           />
         </div>
@@ -1531,14 +1824,27 @@ export default function AssignmentManagement() {
       <Tabs tabs={tabsWithCounts} active={tab} onChange={setTab} />
 
       {tab === "assignments" && (
-        <AssignmentsTab items={items} onSubmitClick={goToSubmission} />
+        <AssignmentsTab
+          items={assignments}
+          onDownload={(row) =>
+            setToast(`Downloaded ${row.attachmentName || row.title}.`)
+          }
+        />
       )}
       {tab === "submission" && (
         <SubmissionTab
-          items={items}
+          items={assignments}
+          submissions={submissions}
           selectedId={selectedId}
           setSelectedId={setSelectedId}
           onSubmit={handleSubmitAssignment}
+          onOpenTracking={() => setTab("tracking")}
+        />
+      )}
+      {tab === "tracking" && (
+        <TrackingTab
+          submissions={submissions}
+          onResubmit={goToSubmission}
         />
       )}
       {tab === "tests" && (

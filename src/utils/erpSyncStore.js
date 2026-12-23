@@ -534,6 +534,218 @@ const INITIAL_DIARY_SHARES = [
   },
 ];
 
+const INITIAL_TRAINER_ASSIGNMENTS = [
+  {
+    id: 'AS-2001',
+    title: 'Python Student Record CLI',
+    course: 'Python Programming Fundamentals',
+    batch: 'Full Stack Batch FS-24',
+    description: 'Build a command-line app to add, search and delete student records using files.',
+    dueDate: '2026-10-12',
+    maxMarks: 50,
+    status: 'Active',
+    attachmentName: 'Python_Student_Record_CLI_Brief.txt',
+    attachmentSize: '18 KB',
+    attachmentDataUrl: '',
+    uploadedBy: 'Meera Kulkarni',
+    uploadedOn: '2026-10-01',
+    updated: 'Updated Oct 2026',
+  },
+  {
+    id: 'AS-2002',
+    title: 'SQL Joins Practice Set',
+    course: 'Database Design & SQL',
+    batch: 'Full Stack Batch FS-24',
+    description: 'Solve 15 query problems using inner, left and self joins.',
+    dueDate: '2026-11-05',
+    maxMarks: 50,
+    status: 'Active',
+    attachmentName: 'SQL_Joins_Practice_Set.txt',
+    attachmentSize: '24 KB',
+    attachmentDataUrl: '',
+    uploadedBy: 'Arjun Mehta',
+    uploadedOn: '2026-10-25',
+    updated: 'Updated Nov 2026',
+  },
+  {
+    id: 'AS-2003',
+    title: 'Responsive Landing Page',
+    course: 'Frontend Development with React',
+    batch: 'Full Stack Batch FS-24',
+    description: 'Create a responsive landing page using HTML, CSS and Flexbox.',
+    dueDate: '2026-11-20',
+    maxMarks: 50,
+    status: 'Active',
+    attachmentName: 'Responsive_Landing_Page_Spec.txt',
+    attachmentSize: '32 KB',
+    attachmentDataUrl: '',
+    uploadedBy: 'Neha Iyer',
+    uploadedOn: '2026-11-10',
+    updated: 'Updated Nov 2026',
+  },
+  {
+    id: 'AS-2004',
+    title: 'React Todo App with Hooks',
+    course: 'Frontend Development with React',
+    batch: 'Full Stack Batch FS-24',
+    description: 'Build a todo app using useState and useEffect with local filtering.',
+    dueDate: '2026-12-02',
+    maxMarks: 50,
+    status: 'Active',
+    attachmentName: 'React_Todo_Hooks_Assignment.txt',
+    attachmentSize: '28 KB',
+    attachmentDataUrl: '',
+    uploadedBy: 'Neha Iyer',
+    uploadedOn: '2026-11-25',
+    updated: 'Updated Dec 2026',
+  },
+  {
+    id: 'AS-2005',
+    title: 'Library Database ER Design',
+    course: 'Database Design & SQL',
+    batch: 'Data Analytics Batch DA-12',
+    description: 'Design an ER diagram and normalized schema for a library system.',
+    dueDate: '2026-12-22',
+    maxMarks: 30,
+    status: 'Active',
+    attachmentName: 'Library_ER_Design_Worksheet.txt',
+    attachmentSize: '20 KB',
+    attachmentDataUrl: '',
+    uploadedBy: 'Arjun Mehta',
+    uploadedOn: '2026-12-01',
+    updated: 'Updated 3 hours ago',
+  },
+  {
+    id: 'AS-2006',
+    title: 'REST API for Inventory',
+    course: 'Backend Development with Python',
+    batch: 'Full Stack Batch FS-24',
+    description: 'Create CRUD endpoints for an inventory service with validation.',
+    dueDate: '2026-12-28',
+    maxMarks: 50,
+    status: 'Active',
+    attachmentName: 'Inventory_REST_API_Task.txt',
+    attachmentSize: '26 KB',
+    attachmentDataUrl: '',
+    uploadedBy: 'Meera Kulkarni',
+    uploadedOn: '2026-12-05',
+    updated: 'Updated 2 hours ago',
+  },
+];
+
+const INITIAL_ASSIGNMENT_SUBMISSIONS = [
+  {
+    id: 'SUB-101',
+    assignmentId: 'AS-2001',
+    assignmentTitle: 'Python Student Record CLI',
+    course: 'Python Programming Fundamentals',
+    batch: 'Full Stack Batch FS-24',
+    studentId: 'STL-2026-0142',
+    studentName: 'Rohan Deshmukh',
+    fileName: 'python-student-cli.zip',
+    fileSize: '420 KB',
+    fileDataUrl: '',
+    link: 'https://github.com/rohan-deshmukh-sb/student-cli',
+    comments: 'Implemented add, search, update and delete operations with CSV persistence.',
+    submittedOn: '2026-10-11',
+    late: false,
+    status: 'Verified',
+    marks: 46,
+    maxMarks: 50,
+    feedback: 'Clean structure. Add input validation next time.',
+    verifiedBy: 'Meera Kulkarni',
+    verifiedOn: '2026-10-15',
+  },
+  {
+    id: 'SUB-102',
+    assignmentId: 'AS-2002',
+    assignmentTitle: 'SQL Joins Practice Set',
+    course: 'Database Design & SQL',
+    batch: 'Full Stack Batch FS-24',
+    studentId: 'STL-2026-0142',
+    studentName: 'Rohan Deshmukh',
+    fileName: 'sql-joins-solutions.sql',
+    fileSize: '14 KB',
+    fileDataUrl: '',
+    link: '',
+    comments: 'Completed all 15 join queries with sample test output.',
+    submittedOn: '2026-11-04',
+    late: false,
+    status: 'Verified',
+    marks: 41,
+    maxMarks: 50,
+    feedback: 'Good joins. Review GROUP BY with HAVING.',
+    verifiedBy: 'Arjun Mehta',
+    verifiedOn: '2026-11-08',
+  },
+  {
+    id: 'SUB-103',
+    assignmentId: 'AS-2003',
+    assignmentTitle: 'Responsive Landing Page',
+    course: 'Frontend Development with React',
+    batch: 'Full Stack Batch FS-24',
+    studentId: 'STL-2026-0142',
+    studentName: 'Rohan Deshmukh',
+    fileName: 'responsive-landing-page.zip',
+    fileSize: '1.1 MB',
+    fileDataUrl: '',
+    link: 'https://github.com/rohan-deshmukh-sb/landing-page',
+    comments: 'Tested breakpoints across mobile, tablet and desktop.',
+    submittedOn: '2026-11-19',
+    late: false,
+    status: 'Verified',
+    marks: 44,
+    maxMarks: 50,
+    feedback: 'Great layout. Improve accessibility labels.',
+    verifiedBy: 'Neha Iyer',
+    verifiedOn: '2026-11-23',
+  },
+  {
+    id: 'SUB-104',
+    assignmentId: 'AS-2004',
+    assignmentTitle: 'React Todo App with Hooks',
+    course: 'Frontend Development with React',
+    batch: 'Full Stack Batch FS-24',
+    studentId: 'STL-2026-0142',
+    studentName: 'Rohan Deshmukh',
+    fileName: 'react-todo-hooks.zip',
+    fileSize: '680 KB',
+    fileDataUrl: '',
+    link: 'https://github.com/rohan-deshmukh-sb/react-todo-hooks',
+    comments: 'Added filter tabs and localStorage persistence.',
+    submittedOn: '2026-12-02',
+    late: false,
+    status: 'Sent for Verification',
+    marks: null,
+    maxMarks: 50,
+    feedback: '',
+    verifiedBy: '',
+    verifiedOn: '',
+  },
+  {
+    id: 'SUB-105',
+    assignmentId: 'AS-2005',
+    assignmentTitle: 'Library Database ER Design',
+    course: 'Database Design & SQL',
+    batch: 'Data Analytics Batch DA-12',
+    studentId: 'STL-2026-0118',
+    studentName: 'Karan Patel',
+    fileName: 'library-er-schema.pdf',
+    fileSize: '510 KB',
+    fileDataUrl: '',
+    link: '',
+    comments: 'Normalized to 3NF with foreign key constraints.',
+    submittedOn: '2026-12-10',
+    late: false,
+    status: 'Sent for Verification',
+    marks: null,
+    maxMarks: 30,
+    feedback: '',
+    verifiedBy: '',
+    verifiedOn: '',
+  },
+];
+
 function createDefaultState() {
   return {
     notifications: INITIAL_NOTIFICATIONS,
@@ -546,6 +758,8 @@ function createDefaultState() {
     industries: INITIAL_INDUSTRIES,
     diaryEntries: INITIAL_DIARY_ENTRIES,
     verifiedDiaryShares: INITIAL_DIARY_SHARES,
+    trainerAssignments: INITIAL_TRAINER_ASSIGNMENTS,
+    assignmentSubmissions: INITIAL_ASSIGNMENT_SUBMISSIONS,
   };
 }
 
@@ -580,6 +794,12 @@ export function loadErpSyncState() {
       verifiedDiaryShares: Array.isArray(parsed.verifiedDiaryShares)
         ? parsed.verifiedDiaryShares
         : defaults.verifiedDiaryShares,
+      trainerAssignments: Array.isArray(parsed.trainerAssignments)
+        ? parsed.trainerAssignments
+        : defaults.trainerAssignments,
+      assignmentSubmissions: Array.isArray(parsed.assignmentSubmissions)
+        ? parsed.assignmentSubmissions
+        : defaults.assignmentSubmissions,
     };
   } catch {
     return defaults;
@@ -1338,4 +1558,193 @@ export function shareVerifiedDiariesToCollege({ entryIds, collegeName, staffName
     ],
   });
   return share;
+}
+
+/* ---------------- Assignments Upload & Verification (Trainer <-> Student) ---------------- */
+export function saveTrainerAssignment(payload) {
+  const state = loadErpSyncState();
+  const exists = Boolean(
+    payload.id && state.trainerAssignments.some((a) => a.id === payload.id),
+  );
+  const existing = exists
+    ? state.trainerAssignments.find((a) => a.id === payload.id)
+    : null;
+
+  const lastNum = state.trainerAssignments.reduce(
+    (max, a) => Math.max(max, parseInt(String(a.id).replace('AS-', ''), 10) || 0),
+    2000,
+  );
+  const today = new Date().toISOString().slice(0, 10);
+
+  const record = {
+    id: exists ? existing.id : `AS-${lastNum + 1}`,
+    title: String(payload.title || '').trim(),
+    course: String(payload.course || 'Full Stack Development').trim(),
+    batch: String(payload.batch || 'Full Stack Batch FS-24').trim(),
+    description: String(payload.description || '').trim(),
+    dueDate: payload.dueDate || today,
+    maxMarks: Number(payload.maxMarks) || 50,
+    status: payload.status || 'Active',
+    attachmentName:
+      payload.attachmentName ||
+      existing?.attachmentName ||
+      `${String(payload.title || 'Assignment').replace(/\s+/g, '_')}.txt`,
+    attachmentSize: payload.attachmentSize || existing?.attachmentSize || '16 KB',
+    attachmentDataUrl:
+      payload.attachmentDataUrl !== undefined
+        ? payload.attachmentDataUrl
+        : existing?.attachmentDataUrl || '',
+    uploadedBy: payload.uploadedBy || existing?.uploadedBy || 'Trainer / Mentor',
+    uploadedOn: existing?.uploadedOn || today,
+    updated: 'Updated just now',
+  };
+
+  const nextAssignments = exists
+    ? state.trainerAssignments.map((a) => (a.id === record.id ? record : a))
+    : [record, ...state.trainerAssignments];
+
+  saveErpSyncState({
+    ...state,
+    trainerAssignments: nextAssignments,
+    notifications: exists
+      ? state.notifications
+      : [
+          {
+            id: `ntf-${Date.now()}`,
+            roles: ['Student'],
+            branch: 'Pune',
+            type: 'assignment',
+            title: `New Assignment Uploaded: ${record.title}`,
+            message: `${record.uploadedBy} uploaded "${record.title}" (${record.course}). Download it from Assignments.`,
+            time: 'Just now',
+            read: false,
+          },
+          ...state.notifications,
+        ],
+  });
+
+  return record;
+}
+
+export function deleteTrainerAssignment(assignmentId) {
+  updateErpSyncState((s) => ({
+    ...s,
+    trainerAssignments: s.trainerAssignments.filter((a) => a.id !== assignmentId),
+  }));
+}
+
+export function submitStudentAssignmentToTrainer(payload) {
+  const state = loadErpSyncState();
+  const assignment = state.trainerAssignments.find(
+    (a) => a.id === payload.assignmentId,
+  );
+  const studentId = payload.studentId || 'STL-2026-0142';
+  const studentName = payload.studentName || 'Rohan Deshmukh';
+  const today = new Date().toISOString().slice(0, 10);
+
+  const existing = state.assignmentSubmissions.find(
+    (s) => s.assignmentId === payload.assignmentId && s.studentId === studentId,
+  );
+
+  const record = {
+    id: existing?.id || `SUB-${Date.now().toString().slice(-4)}`,
+    assignmentId: payload.assignmentId,
+    assignmentTitle: assignment?.title || payload.assignmentTitle || 'Assignment',
+    course: assignment?.course || payload.course || 'Course Assignment',
+    batch: assignment?.batch || payload.batch || 'Full Stack Batch FS-24',
+    studentId,
+    studentName,
+    fileName: payload.fileName,
+    fileSize: payload.fileSize || '',
+    fileDataUrl: payload.fileDataUrl || '',
+    link: payload.link || '',
+    comments: payload.comments || '',
+    submittedOn: today,
+    late: Boolean(payload.late),
+    status: 'Sent for Verification',
+    marks: null,
+    maxMarks: assignment?.maxMarks || payload.maxMarks || 50,
+    feedback: '',
+    verifiedBy: '',
+    verifiedOn: '',
+  };
+
+  const nextSubmissions = existing
+    ? state.assignmentSubmissions.map((s) => (s.id === record.id ? record : s))
+    : [record, ...state.assignmentSubmissions];
+
+  saveErpSyncState({
+    ...state,
+    assignmentSubmissions: nextSubmissions,
+    notifications: [
+      {
+        id: `ntf-${Date.now()}`,
+        roles: ['Trainer / Mentor'],
+        branch: 'Pune',
+        type: 'assignment',
+        title: `Assignment Submitted: ${record.assignmentTitle}`,
+        message: `${record.studentName} uploaded "${record.fileName}" for verification.`,
+        time: 'Just now',
+        read: false,
+      },
+      ...state.notifications,
+    ],
+  });
+
+  return record;
+}
+
+export function verifySyncedAssignmentSubmission(
+  submissionId,
+  { status = 'Verified', marks = null, feedback = '', verifiedBy = 'Trainer / Mentor' },
+) {
+  updateErpSyncState((s) => {
+    const target = s.assignmentSubmissions.find((sub) => sub.id === submissionId);
+    const today = new Date().toISOString().slice(0, 10);
+    const parsedMarks =
+      marks !== '' && marks !== null && marks !== undefined
+        ? Number(marks)
+        : null;
+
+    const nextSubmissions = s.assignmentSubmissions.map((sub) =>
+      sub.id === submissionId
+        ? {
+            ...sub,
+            status,
+            marks: status === 'Verified' ? parsedMarks : sub.marks,
+            feedback: feedback.trim(),
+            verifiedBy,
+            verifiedOn: today,
+          }
+        : sub,
+    );
+
+    const nextNotifications = target
+      ? [
+          {
+            id: `ntf-${Date.now()}`,
+            roles: ['Student'],
+            branch: 'Pune',
+            type: 'assignment',
+            title: `Assignment ${status}: ${target.assignmentTitle}`,
+            message:
+              status === 'Verified'
+                ? `Trainer verified "${target.assignmentTitle}"${parsedMarks !== null ? ` (${parsedMarks}/${target.maxMarks} marks)` : ''}.`
+                : `Trainer requested changes on "${target.assignmentTitle}". Check Submission tracking.`,
+            time: 'Just now',
+            read: false,
+            studentCode: target.studentId,
+            recipientCodes: target.studentId ? [target.studentId] : [],
+            recipientNames: target.studentName ? [target.studentName] : [],
+          },
+          ...s.notifications,
+        ]
+      : s.notifications;
+
+    return {
+      ...s,
+      assignmentSubmissions: nextSubmissions,
+      notifications: nextNotifications,
+    };
+  });
 }
