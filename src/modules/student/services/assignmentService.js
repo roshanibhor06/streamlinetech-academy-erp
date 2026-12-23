@@ -5,6 +5,10 @@ import {
   marksAndFeedback,
 } from "../data/mockData";
 import {
+  loadErpSyncState,
+  submitStudentAssignmentToTrainer,
+} from "../../../utils/erpSyncStore";
+import {
   getExamPortalConfig,
   loadSyncedExamResults,
   saveSyncedExamResults,
@@ -189,9 +193,88 @@ export async function syncDeclaredExamResults(
   };
 }
 
-export const getAssignments = () => getData("/assignments", assignments);
-export const submitAssignment = (id, formData) =>
-  sendData("post", `/assignments/${id}/submission`, formData);
+export function mergeMarksWithVerifiedSubmissions(baseMarks, submissions = []) {
+  const next = [...baseMarks];
+  for (const sub of submissions) {
+    if (
+      sub.status !== "Verified" ||
+      sub.marks === null ||
+      sub.marks === undefined
+    ) {
+      continue;
+    }
+    const maxMarks = Number(sub.maxMarks) || 50;
+    const score = Number(sub.marks);
+    const percent = maxMarks ? Math.round((score / maxMarks) * 100) : 0;
+    const entry = {
+      id: `sub-mark-${sub.id}`,
+      assignmentId: sub.assignmentId,
+      title: sub.assignmentTitle,
+      type: "Assignment",
+      course: sub.course,
+      marks: score,
+      maxMarks,
+      grade: computeGrade(percent),
+      feedback: sub.feedback || "Verified by trainer.",
+      evaluatedBy: sub.verifiedBy || "Trainer / Mentor",
+      date: sub.verifiedOn || sub.submittedOn,
+      source: "Trainer Verification",
+    };
+
+    const idx = next.findIndex(
+      (m) =>
+        (m.assignmentId && m.assignmentId === entry.assignmentId) ||
+        (m.type === "Assignment" &&
+          m.title.toLowerCase() === entry.title.toLowerCase()),
+    );
+    if (idx >= 0) {
+      next[idx] = { ...next[idx], ...entry, id: next[idx].id };
+    } else {
+      next.unshift(entry);
+    }
+  }
+  return next;
+}
+
+export function getSyncedTrainerAssignments() {
+  const state = loadErpSyncState();
+  const list = state.trainerAssignments || [];
+  return list
+    .filter((a) => a.status !== "Closed" && a.status !== "Inactive")
+    .map((a) => ({ ...a }));
+}
+
+export function getSyncedStudentSubmissions(
+  studentId = "STL-2026-0142",
+  studentName = "",
+) {
+  const state = loadErpSyncState();
+  const list = state.assignmentSubmissions || [];
+  return list
+    .filter(
+      (sub) =>
+        sub.studentId === studentId ||
+        (studentName &&
+          sub.studentName &&
+          sub.studentName.toLowerCase() === studentName.toLowerCase()),
+    )
+    .map((s) => ({ ...s }))
+    .sort((a, b) => (b.submittedOn || "").localeCompare(a.submittedOn || ""));
+}
+
+export const getAssignments = () => {
+  const synced = getSyncedTrainerAssignments();
+  return getData("/assignments", synced.length ? synced : assignments);
+};
+
+export const submitAssignment = async (id, formData) => {
+  const saved = submitStudentAssignmentToTrainer({
+    assignmentId: id,
+    ...formData,
+  });
+  await sendData("post", `/assignments/${id}/submission`, formData, saved);
+  return saved;
+};
 
 export const getOnlineTests = async (studentId = "STL-2026-0142") => {
   const base = await getData("/tests", onlineTests);
@@ -199,8 +282,13 @@ export const getOnlineTests = async (studentId = "STL-2026-0142") => {
   return mergeTestsWithSyncedResults(base, synced);
 };
 
-export const getMarksAndFeedback = async (studentId = "STL-2026-0142") => {
+export const getMarksAndFeedback = async (
+  studentId = "STL-2026-0142",
+  studentName = "",
+) => {
   const base = await getData("/marks", marksAndFeedback);
   const synced = loadSyncedExamResults(studentId);
-  return mergeMarksWithSyncedResults(base, synced);
+  const withExams = mergeMarksWithSyncedResults(base, synced);
+  const studentSubs = getSyncedStudentSubmissions(studentId, studentName);
+  return mergeMarksWithVerifiedSubmissions(withExams, studentSubs);
 };

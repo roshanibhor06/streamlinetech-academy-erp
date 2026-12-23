@@ -269,6 +269,60 @@ export function IndustryProvider({
     notify(`${cand?.name || "Candidate"} shortlisted.`);
   };
 
+  const setCandidateDirectStage = async (
+    candidateId,
+    opportunityId,
+    nextStage,
+    remark,
+  ) => {
+    const existing = applications.find(
+      (a) =>
+        a.candidateId === candidateId &&
+        (!opportunityId || a.opportunityId === opportunityId),
+    );
+    if (existing) {
+      await updateApplicationStage(existing.id, nextStage, remark);
+      return;
+    }
+
+    const opp =
+      opportunities.find((o) => o.id === opportunityId) ||
+      opportunities.find((o) => o.status === "Active") ||
+      opportunities[0];
+    const cand = candidates.find((c) => c.id === candidateId);
+    const actor = profile?.contactPerson || loggedInUser?.name || "Industry HR";
+
+    const newApp = {
+      id: `APP-${301 + applications.length}`,
+      candidateId,
+      opportunityId: opp?.id || "OPP-101",
+      appliedOn: todayIso(),
+      stage: nextStage,
+      matchScore: cand?.academicScore || 85,
+      remarks: remark?.trim() || `Marked ${nextStage}`,
+      history: [
+        {
+          date: todayIso(),
+          stage: nextStage,
+          note: remark?.trim() || `Updated to ${nextStage}`,
+          actor,
+        },
+      ],
+    };
+
+    setApplications((prev) => [newApp, ...prev]);
+    if (nextStage === "Selected" || nextStage === "Shortlisted") {
+      setCandidates((prev) =>
+        prev.map((c) =>
+          c.id === candidateId && c.placementStatus === "Available"
+            ? { ...c, placementStatus: "In Pipeline" }
+            : c,
+        ),
+      );
+    }
+    notify(`${cand?.name || "Candidate"} marked as ${nextStage}.`);
+  };
+
   const scheduleInterview = async (payload) => {
     const newInt = {
       ...payload,
@@ -523,6 +577,7 @@ export function IndustryProvider({
         changeOpportunityStatus,
         deleteOpportunity,
         shortlistCandidate,
+        setCandidateDirectStage,
         updateApplicationStage,
         scheduleInterview,
         updateInterview,

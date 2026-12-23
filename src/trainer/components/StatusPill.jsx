@@ -2,8 +2,12 @@ import React from 'react';
 
 const STYLES = {
   Active: 'bg-emerald-50 text-emerald-700',
+  Verified: 'bg-emerald-50 text-emerald-700',
   Pending: 'bg-amber-50 text-amber-700',
+  'Sent for Verification': 'bg-amber-50 text-amber-700',
   Inactive: 'bg-rose-50 text-rose-700',
+  'Needs Revision': 'bg-rose-50 text-rose-700',
+  Closed: 'bg-slate-100 text-slate-600',
 };
 
 export default function StatusPill({ status }) {
