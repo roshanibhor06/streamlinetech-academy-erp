@@ -96,6 +96,7 @@ function ModuleView({ cfg }) {
   const canWrite = !table.readOnly;
 
   const isTrainerCardView = cfg.id === 'trainers' && feature === 'Trainer Records';
+  const isTrainerManagementCardView = cfg.id === 'trainers' && feature === 'Trainer Management';
   const isBatchCardView = cfg.id === 'courses' && feature === 'Batch Management';
   const isCourseCardView = cfg.id === 'courses' && feature === 'Course Management';
   const isTransferRequestView = cfg.id === 'students' && feature === 'Transfer Requests';
@@ -112,6 +113,7 @@ function ModuleView({ cfg }) {
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const [dialog, setDialog] = useState(null);
+  const [dialogTable, setDialogTable] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [selectedTrainer, setSelectedTrainer] = useState(null);
   const [selectedBatch, setSelectedBatch] = useState(null);
@@ -346,7 +348,10 @@ function ModuleView({ cfg }) {
         setDialog(null);
         return rec;
       }
-      const saved = await api.save(cfg.id, feature, table, rec);
+      const activeTable = dialogTable || table;
+      const activeModule = dialogTable ? 'trainers' : cfg.id;
+      const activeFeature = dialogTable ? 'Trainer Records' : feature;
+      const saved = await api.save(activeModule, activeFeature, activeTable, rec);
       if (cfg.id === 'communication' && !rec.id) {
         const branch = String(profile?.branch || 'Pune').replace(/\s+Main$/i, '');
         if (feature === 'Announcements' && !['Scheduled', 'Expired'].includes(saved.status)) {
@@ -406,6 +411,14 @@ function ModuleView({ cfg }) {
   const doDelete = async () => {
     const rec = confirm;
     setConfirm(null);
+    if (cfg.id === 'trainers' && feature === 'Trainer Management') {
+      try {
+        await api.remove('trainers', 'Trainer Records', MODULES.trainers.tables['Trainer Records'], rec.id);
+        toast('Deleted');
+        setReload((n) => n + 1);
+      } catch (err) { toast('Could not delete: ' + err.message); }
+      return;
+    }
     try {
       await api.remove(cfg.id, feature, table, rec.id);
       toast('Deleted');
@@ -423,6 +436,7 @@ function ModuleView({ cfg }) {
   // Enrichment helpers for Trainer & Batch detail modals
   const allAllocations = api.peek('trainers', 'Batch Allocation') || [];
   const allPerf = api.peek('trainers', 'Performance Monitoring') || [];
+  const allTrainerRecords = api.peek('trainers', 'Trainer Records') || [];
   const allStudents = api.peek('students', 'Registration & Records') || [];
   const branchNameForCourses = String(profile?.branch || 'Pune').replace(/\s+Main$/i, '').trim();
   const branchIdsForCourses = { pune: 1, nashik: 2, bangalore: 3 };
@@ -815,7 +829,67 @@ function ModuleView({ cfg }) {
                   )}
                 </div>
               );
-            })() : isStudentProfileCardView ? (
+            })() : isTrainerManagementCardView ? (
+              <div className="p-4 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                {view.length === 0 ? (
+                  <p className="col-span-full py-10 text-center text-sm text-slate-500">No trainers match your filters.</p>
+                ) : view.map((trainer) => {
+                  const record = allTrainerRecords.find((item) => item.trainerCode === trainer.trainerCode) || trainer;
+                  const initials = String(trainer.name || 'Trainer').split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase();
+                  const isAvailable = String(trainer.availability || '').toLowerCase().startsWith('available');
+                  const workloadTone = trainer.status === 'Overloaded'
+                    ? 'bg-rose-100 text-rose-700'
+                    : trainer.status === 'Normal'
+                      ? 'bg-amber-100 text-amber-700'
+                      : 'bg-emerald-100 text-emerald-700';
+                  return (
+                    <article key={trainer.id} className="group overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8EC5F5] hover:shadow-lg">
+                      <div className="h-1.5 bg-gradient-to-r from-[#3478C8] to-[#8EC5F5]" />
+                      <div className="p-5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#142B4A] text-sm font-bold text-white shadow-sm">{initials}</div>
+                            <div className="min-w-0">
+                              <h3 className="truncate text-base font-bold text-[#142B4A]">{trainer.name}</h3>
+                              <p className="mt-0.5 text-xs font-semibold text-[#3478C8]">{trainer.trainerCode}</p>
+                            </div>
+                          </div>
+                          <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${workloadTone}`}>{trainer.status || 'Available'}</span>
+                        </div>
+                        <div className="mt-5 grid grid-cols-2 gap-3">
+                          <div className="rounded-xl border border-slate-100 bg-[#F8FAFC] p-3">
+                            <div className="text-[11px] font-semibold text-slate-500">Availability</div>
+                            <p className={`mt-2 truncate text-xs font-bold ${isAvailable ? 'text-emerald-700' : 'text-slate-600'}`}>{trainer.availability || 'Not set'}</p>
+                          </div>
+                          <div className="rounded-xl border border-slate-100 bg-[#F8FAFC] p-3">
+                            <div className="text-[11px] font-semibold text-slate-500">Workload</div>
+                            <p className="mt-2 text-xs font-bold text-[#142B4A]">{trainer.hoursPerWeek || 0} hrs/week</p>
+                          </div>
+                        </div>
+                        <div className="mt-3 rounded-xl border border-slate-100 p-3">
+                          <div className="text-[11px] font-semibold text-slate-500">Assigned batches</div>
+                          <p className="mt-2 min-h-5 text-xs font-semibold leading-5 text-[#142B4A]">{trainer.batches || 'None'}</p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3">
+                        <button type="button" className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE7F4] bg-white px-3 py-1.5 text-xs font-semibold text-[#3478C8] hover:border-[#3478C8]" onClick={() => setSelectedTrainer(record)}>
+                          <Icon name="eye" size={14} /> View Profile
+                        </button>
+                        <button type="button" className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[#142B4A] hover:bg-white" onClick={() => {
+                          setDialogTable(MODULES.trainers.tables['Trainer Records']);
+                          setDialog({ mode: 'edit', record });
+                        }}>
+                          <Icon name="edit" size={14} /> Edit
+                        </button>
+                        <button type="button" className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50" onClick={() => setConfirm(record)}>
+                          <Icon name="trash" size={14} /> Delete
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : isStudentProfileCardView ? (
               <div className="p-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {view.length === 0 ? (
                   <p className="col-span-full py-8 text-center text-sm text-slate-500">No students match your filters.</p>
@@ -1578,10 +1652,10 @@ function ModuleView({ cfg }) {
         <RecordDialog
           key={`${feature}-${dialog.mode}-${dialog.record?.id ?? 'new'}`}
           mode={dialog.mode}
-          table={table}
+          table={dialogTable || table}
           record={dialog.record}
           onSave={save}
-          onClose={() => setDialog(null)}
+          onClose={() => { setDialog(null); setDialogTable(null); }}
         />
       )}
       {confirm && (
