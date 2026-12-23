@@ -117,6 +117,7 @@ function ModuleView({ cfg }) {
   const [confirm, setConfirm] = useState(null);
   const [selectedTrainer, setSelectedTrainer] = useState(null);
   const [selectedBatch, setSelectedBatch] = useState(null);
+  const [batchStudentsExpanded, setBatchStudentsExpanded] = useState(true);
   const [studentToAdd, setStudentToAdd] = useState('');
   const [studentAssignmentSearch, setStudentAssignmentSearch] = useState('');
   const [admissionFormOpen, setAdmissionFormOpen] = useState(false);
@@ -131,7 +132,7 @@ function ModuleView({ cfg }) {
   const [courseSyllabus, setCourseSyllabus] = useState([]);
   const [transferRequests, setTransferRequests] = useState(() => loadErpSyncState().transferRequests || []);
   const [syllabusEditor, setSyllabusEditor] = useState(null);
-  const [syllabusForm, setSyllabusForm] = useState({ module: '', topics: '', hours: '', status: 'Pending' });
+  const [syllabusForm, setSyllabusForm] = useState({ module: '', hours: '' });
 
   useEffect(() => { setSearch(urlQ); setPage(1); }, [urlQ]);
 
@@ -648,8 +649,8 @@ function ModuleView({ cfg }) {
   const openSyllabusEditor = (topic = null) => {
     setSyllabusEditor(topic ? { mode: 'edit', id: topic.id } : { mode: 'add' });
     setSyllabusForm(topic
-      ? { module: topic.module || '', topics: topic.topics || '', hours: String(topic.hours || ''), status: topic.status || 'Pending' }
-      : { module: '', topics: '', hours: '', status: 'Pending' });
+      ? { module: topic.module || '', hours: String(topic.hours || '') }
+      : { module: '', hours: '' });
   };
 
   const refreshCourseSyllabus = (courseName) => {
@@ -662,8 +663,8 @@ function ModuleView({ cfg }) {
     event.preventDefault();
     const course = allCourses.find((item) => item.id === selectedCourseId);
     if (!course || !syllabusEditor) return;
-    if (!syllabusForm.module.trim() || !syllabusForm.topics.trim() || Number(syllabusForm.hours) < 1) {
-      toast('Enter a topic name, topics and hours.');
+    if (!syllabusForm.module.trim() || Number(syllabusForm.hours) < 1) {
+      toast('Enter a topic name and hours.');
       return;
     }
     try {
@@ -671,9 +672,7 @@ function ModuleView({ cfg }) {
         ...(syllabusEditor.mode === 'edit' ? { id: syllabusEditor.id } : {}),
         course: course.name,
         module: syllabusForm.module.trim(),
-        topics: syllabusForm.topics.trim(),
         hours: Number(syllabusForm.hours),
-        status: syllabusForm.status,
       });
       setSyllabusEditor(null);
       refreshCourseSyllabus(course.name);
@@ -1046,10 +1045,18 @@ function ModuleView({ cfg }) {
                     return (
                       <div
                         key={b.id}
-                        onClick={() => setSelectedBatch(b)}
+                        onClick={() => {
+                          setBatchStudentsExpanded(true);
+                          setSelectedBatch(b);
+                        }}
                         role="button"
                         tabIndex={0}
-                        onKeyDown={(e) => e.key === 'Enter' && setSelectedBatch(b)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            setBatchStudentsExpanded(true);
+                            setSelectedBatch(b);
+                          }
+                        }}
                         className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition-all hover:border-[#3478C8] hover:shadow-md space-y-3"
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -1082,6 +1089,18 @@ function ModuleView({ cfg }) {
                           </span>
                           <span className="font-semibold text-[#3478C8]">View details →</span>
                         </div>
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setSelectedBatch(b);
+                            setBatchStudentsExpanded(true);
+                          }}
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#C9DCEF] bg-white px-3 py-2.5 text-xs font-semibold text-[#3478C8] transition-colors hover:border-[#3478C8] hover:bg-[#F3F8FD]"
+                        >
+                          <Icon name="users" size={15} />
+                          View Enrolled Students ({enrolled.length})
+                        </button>
                       </div>
                     );
                   })
@@ -1194,8 +1213,7 @@ function ModuleView({ cfg }) {
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <b className="text-sm text-[#142B4A]">{topic.module}</b>
-                            <p className="mt-1 text-xs leading-5 text-slate-600">{topic.topics}</p>
-                            <p className="mt-2 text-xs text-slate-500">{topic.hours} hrs · {topic.status}</p>
+                            <p className="mt-2 text-xs text-slate-500">{topic.hours} hrs</p>
                           </div>
                           {canWrite && (
                             <div className="flex gap-2">
@@ -1213,16 +1231,8 @@ function ModuleView({ cfg }) {
                       <label className="sm:col-span-2 text-xs font-semibold text-[#142B4A]">Topic name
                         <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={syllabusForm.module} onChange={(event) => setSyllabusForm((current) => ({ ...current, module: event.target.value }))} required />
                       </label>
-                      <label className="sm:col-span-2 text-xs font-semibold text-[#142B4A]">Topics covered
-                        <textarea className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" rows={3} value={syllabusForm.topics} onChange={(event) => setSyllabusForm((current) => ({ ...current, topics: event.target.value }))} required />
-                      </label>
                       <label className="text-xs font-semibold text-[#142B4A]">Hours
                         <input type="number" min="1" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={syllabusForm.hours} onChange={(event) => setSyllabusForm((current) => ({ ...current, hours: event.target.value }))} required />
-                      </label>
-                      <label className="text-xs font-semibold text-[#142B4A]">Status
-                        <select className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={syllabusForm.status} onChange={(event) => setSyllabusForm((current) => ({ ...current, status: event.target.value }))}>
-                          {['Pending', 'In Progress', 'Completed'].map((status) => <option key={status}>{status}</option>)}
-                        </select>
                       </label>
                       <div className="sm:col-span-2 flex justify-end gap-2">
                         <button type="button" className="act-btn" onClick={() => setSyllabusEditor(null)}>Cancel</button>
@@ -1544,9 +1554,22 @@ function ModuleView({ cfg }) {
               </div>
 
               <div>
-                <p className="mb-2 text-xs font-bold uppercase text-slate-500">
-                  Enrolled Students ({enrolled.length})
-                </p>
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <p className="text-xs font-bold uppercase text-slate-500">
+                    Enrolled Students ({enrolled.length})
+                  </p>
+                  {batchStudentsExpanded && (
+                    <button type="button" className="text-xs font-semibold text-[#3478C8]" onClick={() => setBatchStudentsExpanded(false)}>
+                      Collapse
+                    </button>
+                  )}
+                </div>
+                {!batchStudentsExpanded && (
+                  <button type="button" className="mb-3 text-xs font-semibold text-[#3478C8]" onClick={() => setBatchStudentsExpanded(true)}>
+                    Show enrolled student list
+                  </button>
+                )}
+                {batchStudentsExpanded && <>
                 {canWrite && (
                   <div className="mb-3 rounded-xl border border-slate-200 bg-[#F3F6FB] p-3">
                     <label className="text-xs font-semibold text-[#142B4A]" htmlFor="batch-student-search">
@@ -1613,6 +1636,7 @@ function ModuleView({ cfg }) {
                     ))}
                   </div>
                 )}
+                </>}
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
