@@ -537,6 +537,7 @@ function createDefaultState() {
     caRequests: INITIAL_CA_REQUESTS,
     auditReports: INITIAL_AUDIT_REPORTS,
     transferRequests: INITIAL_TRANSFER_REQUESTS,
+    courseRequests: [],
     industries: INITIAL_INDUSTRIES,
     diaryEntries: INITIAL_DIARY_ENTRIES,
     verifiedDiaryShares: INITIAL_DIARY_SHARES,
@@ -557,6 +558,7 @@ export function loadErpSyncState() {
       caRequests: Array.isArray(parsed.caRequests) ? parsed.caRequests : defaults.caRequests,
       auditReports: Array.isArray(parsed.auditReports) ? parsed.auditReports : defaults.auditReports,
       transferRequests: Array.isArray(parsed.transferRequests) ? parsed.transferRequests : defaults.transferRequests,
+      courseRequests: Array.isArray(parsed.courseRequests) ? parsed.courseRequests : defaults.courseRequests,
       industries: Array.isArray(parsed.industries) ? parsed.industries : defaults.industries,
       diaryEntries: Array.isArray(parsed.diaryEntries) ? parsed.diaryEntries : defaults.diaryEntries,
       verifiedDiaryShares: Array.isArray(parsed.verifiedDiaryShares)
@@ -1010,6 +1012,78 @@ export function decideTransferRequest(reference, { status, reviewRemark = '', re
         ]
       : s.notifications;
     return { ...s, transferRequests: nextTransfers, notifications: nextNotifications };
+  });
+}
+
+/* ---------------- Course Requests (Branch Owner -> Super Admin) ---------------- */
+export function submitCourseRequest(payload) {
+  const item = {
+    id: `COURSE-${Date.now().toString().slice(-8)}`,
+    name: payload.name || '',
+    code: payload.code || '',
+    category: payload.category || '',
+    duration: payload.duration || '',
+    fee: payload.fee || 0,
+    description: payload.description || '',
+    status: payload.status || 'Upcoming',
+    branch: payload.branch || 'Pune',
+    requestedBy: payload.requestedBy || 'Branch Owner',
+    requestedOn: new Date().toISOString().slice(0, 10),
+    requestStatus: 'Pending',
+    reviewedBy: '',
+    reviewedOn: '',
+    reviewRemark: '',
+  };
+  updateErpSyncState((s) => ({
+    ...s,
+    courseRequests: [item, ...(s.courseRequests || [])],
+    notifications: [
+      {
+        id: `ntf-${Date.now()}`,
+        roles: ['Super Admin'],
+        branch: item.branch,
+        type: 'approval',
+        title: 'Course Addition Request',
+        message: `${item.requestedBy} from ${item.branch} requested to add course "${item.name}".`,
+        time: 'Just now',
+        read: false,
+      },
+      ...s.notifications,
+    ],
+  }));
+  return item;
+}
+
+export function decideCourseRequest(id, { status, reviewRemark = '', reviewedBy = 'Super Admin' }) {
+  updateErpSyncState((s) => {
+    const target = (s.courseRequests || []).find((request) => request.id === id);
+    const courseRequests = (s.courseRequests || []).map((request) =>
+      request.id === id
+        ? {
+            ...request,
+            requestStatus: status,
+            reviewedBy,
+            reviewedOn: new Date().toISOString().slice(0, 10),
+            reviewRemark: reviewRemark.trim() || `${status} by ${reviewedBy}`,
+          }
+        : request,
+    );
+    const notifications = target
+      ? [
+          {
+            id: `ntf-${Date.now()}`,
+            roles: ['Branch Owner'],
+            branch: target.branch,
+            type: 'approval',
+            title: `Course Request ${status}`,
+            message: `Course "${target.name}" was ${status.toLowerCase()} by Super Admin.`,
+            time: 'Just now',
+            read: false,
+          },
+          ...s.notifications,
+        ]
+      : s.notifications;
+    return { ...s, courseRequests, notifications };
   });
 }
 

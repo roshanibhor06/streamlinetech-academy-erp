@@ -13,7 +13,7 @@ import { pillClass } from '../config.js';
 import { fmt, inRange } from '../utils/dates.js';
 import { downloadCSV } from '../utils/csv.js';
 import { tabIcon } from '../utils/tabIcons.js';
-import { loadErpSyncState, publishSyncedAnnouncement, pushErpNotification, submitTransferRequest, syncLowAttendanceWarnings } from '../../../utils/erpSyncStore.js';
+import { loadErpSyncState, publishSyncedAnnouncement, pushErpNotification, submitCourseRequest, submitTransferRequest, syncLowAttendanceWarnings } from '../../../utils/erpSyncStore.js';
 
 export default function ModulePage() {
   const { moduleId } = useParams();
@@ -50,6 +50,7 @@ function ModuleView({ cfg }) {
 
   const isTrainerCardView = cfg.id === 'trainers' && feature === 'Trainer Records';
   const isBatchCardView = cfg.id === 'courses' && feature === 'Batch Management';
+  const isCourseCardView = cfg.id === 'courses' && feature === 'Course Management';
 
   const [search, setSearch] = useState(urlQ);
   const [status, setStatus] = useState('');
@@ -65,6 +66,12 @@ function ModuleView({ cfg }) {
   const [confirm, setConfirm] = useState(null);
   const [selectedTrainer, setSelectedTrainer] = useState(null);
   const [selectedBatch, setSelectedBatch] = useState(null);
+  const [studentToAdd, setStudentToAdd] = useState('');
+  const [studentAssignmentSearch, setStudentAssignmentSearch] = useState('');
+  const [selectedCourseId, setSelectedCourseId] = useState(null);
+  const [courseSyllabus, setCourseSyllabus] = useState([]);
+  const [syllabusEditor, setSyllabusEditor] = useState(null);
+  const [syllabusForm, setSyllabusForm] = useState({ module: '', topics: '', hours: '', status: 'Pending' });
 
   useEffect(() => { setSearch(urlQ); setPage(1); }, [urlQ]);
 
@@ -111,8 +118,46 @@ function ModuleView({ cfg }) {
     return () => { live = false; };
   }, [cfg.id, reload, profile?.branch]);
 
+  useEffect(() => {
+    if (!selectedCourseId) {
+      setCourseSyllabus([]);
+      return;
+    }
+    const course = (api.peek('courses', 'Course Management') || []).find((item) => item.id === selectedCourseId);
+    if (!course) {
+      setCourseSyllabus([]);
+      return;
+    }
+    setCourseSyllabus(
+      (api.peek('courses', 'Syllabus Management') || []).filter((item) => item.course === course.name),
+    );
+  }, [selectedCourseId, reload]);
+
   const courseScopedRows = useMemo(() => {
-    const all = rows || [];
+    let all = rows || [];
+    if (cfg.id === 'courses' && feature === 'Course Management') {
+      const branchName = String(profile?.branch || 'Pune').replace(/\s+Main$/i, '').trim();
+      const branchCodes = {
+        pune: 'PUN',
+        nashik: 'NSK',
+        bangalore: 'BLR',
+        mumbai: 'MUM',
+        'mumbai central': 'MUM',
+        nagpur: 'NGP',
+        kolhapur: 'KOL',
+      };
+      const branchCode = branchCodes[branchName.toLowerCase()] || branchName.slice(0, 3).toUpperCase();
+      all = all.filter((course) => {
+        const assigned = course.branch_ids || course.branchIds || course.branch || course.branchName || course.branchCode;
+        if (assigned) {
+          const values = (Array.isArray(assigned) ? assigned : [assigned]).map((value) => String(value).toUpperCase());
+          return values.some((value) => value === branchCode || value === branchName.toUpperCase());
+        }
+        const codeMatch = String(course.code || '').match(/^CRS-([A-Z0-9]+)-/i);
+        if (!codeMatch) return true;
+        return codeMatch[1].toUpperCase() === branchCode;
+      });
+    }
     if (!selectedCourse) return all;
 
     const allStudents = api.peek('students', 'Registration & Records') || [];
@@ -142,7 +187,7 @@ function ModuleView({ cfg }) {
       }
       return true;
     });
-  }, [rows, selectedCourse, cfg.id, feature]);
+  }, [rows, selectedCourse, cfg.id, feature, profile?.branch]);
 
   const { list, view, pages, totals } = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -180,6 +225,17 @@ function ModuleView({ cfg }) {
 
   const save = async (rec) => {
     try {
+      if (cfg.id === 'courses' && feature === 'Course Management' && !rec.id) {
+        const branch = String(profile?.branch || 'Pune').replace(/\s+Main$/i, '');
+        submitCourseRequest({
+          ...rec,
+          branch,
+          requestedBy: 'Branch Owner',
+        });
+        toast('Course addition request sent to Super Admin');
+        setDialog(null);
+        return rec;
+      }
       const saved = await api.save(cfg.id, feature, table, rec);
       if (cfg.id === 'communication' && !rec.id) {
         const branch = String(profile?.branch || 'Pune').replace(/\s+Main$/i, '');
@@ -259,6 +315,82 @@ function ModuleView({ cfg }) {
   const allPerf = api.peek('trainers', 'Performance Monitoring') || [];
   const allStudents = api.peek('students', 'Registration & Records') || [];
   const allCourses = api.peek('courses', 'Course Management') || [];
+  const syllabusTable = MODULES.courses.tables['Syllabus Management'];
+  const studentTable = MODULES.students.tables['Registration & Records'];
+
+  const assignStudentToBatch = async (batch) => {
+    if (!studentToAdd) return;
+    const student = allStudents.find((item) => String(item.id) === String(studentToAdd));
+    if (!student) return;
+    const enrolledCount = allStudents.filter((item) => item.batch === batch.name && item.status !== 'Dropped').length;
+    if (enrolledCount >= Number(batch.capacity)) {
+      toast('This batch has reached its capacity.');
+      return;
+    }
+    try {
+      await api.save('students', 'Registration & Records', studentTable, {
+        ...student,
+        batch: batch.name,
+        course: batch.course,
+      });
+      setStudentToAdd('');
+      setStudentAssignmentSearch('');
+      setReload((count) => count + 1);
+      toast(`${student.name} added to batch ${batch.name}`);
+    } catch (err) {
+      toast('Could not add student: ' + err.message);
+    }
+  };
+
+  const openSyllabusEditor = (topic = null) => {
+    setSyllabusEditor(topic ? { mode: 'edit', id: topic.id } : { mode: 'add' });
+    setSyllabusForm(topic
+      ? { module: topic.module || '', topics: topic.topics || '', hours: String(topic.hours || ''), status: topic.status || 'Pending' }
+      : { module: '', topics: '', hours: '', status: 'Pending' });
+  };
+
+  const refreshCourseSyllabus = (courseName) => {
+    setCourseSyllabus(
+      (api.peek('courses', 'Syllabus Management') || []).filter((item) => item.course === courseName),
+    );
+  };
+
+  const saveSyllabus = async (event) => {
+    event.preventDefault();
+    const course = allCourses.find((item) => item.id === selectedCourseId);
+    if (!course || !syllabusEditor) return;
+    if (!syllabusForm.module.trim() || !syllabusForm.topics.trim() || Number(syllabusForm.hours) < 1) {
+      toast('Enter a topic name, topics and hours.');
+      return;
+    }
+    try {
+      await api.save('courses', 'Syllabus Management', syllabusTable, {
+        ...(syllabusEditor.mode === 'edit' ? { id: syllabusEditor.id } : {}),
+        course: course.name,
+        module: syllabusForm.module.trim(),
+        topics: syllabusForm.topics.trim(),
+        hours: Number(syllabusForm.hours),
+        status: syllabusForm.status,
+      });
+      setSyllabusEditor(null);
+      refreshCourseSyllabus(course.name);
+      toast(syllabusEditor.mode === 'edit' ? 'Syllabus topic updated' : 'Syllabus topic added');
+    } catch (err) {
+      toast('Could not save syllabus: ' + err.message);
+    }
+  };
+
+  const deleteSyllabus = async (topic) => {
+    const course = allCourses.find((item) => item.id === selectedCourseId);
+    if (!course) return;
+    try {
+      await api.remove('courses', 'Syllabus Management', syllabusTable, topic.id);
+      refreshCourseSyllabus(course.name);
+      toast('Syllabus topic deleted');
+    } catch (err) {
+      toast('Could not delete syllabus: ' + err.message);
+    }
+  };
 
   return (
     <>
@@ -268,7 +400,11 @@ function ModuleView({ cfg }) {
           {table.canAdd !== false && canWrite && (
             <button className="btn" onClick={() => setDialog({ mode: 'add', record: null })}>
               <Icon name="plus" size={18} />
-              {table.id && table.title === 'Student' ? 'Register student' : `Add ${table.title?.toLowerCase() || 'new'}`}
+              {cfg.id === 'courses' && feature === 'Course Management'
+                ? 'Request New Course'
+                : table.id && table.title === 'Student'
+                  ? 'Register student'
+                  : `Add ${table.title?.toLowerCase() || 'new'}`}
             </button>
           )}
           <label className="search module-header-search">
@@ -338,7 +474,49 @@ function ModuleView({ cfg }) {
               <button className="btn ghost" onClick={exportCsv} title="Download the filtered rows as CSV">Export CSV</button>
             </div>
 
-            {isTrainerCardView ? (
+            {isCourseCardView ? (
+              <div className="p-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {view.length === 0 ? (
+                  <p className="col-span-full py-8 text-center text-sm text-slate-500">
+                    No courses are assigned to this branch.
+                  </p>
+                ) : (
+                  view.map((course) => (
+                    <article
+                      key={course.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setSelectedCourseId(course.id)}
+                      onKeyDown={(event) => event.key === 'Enter' && setSelectedCourseId(course.id)}
+                      className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:border-[#3478C8] hover:shadow-md"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <span className="text-xs font-semibold text-[#3478C8]">{course.code}</span>
+                          <h3 className="mt-1 text-lg font-bold text-[#142B4A]">{course.name}</h3>
+                        </div>
+                        <span className={`pill ${pillClass(course.status)}`}>{course.status}</span>
+                      </div>
+                      <dl className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[#F3F6FB] p-3 text-xs">
+                        <div><dt className="text-slate-500">Duration</dt><dd className="font-semibold text-[#142B4A]">{course.duration || '—'}</dd></div>
+                        <div><dt className="text-slate-500">Fees</dt><dd className="font-semibold text-[#142B4A]">{inr(course.fee)}</dd></div>
+                      </dl>
+                      <div className="mt-4 flex items-center justify-between gap-2">
+                        <button type="button" className="text-xs font-semibold text-[#3478C8]" onClick={(event) => { event.stopPropagation(); setSelectedCourseId(course.id); }}>
+                          View details →
+                        </button>
+                        {canWrite && (
+                          <div className="flex gap-2">
+                            <button type="button" className="act-btn" onClick={(event) => { event.stopPropagation(); setDialog({ mode: 'edit', record: course }); }}>Edit</button>
+                            <button type="button" className="act-btn danger" onClick={(event) => { event.stopPropagation(); setConfirm(course); }}>Delete</button>
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  ))
+                )}
+              </div>
+            ) : isTrainerCardView ? (
               <div className="p-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {view.length === 0 ? (
                   <p className="col-span-full py-8 text-center text-sm text-slate-500">
@@ -425,7 +603,7 @@ function ModuleView({ cfg }) {
                         </div>
                         <div className="flex items-center justify-between rounded-xl bg-[#F3F6FB] px-3 py-2 text-xs">
                           <span className="font-semibold text-[#142B4A]">
-                            Enrolled: {enrolled.length} / {b.capacity}
+                            Students in batch: {enrolled.length} / {b.capacity}
                           </span>
                           <span className="font-semibold text-[#3478C8]">View details →</span>
                         </div>
@@ -502,6 +680,87 @@ function ModuleView({ cfg }) {
           </div>
         </>
       )}
+
+      {selectedCourseId && (() => {
+        const course = allCourses.find((item) => item.id === selectedCourseId);
+        if (!course) return null;
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#142B4A]/45 p-4">
+            <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white shadow-xl">
+              <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-slate-100 bg-white px-6 py-4">
+                <div>
+                  <p className="text-xs font-semibold text-[#3478C8]">{course.code}</p>
+                  <h3 className="text-xl font-bold text-[#142B4A]">{course.name}</h3>
+                </div>
+                <button type="button" className="act-btn" onClick={() => { setSelectedCourseId(null); setSyllabusEditor(null); }}>Close</button>
+              </div>
+              <div className="space-y-5 p-6">
+                <dl className="grid gap-3 rounded-xl bg-[#F3F6FB] p-4 text-sm sm:grid-cols-3">
+                  <div><dt className="text-xs text-slate-500">Duration</dt><dd className="font-semibold text-[#142B4A]">{course.duration || '—'}</dd></div>
+                  <div><dt className="text-xs text-slate-500">Fees</dt><dd className="font-semibold text-[#142B4A]">{inr(course.fee)}</dd></div>
+                  <div><dt className="text-xs text-slate-500">Status</dt><dd><span className={`pill ${pillClass(course.status)}`}>{course.status}</span></dd></div>
+                </dl>
+
+                <section>
+                  <h4 className="text-sm font-bold text-[#142B4A]">Course Description</h4>
+                  <p className="mt-2 rounded-xl border border-slate-200 p-4 text-sm leading-6 text-slate-600">
+                    {course.description || 'No description available.'}
+                  </p>
+                </section>
+
+                <section>
+                  <div className="flex items-center justify-between gap-3">
+                    <h4 className="text-sm font-bold text-[#142B4A]">Course Syllabus Management</h4>
+                    {canWrite && <button type="button" className="btn" onClick={() => openSyllabusEditor()}>Add topic</button>}
+                  </div>
+                  <div className="mt-3 space-y-2">
+                    {courseSyllabus.length ? courseSyllabus.map((topic) => (
+                      <div key={topic.id} className="rounded-xl border border-slate-200 p-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <b className="text-sm text-[#142B4A]">{topic.module}</b>
+                            <p className="mt-1 text-xs leading-5 text-slate-600">{topic.topics}</p>
+                            <p className="mt-2 text-xs text-slate-500">{topic.hours} hrs · {topic.status}</p>
+                          </div>
+                          {canWrite && (
+                            <div className="flex gap-2">
+                              <button type="button" className="act-btn" onClick={() => openSyllabusEditor(topic)}>Edit</button>
+                              <button type="button" className="act-btn danger" onClick={() => deleteSyllabus(topic)}>Delete</button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )) : <p className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500">No syllabus topics added.</p>}
+                  </div>
+
+                  {syllabusEditor && (
+                    <form onSubmit={saveSyllabus} className="mt-4 grid gap-3 rounded-xl border border-[#8EC5F5] bg-[#F3F8FD] p-4 sm:grid-cols-2">
+                      <label className="sm:col-span-2 text-xs font-semibold text-[#142B4A]">Topic name
+                        <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={syllabusForm.module} onChange={(event) => setSyllabusForm((current) => ({ ...current, module: event.target.value }))} required />
+                      </label>
+                      <label className="sm:col-span-2 text-xs font-semibold text-[#142B4A]">Topics covered
+                        <textarea className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" rows={3} value={syllabusForm.topics} onChange={(event) => setSyllabusForm((current) => ({ ...current, topics: event.target.value }))} required />
+                      </label>
+                      <label className="text-xs font-semibold text-[#142B4A]">Hours
+                        <input type="number" min="1" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={syllabusForm.hours} onChange={(event) => setSyllabusForm((current) => ({ ...current, hours: event.target.value }))} required />
+                      </label>
+                      <label className="text-xs font-semibold text-[#142B4A]">Status
+                        <select className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={syllabusForm.status} onChange={(event) => setSyllabusForm((current) => ({ ...current, status: event.target.value }))}>
+                          {['Pending', 'In Progress', 'Completed'].map((status) => <option key={status}>{status}</option>)}
+                        </select>
+                      </label>
+                      <div className="sm:col-span-2 flex justify-end gap-2">
+                        <button type="button" className="act-btn" onClick={() => setSyllabusEditor(null)}>Cancel</button>
+                        <button type="submit" className="btn">{syllabusEditor.mode === 'edit' ? 'Save changes' : 'Add topic'}</button>
+                      </div>
+                    </form>
+                  )}
+                </section>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Trainer Profile Detail Modal (3.6) */}
       {selectedTrainer && (() => {
@@ -588,6 +847,16 @@ function ModuleView({ cfg }) {
         const courseInfo = allCourses.find((c) => c.name === selectedBatch.course);
         const enrolled = allStudents.filter((s) => s.batch === selectedBatch.name && s.status !== 'Dropped');
         const allocs = allAllocations.filter((a) => a.batch === selectedBatch.name);
+        const availableStudents = allStudents.filter(
+          (student) => student.course === selectedBatch.course
+            && student.batch !== selectedBatch.name
+            && student.status !== 'Dropped',
+        );
+        const assignmentResults = availableStudents.filter((student) => {
+          const query = studentAssignmentSearch.trim().toLowerCase();
+          return !query || [student.name, student.studentCode]
+            .some((value) => String(value || '').toLowerCase().includes(query));
+        });
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#142B4A]/45 p-4">
             <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl space-y-4">
@@ -626,7 +895,7 @@ function ModuleView({ cfg }) {
                   </p>
                 </div>
                 <div className="rounded-xl bg-[#F3F6FB] p-3">
-                  <p className="text-slate-500">Strength</p>
+                  <p className="text-slate-500">Students in batch</p>
                   <p className="mt-0.5 text-lg font-bold text-[#3478C8]">
                     {enrolled.length} / {selectedBatch.capacity}
                   </p>
@@ -637,6 +906,57 @@ function ModuleView({ cfg }) {
                 <p className="mb-2 text-xs font-bold uppercase text-slate-500">
                   Enrolled Students ({enrolled.length})
                 </p>
+                {canWrite && (
+                  <div className="mb-3 rounded-xl border border-slate-200 bg-[#F3F6FB] p-3">
+                    <label className="text-xs font-semibold text-[#142B4A]" htmlFor="batch-student-search">
+                      Search students for this course
+                    </label>
+                    <input
+                      id="batch-student-search"
+                      type="search"
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                      placeholder="Search by name or student ID"
+                      value={studentAssignmentSearch}
+                      onChange={(event) => setStudentAssignmentSearch(event.target.value)}
+                    />
+                    <div className="mt-2 max-h-44 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
+                      {assignmentResults.length ? assignmentResults.map((student) => (
+                        <button
+                          type="button"
+                          key={student.id}
+                          className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs hover:bg-[#EFF6FF] ${
+                            String(studentToAdd) === String(student.id) ? 'bg-[#E8F1FC]' : ''
+                          }`}
+                          onClick={() => setStudentToAdd(String(student.id))}
+                        >
+                          <span>
+                            <b className="text-[#142B4A]">{student.name}</b>
+                            <span className="ml-2 text-slate-500">{student.studentCode}</span>
+                          </span>
+                          {student.batch ? (
+                            <span className="text-slate-500">Current batch: {student.batch}</span>
+                          ) : (
+                            <span className="text-slate-500">No batch</span>
+                          )}
+                        </button>
+                      )) : (
+                        <p className="p-3 text-xs text-slate-500">
+                          {availableStudents.length ? 'No students match your search.' : 'No unassigned students found for this course.'}
+                        </p>
+                      )}
+                    </div>
+                    <div className="mt-2 flex justify-end">
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={!studentToAdd || enrolled.length >= Number(selectedBatch.capacity)}
+                        onClick={() => assignStudentToBatch(selectedBatch)}
+                      >
+                        Add selected student to batch
+                      </button>
+                    </div>
+                  </div>
+                )}
                 {enrolled.length === 0 ? (
                   <p className="text-xs text-slate-500">No students enrolled in this batch yet.</p>
                 ) : (

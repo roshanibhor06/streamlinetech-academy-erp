@@ -4,6 +4,7 @@ import { APPROVAL_TYPES } from '../data/approvalsMock';
 import { getApprovals, getBranches, decideApproval } from '../api/superAdminApi';
 import {
   decideCARequest,
+  decideCourseRequest,
   decideTransferRequest,
   ERP_SYNC_EVENT,
   loadErpSyncState,
@@ -14,6 +15,7 @@ const TABS = ['Pending', 'Approved', 'Rejected', 'All'];
 const TYPE_STYLES = {
   'New CA Details': 'bg-indigo-100 text-indigo-700',
   'CA Change Request': 'bg-indigo-100 text-indigo-700',
+  'Course Addition Request': 'bg-violet-100 text-violet-700',
   'Student Transfer': 'bg-cyan-100 text-cyan-800',
   'Branch Access Request': 'bg-sky-100 text-sky-700',
   'Branch Expense': 'bg-[#3478C8]/15 text-[#3478C8]',
@@ -106,8 +108,22 @@ export default function ApprovalsPage({ branchId }) {
       remarks: c.reviewRemark,
     }));
 
-    return [...transferMapped, ...caMapped, ...items];
-  }, [syncState.transferRequests, syncState.caRequests, items, branches]);
+    const courseMapped = (syncState.courseRequests || []).map((course) => ({
+      id: `COURSE:${course.id}`,
+      _syncKind: 'course',
+      _syncRef: course.id,
+      type: 'Course Addition Request',
+      title: `Add course: ${course.name}`,
+      details: `${course.code ? `${course.code} · ` : ''}${course.category || 'Course'} · ${course.duration || 'Duration not specified'} · Fee ₹${Number(course.fee || 0).toLocaleString('en-IN')}${course.description ? ` — ${course.description}` : ''}`,
+      requested_by: course.requestedBy || 'Branch Owner',
+      branch_id: branchIdByName(course.branch),
+      created_at: course.requestedOn,
+      status: course.requestStatus,
+      remarks: course.reviewRemark,
+    }));
+
+    return [...transferMapped, ...caMapped, ...courseMapped, ...items];
+  }, [syncState.transferRequests, syncState.caRequests, syncState.courseRequests, items, branches]);
 
   const branchItems = useMemo(
     () => combinedItems.filter((item) => branchId == null || Number(item.branch_id) === Number(branchId)),
@@ -163,6 +179,13 @@ export default function ApprovalsPage({ branchId }) {
         setSyncState(loadErpSyncState());
       } else if (item._syncKind === 'ca') {
         decideCARequest(item._syncRef, {
+          status: decision,
+          reviewRemark: remarks.trim(),
+          reviewedBy: 'Super Admin',
+        });
+        setSyncState(loadErpSyncState());
+      } else if (item._syncKind === 'course') {
+        decideCourseRequest(item._syncRef, {
           status: decision,
           reviewRemark: remarks.trim(),
           reviewedBy: 'Super Admin',
