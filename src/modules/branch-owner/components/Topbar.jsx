@@ -2,6 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Icon from './Icon.jsx';
 import { Avatar, useProfile } from './ProfileContext.jsx';
+import {
+  ERP_SYNC_EVENT,
+  getNotificationsForRole,
+  markAllErpNotificationsRead,
+  markErpNotificationRead,
+} from '../../../utils/erpSyncStore';
 
 // White bar at the top: menu button (phone), page name, search, bell, profile.
 // Styles: src/styles/layout.css
@@ -11,6 +17,19 @@ export default function Topbar({ current, onToggleMenu, onEditProfile }) {
   const [params] = useSearchParams();
   const [gq, setGq] = useState(params.get('q') || '');
   const searchRef = useRef(null);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState(() => getNotificationsForRole('Branch Owner'));
+
+  useEffect(() => {
+    const refresh = () => setNotifications(getNotificationsForRole('Branch Owner'));
+    refresh();
+    window.addEventListener(ERP_SYNC_EVENT, refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener(ERP_SYNC_EVENT, refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, []);
 
   useEffect(() => setGq(params.get('q') || ''), [params]);
 
@@ -51,9 +70,49 @@ export default function Topbar({ current, onToggleMenu, onEditProfile }) {
         />
         <kbd>Ctrl K</kbd>
       </label>
-      <button className="icon-btn bell" aria-label="Notifications" onClick={() => navigate('/communication?tab=Announcements')}>
-        <Icon name="bell" size={22} /><i className="dot" />
-      </button>
+      <div className="relative">
+        <button
+          className="icon-btn bell"
+          aria-label="Notifications"
+          aria-expanded={notifOpen}
+          onClick={() => setNotifOpen((open) => !open)}
+        >
+          <Icon name="bell" size={22} />
+          {notifications.some((notification) => !notification.read) && <i className="dot" />}
+        </button>
+        {notifOpen && (
+          <div className="absolute right-0 top-11 z-50 w-[min(360px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+              <b className="text-sm text-[#142B4A]">Notifications</b>
+              <button
+                type="button"
+                className="text-xs font-semibold text-[#3478C8]"
+                onClick={() => markAllErpNotificationsRead('Branch Owner')}
+              >
+                Mark all read
+              </button>
+            </div>
+            <div className="max-h-96 overflow-y-auto">
+              {notifications.length ? notifications.slice(0, 12).map((notification) => (
+                <button
+                  type="button"
+                  key={notification.id}
+                  className={`block w-full border-b border-slate-100 px-4 py-3 text-left hover:bg-slate-50 ${
+                    notification.read ? 'opacity-70' : 'bg-[#F3F8FD]'
+                  }`}
+                  onClick={() => markErpNotificationRead(notification.id)}
+                >
+                  <b className="block text-xs text-[#142B4A]">{notification.title}</b>
+                  <span className="mt-1 block text-xs leading-5 text-slate-600">{notification.message}</span>
+                  <small className="mt-1 block text-[10px] text-slate-400">{notification.time}</small>
+                </button>
+              )) : (
+                <p className="px-4 py-6 text-center text-xs text-slate-500">No notifications yet.</p>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
       <button className="user" title="Edit profile" onClick={onEditProfile}>
         <Avatar profile={profile} className="av" />
         <div><b>{profile.name}</b><small>{profile.role}</small></div>
