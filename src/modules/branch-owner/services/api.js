@@ -3,11 +3,25 @@
 // Later: VITE_USE_BACKEND=true switches tables that have an `endpoint` to the FastAPI REST API
 //   (JWT in the Authorization header). The server then generates IDs and enforces branch access.
 import { MODULES } from '../data/modules.js';
-import { BRANCH_CODE } from '../config.js';
 
 const USE_BACKEND = import.meta.env.VITE_USE_BACKEND === 'true';
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 const PREFIX = 'erp2:';
+let activeBranchCode = 'PUN';
+
+const branchCodeFrom = (branch) => {
+  const name = String(branch || '').replace(/\s+Main$/i, '').trim();
+  if (!name) return 'PUN';
+  const words = name.split(/\s+/).filter(Boolean);
+  if (words.length > 1) return words.map((word) => word[0]).join('').slice(0, 3).toUpperCase();
+  return name.slice(0, 3).toUpperCase();
+};
+
+const configureBranch = (user = {}) => {
+  activeBranchCode = String(user.branchCode || branchCodeFrom(user.branch || user.branchName)).toUpperCase();
+};
+
+configureBranch({});
 
 const storeName = (moduleId, feature, table) => table.store || `${moduleId}:${feature}`;
 const useServer = (table) => USE_BACKEND && table.endpoint;
@@ -69,7 +83,7 @@ function logActivity(text, module) {
 function nextId(table, rows, rec) {
   const { key, prefix, year, yearFrom } = table.id;
   const y = String((yearFrom && rec[yearFrom] ? rec[yearFrom] : new Date().toISOString()).slice(0, 4));
-  const head = `${prefix}-${BRANCH_CODE}-${year ? `${y}-` : ''}`;
+  const head = `${prefix}-${activeBranchCode}-${year ? `${y}-` : ''}`;
   const maxExisting = rows.reduce((m, r) => {
     const v = String(r[key] || '');
     return v.startsWith(head) ? Math.max(m, parseInt(v.slice(head.length), 10) || 0) : m;
@@ -102,6 +116,7 @@ function peek(moduleId, feature) {
 export const api = {
   peek,
   activity: (n = 6) => activityList().slice(0, n),
+  configureBranch,
 
   async preload() {
     if (!USE_BACKEND) return;
@@ -122,9 +137,17 @@ export const api = {
   async save(moduleId, feature, table, rec) {
     if (table.readOnly || table.derive) throw new Error('This table is read-only.');
     if (useServer(table)) {
-      return rec.id
-        ? call(`${BASE_URL}/${table.endpoint}/${rec.id}`, 'PUT', rec)
-        : call(`${BASE_URL}/${table.endpoint}`, 'POST', rec);
+      const saved = rec.id
+        ? await call(`${BASE_URL}/${table.endpoint}/${rec.id}`, 'PUT', rec)
+        : await call(`${BASE_URL}/${table.endpoint}`, 'POST', rec);
+      const name = storeName(moduleId, feature, table);
+      if (Array.isArray(cache[name])) {
+        cache[name] = rec.id
+          ? cache[name].map((row) => (row.id === saved.id ? saved : row))
+          : [saved, ...cache[name]];
+      }
+      logActivity(`${rec.id ? 'Updated' : 'Added'} ${table.title || feature}: ${saved.studentCode || saved[table.nameKey] || saved.id}`, moduleId);
+      return saved;
     }
     const name = storeName(moduleId, feature, table);
     const rows = store.read(name, table).map((r) => ({ ...r }));
@@ -150,7 +173,13 @@ export const api = {
 
   async remove(moduleId, feature, table, id) {
     if (table.readOnly || table.derive) throw new Error('This table is read-only.');
-    if (useServer(table)) return call(`${BASE_URL}/${table.endpoint}/${id}`, 'DELETE');
+    if (useServer(table)) {
+      await call(`${BASE_URL}/${table.endpoint}/${id}`, 'DELETE');
+      const name = storeName(moduleId, feature, table);
+      if (Array.isArray(cache[name])) cache[name] = cache[name].filter((row) => row.id !== id);
+      logActivity(`Deleted ${table.title || feature}: #${id}`, moduleId);
+      return;
+    }
     const name = storeName(moduleId, feature, table);
     const rows = store.read(name, table);
     const gone = rows.find((r) => r.id === id);

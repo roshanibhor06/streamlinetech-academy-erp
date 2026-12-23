@@ -13,7 +13,6 @@ export const SRC = {
   attendance: ['academic', 'Attendance'],
   assignments: ['academic', 'Assignments'],
   exams: ['academic', 'Examinations'],
-  assessments: ['academic', 'Assessments'],
   projects: ['academic', 'Projects'],
   performance: ['academic', 'Performance Tracking'],
   progress: ['development', 'Progress Monitoring'],

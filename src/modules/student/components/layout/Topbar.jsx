@@ -4,13 +4,40 @@ import NotificationPanel from "./NotificationPanel";
 import { NAV_ITEMS } from "../../config/navigation";
 import { useStudent } from "../../context/StudentContext";
 import { notifications as initialNotifications } from "../../data/communication.mock";
+import {
+  ERP_SYNC_EVENT,
+  getNotificationsForRole,
+} from "../../../utils/erpSyncStore";
 
 export default function Topbar({ onMenuClick }) {
   const { student: currentStudent } = useStudent();
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [showNotif, setShowNotif] = useState(false);
-  const [notifs, setNotifs] = useState(initialNotifications);
+  const [notifs, setNotifs] = useState(() => [
+    ...getNotificationsForRole("Student", { names: [currentStudent?.fullName].filter(Boolean), codes: [currentStudent?.id].filter(Boolean) }).map((item) => ({
+      ...item,
+      icon: item.type === "announcement" ? "bi-megaphone" : "bi-bell",
+    })),
+    ...initialNotifications,
+  ]);
+
+  useEffect(() => {
+    const syncNotifications = () => {
+      const shared = getNotificationsForRole("Student", { names: [currentStudent?.fullName].filter(Boolean), codes: [currentStudent?.id].filter(Boolean) }).map((item) => ({
+        ...item,
+        icon: item.type === "announcement" ? "bi-megaphone" : "bi-bell",
+      }));
+      setNotifs([...shared, ...initialNotifications]);
+    };
+    syncNotifications();
+    window.addEventListener(ERP_SYNC_EVENT, syncNotifications);
+    window.addEventListener("storage", syncNotifications);
+    return () => {
+      window.removeEventListener(ERP_SYNC_EVENT, syncNotifications);
+      window.removeEventListener("storage", syncNotifications);
+    };
+  }, [currentStudent?.fullName, currentStudent?.id]);
 
   const notifRef = useRef(null);
   const searchRef = useRef(null);
