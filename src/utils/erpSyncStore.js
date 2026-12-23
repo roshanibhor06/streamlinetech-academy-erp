@@ -325,13 +325,16 @@ const INITIAL_TRANSFER_REQUESTS = [
     fromBranch: 'Pune',
     toBranch: 'Nashik',
     course: 'Data Science & AI',
-    requestedOn: '2026-12-15',
+    requestedOn: '2026-12-23',
     reason: 'Family relocation to Nashik; requesting batch transfer from Jan cycle.',
     requestedBy: 'Branch Owner (Pune)',
     status: 'Pending',
     reviewedBy: '',
     reviewedOn: '',
     reviewRemark: '',
+    forwardedToSuperAdmin: false,
+    forwardedOn: '',
+    autoForwarded: false,
   },
   {
     reference: 'TRF-NSK-0002',
@@ -347,6 +350,8 @@ const INITIAL_TRANSFER_REQUESTS = [
     reviewedBy: 'Super Admin',
     reviewedOn: '2026-12-12',
     reviewRemark: 'Approved. Seat confirmed in Pune FSP-2026-B.',
+    forwardedToSuperAdmin: true,
+    forwardedOn: '2026-12-10',
   },
 ];
 
@@ -551,13 +556,24 @@ export function loadErpSyncState() {
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return defaults;
+    const transferRequests = (Array.isArray(parsed.transferRequests) ? parsed.transferRequests : defaults.transferRequests).map((request) =>
+      request.reference === 'TRF-PUN-0001' && request.requestedOn !== '2026-12-23'
+        ? {
+            ...request,
+            requestedOn: '2026-12-23',
+            forwardedToSuperAdmin: false,
+            forwardedOn: '',
+            autoForwarded: false,
+          }
+        : request,
+    );
     return {
       notifications: Array.isArray(parsed.notifications) ? parsed.notifications : defaults.notifications,
       announcements: Array.isArray(parsed.announcements) ? parsed.announcements : defaults.announcements,
       studentQueries: Array.isArray(parsed.studentQueries) ? parsed.studentQueries : defaults.studentQueries,
       caRequests: Array.isArray(parsed.caRequests) ? parsed.caRequests : defaults.caRequests,
       auditReports: Array.isArray(parsed.auditReports) ? parsed.auditReports : defaults.auditReports,
-      transferRequests: Array.isArray(parsed.transferRequests) ? parsed.transferRequests : defaults.transferRequests,
+      transferRequests,
       courseRequests: Array.isArray(parsed.courseRequests) ? parsed.courseRequests : defaults.courseRequests,
       industries: Array.isArray(parsed.industries) ? parsed.industries : defaults.industries,
       diaryEntries: Array.isArray(parsed.diaryEntries) ? parsed.diaryEntries : defaults.diaryEntries,
@@ -961,23 +977,14 @@ export function submitTransferRequest(payload) {
     reviewedBy: '',
     reviewedOn: '',
     reviewRemark: '',
+    forwardedToSuperAdmin: false,
+    forwardedOn: '',
+    autoForwarded: false,
   };
   updateErpSyncState((s) => ({
     ...s,
     transferRequests: [item, ...s.transferRequests],
-    notifications: [
-      {
-        id: `ntf-${Date.now()}`,
-        roles: ['Super Admin'],
-        branch: item.fromBranch,
-        type: 'transfer',
-        title: 'Student Transfer Request',
-        message: `${item.studentName} (${item.fromBranch} → ${item.toBranch}) awaits Admin review.`,
-        time: 'Just now',
-        read: false,
-      },
-      ...s.notifications,
-    ],
+    notifications: s.notifications,
   }));
   return item;
 }
@@ -1084,6 +1091,83 @@ export function decideCourseRequest(id, { status, reviewRemark = '', reviewedBy 
         ]
       : s.notifications;
     return { ...s, courseRequests, notifications };
+  });
+}
+
+export function forwardTransferRequestToSuperAdmin(reference) {
+  updateErpSyncState((s) => {
+    const target = s.transferRequests.find((request) => request.reference === reference);
+    if (!target) return s;
+    const transferRequests = s.transferRequests.map((request) =>
+      request.reference === reference
+        ? {
+            ...request,
+            forwardedToSuperAdmin: true,
+            forwardedOn: new Date().toISOString().slice(0, 10),
+            autoForwarded: false,
+          }
+        : request,
+    );
+    return {
+      ...s,
+      transferRequests,
+      notifications: [
+        {
+          id: `ntf-${Date.now()}`,
+          roles: ['Super Admin'],
+          branch: target.fromBranch || 'All Branches',
+          type: 'transfer',
+          title: 'Student Transfer Request',
+          message: `${target.studentName} transfer request was forwarded by ${target.requestedBy || 'Branch Owner'}.`,
+          time: 'Just now',
+          read: false,
+        },
+        ...s.notifications,
+      ],
+    };
+  });
+}
+
+export function syncAutoForwardTransferRequests() {
+  const now = new Date();
+  updateErpSyncState((s) => {
+    let changed = false;
+    const forwardedReferences = [];
+    const previous = new Map((s.transferRequests || []).map((request) => [request.reference, request]));
+    const transferRequests = s.transferRequests.map((request) => {
+      if (request.forwardedToSuperAdmin || !request.requestedOn) return request;
+      const requested = new Date(`${request.requestedOn}T00:00:00`);
+      if (Number.isNaN(requested.getTime()) || now - requested < 3 * 24 * 60 * 60 * 1000) return request;
+      changed = true;
+      forwardedReferences.push(request.reference);
+      return {
+        ...request,
+        forwardedToSuperAdmin: true,
+        forwardedOn: now.toISOString().slice(0, 10),
+        autoForwarded: true,
+      };
+    });
+    if (!changed) return s;
+    const autoRequests = transferRequests.filter((request) =>
+      forwardedReferences.includes(request.reference)
+      && previous.get(request.reference)
+      && !previous.get(request.reference).forwardedToSuperAdmin,
+    );
+    const notifications = autoRequests.map((request) => ({
+      id: `ntf-${Date.now()}-${request.reference}`,
+      roles: ['Super Admin'],
+      branch: request.fromBranch || 'All Branches',
+      type: 'transfer',
+      title: 'Transfer Request Auto-Forwarded',
+      message: `${request.studentName}'s transfer request was automatically forwarded after 3 days.`,
+      time: 'Just now',
+      read: false,
+    }));
+    return {
+      ...s,
+      transferRequests,
+      notifications: [...notifications, ...s.notifications],
+    };
   });
 }
 

@@ -80,7 +80,9 @@ export default function ApprovalsPage({ branchId }) {
     branches.find((b) => b.name.toLowerCase() === String(name || '').toLowerCase())?.id ?? null;
 
   const combinedItems = useMemo(() => {
-    const transferMapped = (syncState.transferRequests || []).map((t) => ({
+    const transferMapped = (syncState.transferRequests || [])
+      .filter((t) => t.forwardedToSuperAdmin)
+      .map((t) => ({
       id: `TRF:${t.reference}`,
       _syncKind: 'transfer',
       _syncRef: t.reference,

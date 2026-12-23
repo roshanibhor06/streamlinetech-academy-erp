@@ -17,12 +17,12 @@ export const COURSES = mk(
 export const BATCHES = mk(
   ['batchCode', 'name', 'course', 'trainer', 'startDate', 'endDate', 'startTime', 'endTime', 'capacity', 'status'],
   [
-    ['BAT-PUN-0001', 'FSD-A', 'Full Stack Development', 'Rohan Deshmukh', '2026-08-03', '2027-01-29', '09:00', '11:00', 30, 'Running'],
-    ['BAT-PUN-0002', 'DS-A', 'Data Science & AI', 'Meera Kulkarni', '2026-07-06', '2027-01-22', '11:30', '13:30', 25, 'Running'],
+    ['BAT-PUN-0001', 'FSD-A', 'Full Stack Development', 'Rohan Deshmukh', '2026-08-03', '2027-01-29', '09:00', '11:00', 30, 'Active'],
+    ['BAT-PUN-0002', 'DS-A', 'Data Science & AI', 'Meera Kulkarni', '2026-07-06', '2027-01-22', '11:30', '13:30', 25, 'Active'],
     ['BAT-PUN-0003', 'DM-A', 'Digital Marketing', 'Sanjay Joshi', '2026-09-14', '2026-12-04', '14:00', '16:00', 20, 'Completed'],
-    ['BAT-PUN-0004', 'UX-A', 'UI/UX Design', 'Neha Patil', '2026-10-05', '2027-01-22', '16:00', '18:00', 20, 'Running'],
-    ['BAT-PUN-0005', 'FSD-B', 'Full Stack Development', 'Rohan Deshmukh', '2027-01-11', '2027-06-25', '09:00', '11:00', 30, 'Upcoming'],
-    ['BAT-PUN-0006', 'DO-A', 'Cloud & DevOps', 'Vikram Shinde', '2027-01-18', '2027-06-04', '11:30', '13:30', 25, 'Upcoming']
+    ['BAT-PUN-0004', 'UX-A', 'UI/UX Design', 'Neha Patil', '2026-10-05', '2027-01-22', '16:00', '18:00', 20, 'Active'],
+    ['BAT-PUN-0005', 'FSD-B', 'Full Stack Development', 'Rohan Deshmukh', '2027-01-11', '2027-06-25', '09:00', '11:00', 30, 'Inactive'],
+    ['BAT-PUN-0006', 'DO-A', 'Cloud & DevOps', 'Vikram Shinde', '2027-01-18', '2027-06-04', '11:30', '13:30', 25, 'Inactive']
   ]
 );
 
