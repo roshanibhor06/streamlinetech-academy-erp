@@ -75,6 +75,8 @@ export default function InterviewWorkspace({
           passed: result.covered,
           total: result.total,
           pointsEarned: firstAcceptance ? challenge.points : 0,
+          answerText: answer.trim(),
+          identifiedSoftSkills: result.identifiedSoftSkills || [],
           timestamp: new Date().toISOString(),
         };
 
@@ -344,6 +346,17 @@ export default function InterviewWorkspace({
                 <div className="alert alert-info small mb-3">
                   {lastReview.aiSummary}
                 </div>
+
+                {lastReview.identifiedSoftSkills?.length > 0 && (
+                  <div className="mb-3 p-2 rounded bg-light border d-flex flex-wrap align-items-center gap-2">
+                    <span className="small fw-semibold text-muted">
+                      Soft skills identified from your answer:
+                    </span>
+                    {lastReview.identifiedSoftSkills.map((sk) => (
+                      <StatusBadge key={sk} status={sk} variant="primary" />
+                    ))}
+                  </div>
+                )}
 
                 <div className="d-flex flex-column gap-2">
                   {(lastReview.results || []).map((r) => (

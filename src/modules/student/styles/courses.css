@@ -1,36 +1,34 @@
-/* ---------- Compact Batch Switcher Tabs ---------- */
+/* ---------- Clean Batch Switcher Tabs ---------- */
 .student-module .batch-tabs-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
 }
 
 .student-module .batch-tabs-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.55rem;
+  gap: 0.5rem;
 }
 
 .student-module .batch-tab-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.5rem 0.95rem;
-  border-radius: 999px;
+  gap: 0.45rem;
+  padding: 0.42rem 0.85rem;
+  border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--white);
   color: var(--navy);
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 600;
-  box-shadow: var(--shadow-sm);
   transition:
     background-color 0.16s ease,
     border-color 0.16s ease,
-    color 0.16s ease,
-    box-shadow 0.16s ease;
+    color 0.16s ease;
 }
 
 .student-module .batch-tab-btn:hover {
@@ -42,24 +40,10 @@
   background: var(--navy);
   border-color: var(--navy);
   color: var(--white);
-  box-shadow: 0 4px 12px rgba(20, 43, 74, 0.2);
-}
-
-.student-module .batch-tab-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--success);
-  flex-shrink: 0;
-}
-
-.student-module .batch-tab-btn.active .batch-tab-dot {
-  background: var(--ice);
 }
 
 .student-module .batch-tab-code {
   font-weight: 700;
-  letter-spacing: 0.03em;
 }
 
 .student-module .batch-tab-sep {
@@ -68,180 +52,22 @@
 
 .student-module .batch-tab-name {
   font-weight: 500;
-  opacity: 0.88;
+  opacity: 0.9;
 }
 
-/* ---------- Bold Batch & Course Hero ---------- */
-.student-module .batch-hero {
-  position: relative;
-  overflow: hidden;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #142b4a 0%, #1c3d6b 60%, #244f8a 100%);
-  color: var(--white);
-  padding: 1.5rem 1.75rem;
-  margin-bottom: 1.35rem;
-  box-shadow: 0 10px 28px rgba(20, 43, 74, 0.16);
+/* ---------- Clean Flat Batch Summary Card ---------- */
+.student-module .batch-summary-card {
+  border-left: 4px solid var(--primary);
 }
 
-.student-module .batch-hero::after {
-  content: "";
-  position: absolute;
-  top: -60px;
-  right: -60px;
-  width: 240px;
-  height: 240px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(142, 197, 245, 0.18) 0%, transparent 70%);
-  pointer-events: none;
-}
-
-.student-module .batch-hero-grid {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: stretch;
-  justify-content: space-between;
-  gap: 1.5rem;
-}
-
-.student-module .batch-hero-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 1.15rem;
-}
-
-.student-module .batch-hero-badges {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
-}
-
-.student-module .hero-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 0.22rem 0.65rem;
-  border-radius: 999px;
-  background: rgba(142, 197, 245, 0.18);
-  color: var(--ice);
-}
-
-.student-module .hero-pill.status {
-  background: rgba(46, 158, 107, 0.24);
-  color: #a7f3d0;
-}
-
-.student-module .batch-hero-title {
-  margin: 0 0 0.25rem;
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--white);
-  line-height: 1.25;
-}
-
-.student-module .batch-hero-sub {
-  font-size: 0.86rem;
-  color: rgba(255, 255, 255, 0.78);
-}
-
-.student-module .hero-kpi-row {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.75rem;
-}
-
-.student-module .hero-kpi {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 10px;
-  padding: 0.65rem 0.8rem;
-}
-
-.student-module .hero-kpi-lbl {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--ice);
-  margin-bottom: 0.2rem;
-}
-
-.student-module .hero-kpi-val {
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: var(--white);
-  line-height: 1.3;
-}
-
-.student-module .hero-progress-panel {
-  flex-shrink: 0;
-  min-width: 210px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 14px;
-  padding: 1.1rem 1.25rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: 0.55rem;
-}
-
-.student-module .hero-progress-panel .ring-value {
-  color: var(--white);
-}
-
-.student-module .hero-progress-panel .ring-label {
-  color: var(--ice);
-}
-
-.student-module .hero-progress-meta {
-  font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.8);
-  line-height: 1.35;
-}
-
-.student-module .hero-progress-meta strong {
-  color: var(--white);
-}
-
-@media (max-width: 1199.98px) {
-  .student-module .hero-kpi-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 991.98px) {
-  .student-module .batch-hero-grid {
-    flex-direction: column;
-  }
-  .student-module .hero-progress-panel {
-    width: 100%;
-    flex-direction: row;
-    justify-content: flex-start;
-    text-align: left;
-    gap: 1.1rem;
-  }
+.student-module .batch-summary-progress {
+  min-width: 220px;
 }
 
 @media (max-width: 575.98px) {
-  .student-module .batch-hero {
-    padding: 1.15rem;
-  }
-  .student-module .hero-kpi-row {
-    grid-template-columns: 1fr;
+  .student-module .batch-summary-progress {
+    width: 100%;
+    min-width: 0;
   }
   .student-module .batch-tab-name,
   .student-module .batch-tab-sep {

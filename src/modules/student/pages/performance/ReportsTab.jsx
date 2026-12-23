@@ -20,7 +20,6 @@ export default function ReportsTab({
   academic,
   tech,
   soft,
-  passport,
   notify,
 }) {
   const [show, setShow] = useState(false);
@@ -105,14 +104,6 @@ export default function ReportsTab({
             `<tr><td>${escapeHtml(s.name)}</td><td>${s.level}%</td><td>${skillLevel(s.level)}</td></tr>`,
         )
         .join("");
-    const verifiedRows = passport
-      .filter((p) => p.date)
-      .map(
-        (p) =>
-          `<tr><td>${escapeHtml(p.skill)}</td><td>${escapeHtml(p.level)}</td><td>${escapeHtml(p.verifiedBy)}</td></tr>`,
-      )
-      .join("");
-
     printReport(
       report.title,
       `<p><strong>${escapeHtml(student.fullName)}</strong> · ${escapeHtml(student.id)} · ${escapeHtml(student.course)}</p>
@@ -122,9 +113,7 @@ export default function ReportsTab({
        <h3>Technical skills</h3>
        <table><tr><th>Skill</th><th>Level</th><th>Rating</th></tr>${skillRows(tech)}</table>
        <h3>Soft skills</h3>
-       <table><tr><th>Skill</th><th>Level</th><th>Rating</th></tr>${skillRows(soft)}</table>
-       <h3>Verified skills</h3>
-       <table><tr><th>Skill</th><th>Level</th><th>Verified by</th></tr>${verifiedRows}</table>`,
+       <table><tr><th>Skill</th><th>Level</th><th>Rating</th></tr>${skillRows(soft)}</table>`,
     );
   };
 

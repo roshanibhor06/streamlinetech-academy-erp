@@ -32,6 +32,7 @@ const STATUS_VARIANT = {
 export default function CodingChallengeArena({
   section = "coding",
   heading = "Coding challenges",
+  initialRound = null,
   challenges,
   submissions,
   studentId,
@@ -41,7 +42,7 @@ export default function CodingChallengeArena({
   const [showProgress, setShowProgress] = useState(false);
   const [activeChallengeId, setActiveChallengeId] = useState(null);
   const [languageFilter, setLanguageFilter] = useState("");
-  const [interviewRound, setInterviewRound] = useState(null);
+  const [interviewRound, setInterviewRound] = useState(initialRound);
 
   const isAptitude = section === "aptitude";
   const isInterview = section === "interview";

@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState } from "react";
 import Tabs from "../components/common/Tabs";
 import StatusBadge from "../components/common/StatusBadge";
 import ProgressBar from "../components/common/ProgressBar";
-import ProgressRing from "../components/charts/ProgressRing";
 import EmptyState from "../components/common/EmptyState";
 import FormModal from "../components/common/FormModal";
 
@@ -18,11 +17,10 @@ import { formatDate, initialsOf } from "../utils/formatters";
 import { downloadCSV } from "../utils/downloads";
 
 const TABS = [
-  { id: "overview", label: "Course overview", icon: "bi-journal-bookmark" },
-  { id: "batch", label: "Batch details", icon: "bi-people" },
-  { id: "modules", label: "Course modules", icon: "bi-list-check" },
+  { id: "overview", label: "Overview & Batch", icon: "bi-journal-bookmark" },
+  { id: "modules", label: "Modules", icon: "bi-list-check" },
   { id: "timetable", label: "Timetable", icon: "bi-calendar-week" },
-  { id: "trainers", label: "Trainer details", icon: "bi-person-badge" },
+  { id: "trainers", label: "Trainers", icon: "bi-person-badge" },
 ];
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
@@ -66,16 +64,14 @@ function Stars({ value }) {
   );
 }
 
-/* ---------------- Compact Batch Switcher + Bold Hero ---------------- */
-function BatchHeroSection({
+/* ---------------- Clean Batch Switcher & Summary Strip ---------------- */
+function BatchSummaryHeader({
   batches,
   courses,
   batch,
   course,
   doneModules,
   totalModules,
-  sessionsCount,
-  trainersCount,
   trainerName,
   activeCode,
   onSelect,
@@ -101,7 +97,6 @@ function BatchHeroSection({
                 onClick={() => onSelect(b.code)}
                 className={`batch-tab-btn ${isActive ? "active" : ""}`}
               >
-                <span className="batch-tab-dot" />
                 <span className="batch-tab-code">{b.code}</span>
                 <span className="batch-tab-sep">·</span>
                 <span className="batch-tab-name">
@@ -113,88 +108,42 @@ function BatchHeroSection({
         </div>
 
         <span className="small text-muted">
-          {batches.length} active {batches.length === 1 ? "batch" : "batches"}
+          {batches.length} {batches.length === 1 ? "batch" : "batches"}
         </span>
       </div>
 
-      <div className="batch-hero">
-        <div className="batch-hero-grid">
-          <div className="batch-hero-main">
+      <div className="card batch-summary-card mb-3">
+        <div className="card-body">
+          <div className="d-flex flex-wrap justify-content-between align-items-start gap-3">
             <div>
-              <div className="batch-hero-badges">
-                <span className="hero-pill">
-                  <i className="bi bi-layers" />
-                  {batch.code}
-                </span>
-                {course && <span className="hero-pill">{course.code}</span>}
-                <span className="hero-pill status">
-                  <i className="bi bi-check-circle-fill" />
-                  {batch.status}
-                </span>
+              <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <span className="course-code">{batch.code}</span>
+                {course && <span className="small text-muted">· {course.code}</span>}
+                <StatusBadge status={batch.status} variant="success" />
               </div>
-
-              <h2 className="batch-hero-title">
+              <h2 className="h5 mb-1" style={{ color: "var(--navy)" }}>
                 {course?.name || batch.programme}
               </h2>
-              <div className="batch-hero-sub">
-                {batch.name} · Coordinator: {batch.coordinator}
-                {course ? ` · Lead: ${trainerName(course.trainerId)}` : ""}
+              <div className="small text-muted">
+                {batch.timing} · {batch.mode} · {batch.room} · Lead:{" "}
+                {course ? trainerName(course.trainerId) : batch.coordinator}
               </div>
             </div>
 
-            <div className="hero-kpi-row">
-              <div className="hero-kpi">
-                <div className="hero-kpi-lbl">
-                  <i className="bi bi-list-check" />
-                  Modules
-                </div>
-                <div className="hero-kpi-val">
-                  {doneModules}/{totalModules} Completed
-                </div>
+            <div className="batch-summary-progress">
+              <div className="d-flex justify-content-between small mb-1 gap-3">
+                <span className="fw-semibold" style={{ color: "var(--navy)" }}>
+                  {doneModules}/{totalModules} modules
+                </span>
+                <span className="text-muted">
+                  {daysLeft} days left
+                </span>
               </div>
-
-              <div className="hero-kpi">
-                <div className="hero-kpi-lbl">
-                  <i className="bi bi-clock" />
-                  Schedule
-                </div>
-                <div className="hero-kpi-val">{batch.timing}</div>
-              </div>
-
-              <div className="hero-kpi">
-                <div className="hero-kpi-lbl">
-                  <i className="bi bi-geo-alt" />
-                  Mode &amp; Lab
-                </div>
-                <div className="hero-kpi-val">
-                  {batch.mode.split(" ")[0]} · {batch.room.split(",")[0]}
-                </div>
-              </div>
-
-              <div className="hero-kpi">
-                <div className="hero-kpi-lbl">
-                  <i className="bi bi-calendar-week" />
-                  Weekly Load
-                </div>
-                <div className="hero-kpi-val">
-                  {sessionsCount} Sessions · {trainersCount} Trainers
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="hero-progress-panel">
-            <ProgressRing
-              value={progress}
-              size={88}
-              stroke={8}
-              color="#8ec5f5"
-              trackColor="rgba(255, 255, 255, 0.16)"
-              label="Course"
-            />
-            <div className="hero-progress-meta">
-              <strong>{daysLeft} days left</strong>
-              <div>Ends {formatDate(batch.endDate)}</div>
+              <ProgressBar
+                value={progress}
+                color={progressColor(progress)}
+                height={8}
+              />
             </div>
           </div>
         </div>
@@ -203,198 +152,67 @@ function BatchHeroSection({
   );
 }
 
-/* ---------------- Tab 1: Single Course Overview ---------------- */
-function CourseOverviewTab({
+/* ---------------- Tab 1: Overview & Batch Details ---------------- */
+function OverviewAndBatchTab({
   course,
   batch,
   units,
   trainerName,
   onOpenModules,
 }) {
-  if (!course) {
-    return (
-      <div className="card">
-        <EmptyState
-          icon="bi-journal-bookmark"
-          title="No course linked"
-          text="No course is mapped to this batch yet."
-        />
-      </div>
-    );
-  }
-
   const doneCount = units.filter((u) => u.status === "Completed").length;
 
   return (
-    <div className="row g-3">
-      <div className="col-lg-7">
-        <div className="card course-hero h-100">
-          <div className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <div>
-              <span className="course-code d-block">{course.code}</span>
-              <span>{course.name}</span>
-            </div>
-            <StatusBadge status={course.status} />
-          </div>
-          <div className="card-body d-flex flex-column gap-3">
-            {course.description && (
-              <p className="text-muted mb-0">{course.description}</p>
-            )}
-
-            <div className="info-grid">
-              <Info label="Batch" value={batch.code} />
-              <Info label="Lead trainer" value={trainerName(course.trainerId)} />
-              <Info label="Duration" value={course.duration} />
-              <Info label="Mode" value={batch.mode} />
-              <Info label="Start date" value={formatDate(course.startDate)} />
-              <Info label="End date" value={formatDate(course.endDate)} />
-            </div>
-
-            <div className="mt-auto pt-2">
-              <ProgressBar
-                label="Overall course progress"
-                value={course.progress}
-                color={progressColor(course.progress)}
-              />
-            </div>
-          </div>
+    <div className="card">
+      <div className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>{batch.name} · Course &amp; Batch Details</span>
+        <div className="d-flex align-items-center gap-2">
+          <span className="small text-muted">
+            {doneCount}/{units.length} modules done
+          </span>
+          <button
+            type="button"
+            className="btn btn-outline-primary btn-sm"
+            onClick={onOpenModules}
+          >
+            View modules
+          </button>
         </div>
       </div>
+      <div className="card-body d-flex flex-column gap-3">
+        {course?.description && (
+          <p className="text-muted mb-0">{course.description}</p>
+        )}
 
-      <div className="col-lg-5">
-        <div className="card h-100">
-          <div className="card-header d-flex justify-content-between align-items-center gap-2">
-            <span>
-              Modules ({doneCount}/{units.length})
-            </span>
-            <button
-              type="button"
-              className="btn btn-outline-primary btn-sm"
-              onClick={onOpenModules}
-            >
-              View syllabus
-            </button>
-          </div>
-          <div className="card-body">
-            {units.length === 0 ? (
-              <EmptyState
-                icon="bi-list-check"
-                title="No modules published"
-                text="Modules for this course will appear here."
-              />
-            ) : (
-              <div className="module-mini-list">
-                {units.map((u, idx) => (
-                  <div className="module-mini-row" key={u.id}>
-                    <div>
-                      <div
-                        className="fw-semibold small"
-                        style={{ color: "var(--navy)" }}
-                      >
-                        {u.title}
-                      </div>
-                      <div className="small text-muted">
-                        {u.topics.length} topics
-                        {u.duration ? ` · ${u.duration}` : ""}
-                        {u.trainerId ? ` · ${trainerName(u.trainerId)}` : ""}
-                      </div>
-                    </div>
-                    <StatusBadge
-                      status={u.status}
-                      variant={
-                        u.status === "Completed"
-                          ? "success"
-                          : u.status === "In Progress"
-                            ? "primary"
-                            : "neutral"
-                      }
-                    />
-                    <span className="visually-hidden">Module {idx + 1}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+        <div className="info-grid">
+          <Info
+            label="Course"
+            value={course ? `${course.name} (${course.code})` : batch.programme}
+          />
+          <Info label="Batch code" value={batch.code} />
+          <Info
+            label="Lead trainer"
+            value={course ? trainerName(course.trainerId) : "-"}
+          />
+          <Info label="Coordinator" value={batch.coordinator} />
+          <Info label="Coordinator email" value={batch.coordinatorEmail} />
+          <Info label="Schedule" value={batch.timing} />
+          <Info label="Mode" value={batch.mode} />
+          <Info label="Classroom" value={batch.room} />
+          <Info label="Duration" value={course?.duration || "-"} />
+          <Info
+            label="Dates"
+            value={`${formatDate(batch.startDate)} – ${formatDate(batch.endDate)}`}
+          />
+          <Info label="Batch strength" value={`${batch.strength} students`} />
+          <Info label="Status" value={course?.status || batch.status} />
         </div>
       </div>
     </div>
   );
 }
 
-/* ---------------- Tab 2: Batch details ---------------- */
-function BatchTab({ batch, course }) {
-  const [now] = useState(() => Date.now());
-  const start = new Date(batch.startDate).getTime();
-  const end = new Date(batch.endDate).getTime();
-  const percent = Math.max(
-    0,
-    Math.min(100, Math.round(((now - start) / (end - start)) * 100)),
-  );
-  const daysLeft = Math.max(0, Math.ceil((end - now) / 86400000));
-
-  return (
-    <div className="row g-3">
-      <div className="col-lg-8">
-        <div className="card h-100">
-          <div className="card-header">{batch.name}</div>
-          <div className="card-body">
-            <div className="info-grid">
-              <Info label="Batch code" value={batch.code} />
-              <Info
-                label="Course"
-                value={course ? `${course.name} (${course.code})` : batch.programme}
-              />
-              <Info label="Mode" value={batch.mode} />
-              <Info label="Start date" value={formatDate(batch.startDate)} />
-              <Info label="End date" value={formatDate(batch.endDate)} />
-              <Info label="Timing" value={batch.timing} />
-              <Info label="Classroom" value={batch.room} />
-              <Info
-                label="Batch strength"
-                value={`${batch.strength} students`}
-              />
-              <Info label="Batch coordinator" value={batch.coordinator} />
-              <Info label="Coordinator email" value={batch.coordinatorEmail} />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="col-lg-4">
-        <div className="card h-100">
-          <div className="card-header">Batch progress</div>
-          <div className="card-body text-center">
-            <ProgressRing
-              value={percent}
-              size={140}
-              stroke={13}
-              label="of batch"
-            />
-            <div className="mt-3 fw-semibold" style={{ color: "var(--navy)" }}>
-              {daysLeft} days remaining
-            </div>
-            <div className="small text-muted">
-              {batch.status} batch · {batch.strength} students
-            </div>
-
-            <div className="batch-timeline-bar">
-              <div>
-                <span>Started</span>
-                <strong>{formatDate(batch.startDate)}</strong>
-              </div>
-              <div className="text-end">
-                <span>Ends</span>
-                <strong>{formatDate(batch.endDate)}</strong>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ---------------- Tab 3: Course modules ---------------- */
+/* ---------------- Tab 2: Course Modules ---------------- */
 function ModulesTab({ course, units, trainerName }) {
   const [open, setOpen] = useState(() => {
     const firstActive = units.find((u) => u.status !== "Completed");
@@ -409,9 +227,7 @@ function ModulesTab({ course, units, trainerName }) {
   return (
     <div className="card">
       <div className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <span>
-          Course modules{course ? ` · ${course.name}` : ""}
-        </span>
+        <span>Course modules{course ? ` · ${course.name}` : ""}</span>
         {course && <span className="course-code">{course.code}</span>}
       </div>
       <div className="card-body">
@@ -423,7 +239,7 @@ function ModulesTab({ course, units, trainerName }) {
           />
         ) : (
           <>
-            <div className="mb-4">
+            <div className="mb-3">
               <ProgressBar
                 label={`${doneCount} of ${units.length} modules completed`}
                 value={percent}
@@ -484,7 +300,7 @@ function ModulesTab({ course, units, trainerName }) {
   );
 }
 
-/* ---------------- Tab 4: Timetable ---------------- */
+/* ---------------- Tab 3: Timetable ---------------- */
 function TimetableTab({ batchCode, timetable, trainers, trainerName }) {
   const [trainerId, setTrainerId] = useState("");
   const [todayName] = useState(() =>
@@ -588,7 +404,7 @@ function TimetableTab({ batchCode, timetable, trainers, trainerName }) {
   );
 }
 
-/* ---------------- Tab 5: Trainer details ---------------- */
+/* ---------------- Tab 4: Trainers ---------------- */
 function TrainersTab({ trainers, units, timetable }) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(null);
@@ -607,68 +423,69 @@ function TrainersTab({ trainers, units, timetable }) {
   const sessionsOf = (id) => timetable.filter((s) => s.trainerId === id).length;
 
   return (
-    <>
-      <div className="dt-toolbar">
-        <div className="dt-search">
+    <div className="card">
+      <div className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>Batch trainers ({list.length})</span>
+        <div className="dt-search" style={{ maxWidth: 260 }}>
           <i className="bi bi-search" />
           <input
-            className="form-control"
-            placeholder="Search by name or expertise..."
+            className="form-control form-control-sm"
+            placeholder="Search name or expertise..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
       </div>
 
-      {list.length === 0 ? (
-        <div className="card">
+      <div className="card-body">
+        {list.length === 0 ? (
           <EmptyState
             title="No trainers found"
             text="Try a different search."
           />
-        </div>
-      ) : (
-        <div className="row g-3">
-          {list.map((t) => (
-            <div className="col-md-6 col-xl-3" key={t.id}>
-              <div className="card trainer-card">
-                <div className="card-body">
-                  <div className="d-flex gap-3 align-items-center mb-3">
-                    <div className="trainer-avatar">{initialsOf(t.name)}</div>
-                    <div>
-                      <div
-                        className="fw-semibold"
-                        style={{ color: "var(--navy)" }}
-                      >
-                        {t.name}
+        ) : (
+          <div className="row g-3">
+            {list.map((t) => (
+              <div className="col-md-6 col-xl-4" key={t.id}>
+                <div className="card trainer-card">
+                  <div className="card-body">
+                    <div className="d-flex gap-3 align-items-center mb-2">
+                      <div className="trainer-avatar">{initialsOf(t.name)}</div>
+                      <div>
+                        <div
+                          className="fw-semibold"
+                          style={{ color: "var(--navy)" }}
+                        >
+                          {t.name}
+                        </div>
+                        <div className="small text-muted">{t.designation}</div>
                       </div>
-                      <div className="small text-muted">{t.designation}</div>
                     </div>
+                    <Stars value={t.rating} />
+                    <div className="small text-muted my-2">
+                      Experience: {t.experience}
+                    </div>
+                    <div className="mb-3">
+                      {t.expertise.split(",").map((e) => (
+                        <span className="chip" key={e}>
+                          {e.trim()}
+                        </span>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-outline-primary btn-sm w-100"
+                      onClick={() => setSelected(t)}
+                    >
+                      View profile
+                    </button>
                   </div>
-                  <Stars value={t.rating} />
-                  <div className="small text-muted my-2">
-                    Experience: {t.experience}
-                  </div>
-                  <div className="mb-3">
-                    {t.expertise.split(",").map((e) => (
-                      <span className="chip" key={e}>
-                        {e.trim()}
-                      </span>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-outline-primary btn-sm w-100"
-                    onClick={() => setSelected(t)}
-                  >
-                    View profile
-                  </button>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </div>
 
       <FormModal
         show={!!selected}
@@ -723,7 +540,7 @@ function TrainersTab({ trainers, units, timetable }) {
           </>
         )}
       </FormModal>
-    </>
+    </div>
   );
 }
 
@@ -777,15 +594,13 @@ export default function CourseManagement() {
 
   if (batches.length === 0) {
     return (
-      <>
-        <div className="card">
-          <EmptyState
-            icon="bi-people"
-            title="No batch enrollment"
-            text="You are not enrolled in any batch yet. Contact the admissions office."
-          />
-        </div>
-      </>
+      <div className="card">
+        <EmptyState
+          icon="bi-people"
+          title="No batch enrollment"
+          text="You are not enrolled in any batch yet. Contact the admissions office."
+        />
+      </div>
     );
   }
 
@@ -822,15 +637,13 @@ export default function CourseManagement() {
 
   return (
     <>
-      <BatchHeroSection
+      <BatchSummaryHeader
         batches={batches}
         courses={allCourses}
         batch={batch}
         course={course}
         doneModules={doneModules}
         totalModules={units.length}
-        sessionsCount={timetable.length}
-        trainersCount={trainers.length}
         trainerName={trainerName}
         activeCode={activeCode}
         onSelect={setBatchCode}
@@ -840,7 +653,7 @@ export default function CourseManagement() {
 
       <div key={activeCode}>
         {tab === "overview" && (
-          <CourseOverviewTab
+          <OverviewAndBatchTab
             course={course}
             batch={batch}
             units={units}
@@ -848,7 +661,6 @@ export default function CourseManagement() {
             onOpenModules={() => setTab("modules")}
           />
         )}
-        {tab === "batch" && <BatchTab batch={batch} course={course} />}
         {tab === "modules" && (
           <ModulesTab
             key={course?.id || activeCode}

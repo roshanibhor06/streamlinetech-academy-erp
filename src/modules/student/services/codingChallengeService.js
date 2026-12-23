@@ -15,6 +15,15 @@ import {
   enrolledCourses,
   enrolledBatches,
 } from "../data/courses.mock";
+import {
+  projects as seedProjects,
+  teamMembers as seedTeamMembers,
+  projectTasks as seedProjectTasks,
+  commits as seedCommits,
+  pullRequests as seedPullRequests,
+  projectDocuments as seedProjectDocuments,
+} from "../data/projects.mock";
+import { computeContributions, roleOf } from "../utils/projectHelpers";
 import { currentStudent } from "../data/student.mock";
 import { emitErpSync } from "../../../utils/erpSyncStore";
 
@@ -40,6 +49,71 @@ const CODE_RUNNER_URL = (import.meta.env.VITE_CODE_RUNNER_URL || "").trim();
 const AI_ASSISTANT_URL = (import.meta.env.VITE_AI_ASSISTANT_URL || "").trim();
 
 const STORAGE_PREFIX = "skillbridge.student.codingArena";
+export const PROJECT_SYNC_STORAGE_PREFIX = "skillbridge.student.projects";
+
+export function getSavedProjectSnapshot(studentId = currentStudent.id) {
+  const saved = readStorage(`${PROJECT_SYNC_STORAGE_PREFIX}.${studentId}`, null);
+  return {
+    projects: saved?.projects || seedProjects,
+    members: saved?.members || seedTeamMembers,
+    tasks: saved?.tasks || seedProjectTasks,
+    commits: saved?.commits || seedCommits,
+    pullRequests: saved?.pullRequests || seedPullRequests,
+    docs: saved?.docs || seedProjectDocuments,
+  };
+}
+
+export function saveProjectSnapshot(studentId = currentStudent.id, snapshot) {
+  writeStorage(`${PROJECT_SYNC_STORAGE_PREFIX}.${studentId}`, snapshot);
+  emitErpSync();
+}
+
+const SOFT_SKILL_KEYWORDS = [
+  {
+    name: "Communication",
+    topics: ["HR Introduction", "Career & Motivation", "HR Readiness"],
+    terms: ["explain", "communicat", "present", "summar", "discuss", "update", "clear", "role", "pitch", "goal"],
+  },
+  {
+    name: "Teamwork",
+    topics: ["Teamwork & Conflict", "HR Introduction"],
+    terms: ["team", "collaborat", "peer", "lead", "together", "review", "sprint", "help", "partner", "coord"],
+  },
+  {
+    name: "Problem Solving",
+    topics: ["Teamwork & Conflict", "HR Readiness"],
+    terms: ["debug", "isolat", "reproduc", "root cause", "priorit", "break", "triage", "solv", "fix", "test"],
+  },
+  {
+    name: "Adaptability & Resilience",
+    topics: ["Self-Awareness", "Resilience & Growth", "HR Readiness"],
+    terms: ["feedback", "mistake", "learned", "improv", "checklist", "calm", "flexib", "adapt", "buffer", "habit"],
+  },
+  {
+    name: "Leadership & Ownership",
+    topics: ["Teamwork & Conflict", "Resilience & Growth", "Career & Motivation"],
+    terms: ["own", "responsib", "led", "initiat", "impact", "deliver", "mentor", "drive", "accountab"],
+  },
+];
+
+export function identifySoftSkillsFromAnswer(answerText = "", challenge = null) {
+  const lower = String(answerText || "").trim().toLowerCase();
+  const words = lower ? lower.split(/\s+/).length : 0;
+  const detected = [];
+
+  SOFT_SKILL_KEYWORDS.forEach((rule) => {
+    const topicMatch = challenge && rule.topics.includes(challenge.topic);
+    const termHits = rule.terms.filter((t) => lower.includes(t)).length;
+    if ((words >= 8 && termHits >= 1) || (topicMatch && words >= 12) || termHits >= 2) {
+      detected.push(rule.name);
+    }
+  });
+
+  if (detected.length === 0 && words >= 12 && challenge?.languages?.includes("HR Round")) {
+    detected.push("Communication");
+  }
+  return detected;
+}
 
 function readStorage(key, fallback) {
   try {
@@ -589,6 +663,10 @@ export async function evaluateInterviewAnswer({
     aiSummary = `Good start, but interviewers also look for: ${missing}. Add those points and click Get AI Feedback again.`;
   }
 
+  const identifiedSoftSkills = challenge?.languages?.includes("HR Round")
+    ? identifySoftSkillsFromAnswer(clean, challenge)
+    : [];
+
   if (mode === "submit") {
     await sendData("post", `/interview-challenges/${challenge.id}/submit`, {
       studentId,
@@ -596,6 +674,7 @@ export async function evaluateInterviewAnswer({
       covered,
       total,
       verdict: status,
+      identifiedSoftSkills,
     });
   }
 
@@ -607,6 +686,7 @@ export async function evaluateInterviewAnswer({
     percent: coveragePct,
     aiSummary,
     results,
+    identifiedSoftSkills,
   };
 }
 
@@ -875,51 +955,121 @@ export function computeArenaSkillSync(studentId = currentStudent.id) {
     },
   ];
 
+  const projectSnap = getSavedProjectSnapshot(studentId);
+  const meMember =
+    projectSnap.members.find((m) => m.studentId === studentId) ||
+    projectSnap.members[0] ||
+    null;
+
+  const projectContribRows = meMember
+    ? projectSnap.projects
+        .filter((p) => (p.teamIds || []).includes(meMember.id))
+        .map((p) => {
+          const allRows = computeContributions({
+            project: p,
+            members: projectSnap.members,
+            tasks: projectSnap.tasks,
+            commits: projectSnap.commits,
+            pullRequests: projectSnap.pullRequests,
+          });
+          const mine = allRows.find((r) => r.id === meMember.id);
+          return {
+            project: p,
+            isLead: roleOf(p, meMember) === "Team Lead",
+            approved: p.review?.status === "Approved" || Boolean(p.verified),
+            row: mine || {
+              tasksTotal: 0,
+              tasksDone: 0,
+              commits: 0,
+              merged: 0,
+              reviews: 0,
+              share: 0,
+            },
+          };
+        })
+    : [];
+
+  const tasksDone = projectContribRows.reduce((s, x) => s + x.row.tasksDone, 0);
+  const tasksTotal = projectContribRows.reduce((s, x) => s + x.row.tasksTotal, 0);
+  const commitsCount = projectContribRows.reduce((s, x) => s + x.row.commits, 0);
+  const mergedPRs = projectContribRows.reduce((s, x) => s + x.row.merged, 0);
+  const reviewsGiven = projectContribRows.reduce((s, x) => s + x.row.reviews, 0);
+  const avgProjectShare = projectContribRows.length
+    ? Math.round(
+        projectContribRows.reduce((s, x) => s + x.row.share, 0) /
+          projectContribRows.length,
+      )
+    : 0;
+  const leadProjects = projectContribRows.filter((x) => x.isLead).length;
+  const approvedProjects = projectContribRows.filter((x) => x.approved).length;
+  const docsUploaded = meMember
+    ? projectSnap.docs.filter((d) => d.uploadedBy === meMember.name).length
+    : 0;
+
+  const hrChallenges = interview.challenges.filter((c) =>
+    (c.languages || []).includes("HR Round"),
+  );
+  const drafts = readStorage(`${STORAGE_PREFIX}.drafts.${studentId}`, {});
+
+  // Identify soft skills demonstrated across each HR Round answer (submitted text, draft text, or solved HR prompt)
+  const hrAnswerSkillsMap = new Map();
+  hrChallenges.forEach((ch) => {
+    const latestSub = interview.submissions.find((s) => s.challengeId === ch.id);
+    const answerText = latestSub?.answerText || drafts[`${ch.id}:interview`] || "";
+    const fromText = identifySoftSkillsFromAnswer(answerText, ch);
+    const explicit = Array.isArray(latestSub?.identifiedSoftSkills)
+      ? latestSub.identifiedSoftSkills
+      : [];
+    const fallbackByTopic =
+      ch.status === "Solved" && fromText.length === 0 && explicit.length === 0
+        ? identifySoftSkillsFromAnswer(ch.sampleAnswer || ch.statement, ch)
+        : [];
+    hrAnswerSkillsMap.set(ch.id, new Set([...fromText, ...explicit, ...fallbackByTopic]));
+  });
+
   const softSpecs = [
     {
       id: 1,
-      name: "Problem Solving",
-      base: 58,
-      match: (c) =>
-        [
-          "Logical Reasoning",
-          "Quantitative Aptitude",
-          "Probability & Permutations",
-          "Arrays & Hashing",
-          "Two Pointers",
-        ].includes(c.topic),
+      name: "Communication",
+      base: 48,
+      hrTopics: ["HR Introduction", "Career & Motivation", "HR Readiness"],
+      projectPoints: Math.min(24, docsUploaded * 8 + reviewsGiven * 5 + approvedProjects * 6),
+      projectEvidence: `${docsUploaded} doc(s) · ${reviewsGiven} PR review(s)`,
     },
     {
       id: 2,
-      name: "Communication",
-      base: 54,
-      match: (c) =>
-        [
-          "HR Introduction",
-          "Career & Motivation",
-          "HR Readiness",
-        ].includes(c.topic) || c.roundType === "HR",
+      name: "Teamwork",
+      base: 50,
+      hrTopics: ["Teamwork & Conflict", "HR Introduction"],
+      projectPoints: Math.min(
+        28,
+        Math.round(avgProjectShare * 0.35) + mergedPRs * 5 + reviewsGiven * 3,
+      ),
+      projectEvidence: `${avgProjectShare}% avg share · ${mergedPRs} PR(s) · ${reviewsGiven} review(s)`,
     },
     {
       id: 3,
-      name: "Teamwork",
-      base: 60,
-      match: (c) => (c.topic || "").includes("Teamwork"),
+      name: "Problem Solving",
+      base: 50,
+      hrTopics: ["Teamwork & Conflict", "HR Readiness"],
+      projectPoints: Math.min(26, tasksDone * 5 + commitsCount * 3),
+      projectEvidence: `${tasksDone}/${tasksTotal} project tasks · ${commitsCount} commits`,
     },
     {
       id: 4,
-      name: "Time Management",
-      base: 52,
-      match: (c) =>
-        (c.topic || "").includes("Time & Work") ||
-        aptitude.challenges.some((a) => a.id === c.id),
+      name: "Adaptability & Resilience",
+      base: 48,
+      hrTopics: ["Self-Awareness", "Resilience & Growth", "HR Readiness"],
+      projectPoints: Math.min(24, approvedProjects * 10 + reviewsGiven * 4 + (tasksDone > 0 ? 6 : 0)),
+      projectEvidence: `${approvedProjects} approved project(s) · review iterations`,
     },
     {
       id: 5,
-      name: "Resilience & Leadership",
-      base: 52,
-      match: (c) =>
-        ["Self-Awareness", "Resilience & Growth"].includes(c.topic),
+      name: "Leadership & Ownership",
+      base: 48,
+      hrTopics: ["Teamwork & Conflict", "Resilience & Growth", "Career & Motivation"],
+      projectPoints: Math.min(28, leadProjects * 12 + tasksDone * 4 + docsUploaded * 4),
+      projectEvidence: `${leadProjects} team lead role(s) · ${tasksDone} tasks delivered`,
     },
   ];
 
@@ -938,14 +1088,27 @@ export function computeArenaSkillSync(studentId = currentStudent.id) {
   });
 
   const softSkills = softSpecs.map((spec) => {
-    const pool = allChallenges.filter(spec.match);
-    const stat = scoreFromPool(pool, spec.base);
+    const matchingHr = hrChallenges.filter(
+      (c) =>
+        spec.hrTopics.includes(c.topic) ||
+        hrAnswerSkillsMap.get(c.id)?.has(spec.name),
+    );
+    const hrMatchedCount = matchingHr.filter(
+      (c) => c.status === "Solved" || hrAnswerSkillsMap.get(c.id)?.has(spec.name),
+    ).length;
+    const hrBoost = matchingHr.length
+      ? Math.round((hrMatchedCount / matchingHr.length) * 28)
+      : 0;
+    const level = Math.min(100, spec.base + spec.projectPoints + hrBoost);
+
     return {
       id: spec.id,
       name: spec.name,
-      level: stat.level,
-      solvedCount: stat.solved,
-      totalCount: stat.total,
+      level,
+      solvedCount: hrMatchedCount,
+      totalCount: matchingHr.length,
+      projectEvidence: spec.projectEvidence,
+      hrEvidence: `${hrMatchedCount}/${matchingHr.length} HR responses`,
       arenaSynced: true,
     };
   });
@@ -953,6 +1116,11 @@ export function computeArenaSkillSync(studentId = currentStudent.id) {
   const codingSolved = coding.challenges.filter(isSolved).length;
   const aptitudeSolved = aptitude.challenges.filter(isSolved).length;
   const interviewSolved = interview.challenges.filter(isSolved).length;
+  const hrSolved = hrChallenges.filter(isSolved).length;
+  const hrSignalsCount = Array.from(hrAnswerSkillsMap.values()).reduce(
+    (sum, set) => sum + set.size,
+    0,
+  );
   const totalPoints = allChallenges
     .filter(isSolved)
     .reduce((sum, c) => sum + Number(c.points || 0), 0);
@@ -970,6 +1138,15 @@ export function computeArenaSkillSync(studentId = currentStudent.id) {
       totalSolved: codingSolved + aptitudeSolved + interviewSolved,
       totalChallenges: allChallenges.length,
       totalPoints,
+      hrSolved,
+      hrTotal: hrChallenges.length,
+      hrSignalsCount,
+      avgProjectShare,
+      tasksDone,
+      tasksTotal,
+      commitsCount,
+      reviewsGiven,
+      docsUploaded,
     },
   };
 }
