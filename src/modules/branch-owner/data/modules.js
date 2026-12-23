@@ -158,11 +158,6 @@ const ALLOC_TABLE = table('Trainer allocation', {
 
 const TRAINER_TABLES = {
   'Trainer Records': table('Trainer', { ...TRAINER_BASE, fields: TRAINER_FIELDS }),
-  'Employment Details': table('Employment details', {
-    ...TRAINER_BASE,
-    canAdd: false,
-    fields: [TRAINER_FIELDS[0], ...pick(TRAINER_FIELDS, ['name', 'joiningDate', 'employmentType', 'monthlyPay', 'status'], { monthlyPay: { table: true } })]
-  }),
   'Availability': table('Availability', {
     endpoint: 'trainer-availability',
     seed: S.AVAILABILITY,
@@ -175,21 +170,28 @@ const TRAINER_TABLES = {
     ]
   }),
   'Batch Allocation': ALLOC_TABLE,
-  'Workload Monitoring': table('Workload', {
+  'Trainer Management': table('Trainer management', {
     derive: (get) => {
-      const alloc = get(...SRC.trainerAlloc).filter((a) => a.status === 'Active');
-      const students = get(...SRC.students).filter((s) => ['Active', 'Inactive'].includes(s.status));
-      return get(...SRC.trainers).map((t) => {
-        const mine = alloc.filter((a) => a.trainer === t.name);
-        const hours = sum(mine.map((a) => a.hoursPerWeek));
+      const trainers = get(...SRC.trainers);
+      const allocations = get('trainers', 'Batch Allocation');
+      const availability = get('trainers', 'Availability');
+      return trainers.map((trainer) => {
+        const mine = allocations.filter((allocation) => allocation.trainer === trainer.name);
+        const hours = sum(mine.filter((allocation) => allocation.status === 'Active').map((allocation) => allocation.hoursPerWeek));
+        const available = availability.find((record) => record.trainer === trainer.name);
         return {
-          trainerCode: t.trainerCode, name: t.name, batches: mine.length, hoursPerWeek: hours,
-          students: sum(mine.map((a) => students.filter((s) => s.batch === a.batch).length)),
-          status: hours > 24 ? 'Overloaded' : hours > 0 ? 'Normal' : 'Available'
+          id: trainer.id,
+          trainerCode: trainer.trainerCode,
+          name: trainer.name,
+          availability: available ? `${available.status || 'Unknown'} · ${available.days || ''}` : 'Not set',
+          batches: mine.map((allocation) => allocation.batch).filter(Boolean).join(', ') || 'None',
+          hoursPerWeek: hours,
+          status: hours > 24 ? 'Overloaded' : hours > 0 ? 'Normal' : 'Available',
         };
       });
     },
-    fields: [V('trainerCode', 'Trainer ID'), V('name', 'Trainer'), V('batches', 'Active batches'), V('hoursPerWeek', 'Hours / week', { suffix: ' hrs' }), V('students', 'Students'), status([], { form: false })]
+    canAdd: false,
+    fields: [V('trainerCode', 'Trainer ID'), V('name', 'Trainer'), V('availability', 'Availability'), V('batches', 'Assigned batches'), V('hoursPerWeek', 'Workload (hrs/week)', { suffix: ' hrs' }), V('status', 'Workload status')]
   }),
   'Performance Monitoring': table('Performance review', {
     endpoint: 'trainer-performance',
@@ -627,8 +629,8 @@ export const MODULES = {
   trainers: {
     id: 'trainers',
     name: 'Trainers',
-    sub: 'Manage trainer records, availability, batch allocation, workload and performance.',
-    features: ['Trainer Records', 'Availability', 'Batch Allocation', 'Workload Monitoring', 'Performance Monitoring'],
+    sub: 'Manage trainer records, allocation, workload and performance.',
+    features: ['Trainer Records', 'Trainer Management', 'Performance Monitoring'],
     tables: TRAINER_TABLES
   },
   courses: {
