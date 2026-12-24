@@ -23,8 +23,6 @@ export const SRC = {
   payments: ['finance', 'Payment Records'],
   grievances: ['communication', 'Grievances'],
   announcements: ['communication', 'Announcements'],
-  support: ['communication', 'Support Requests'],
-  audits: ['operations', 'Audit & Inspection'],
   timetable: ['operations', 'Timetable']
 };
 export const read = (get, key) => get(...SRC[key]);

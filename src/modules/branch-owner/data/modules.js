@@ -52,7 +52,7 @@ const STUDENT_FIELDS = [
   F('name', 'Full name', 'text', { req: true, group: 'Personal details' }),
   dt('dob', 'Date of birth', { dmax: 'today', dmaxMsg: 'Date of birth cannot be in the future', table: false }),
   sel('gender', 'Gender', ['Male', 'Female', 'Other'], { table: false }),
-  F('phone', 'Phone', 'tel', { req: true, hint: '10-digit mobile number' }),
+  F('phone', 'Phone', 'tel', { req: true, hint: '10-digit mobile number', table: false }),
   F('email', 'Email', 'email', { table: false }),
   F('guardian', 'Guardian name', 'text', { table: false }),
   F('address', 'Address', 'textarea', { table: false }),
@@ -61,8 +61,8 @@ const STUDENT_FIELDS = [
   F('yearOfPassing', 'Year of passing', 'number', { min: 1990, max: 2035, table: false }),
   F('percentage', 'Percentage / CGPA', 'number', { min: 0, max: 100, step: 0.1, table: false }),
   rs('course', 'Course', R_COURSE, { group: 'Enrollment' }),
-  rs('batch', 'Batch', R_BATCH, { table: false }),
-  dt('registrationDate', 'Registration date', { dmax: 'today', dmaxMsg: 'Registration date cannot be in the future' }),
+  rs('batch', 'Batch', R_BATCH),
+  dt('registrationDate', 'Registration date', { dmax: 'today', dmaxMsg: 'Registration date cannot be in the future', table: false }),
   dt('admissionDate', 'Admission date', { dmin: { field: 'registrationDate' }, dminMsg: 'Admission cannot be before the registration date', table: false }),
   status(['Active', 'Inactive', 'Dropped', 'Completed'], { group: 'Status', default: 'Active' }),
   F('statusReason', 'Status reason', 'text', { table: false }),
@@ -128,9 +128,9 @@ const TRAINER_FIELDS = [
   F('email', 'Email', 'email', { req: true, table: false }),
   F('expertise', 'Expertise', 'text', { req: true }),
   F('qualification', 'Qualification', 'text', { table: false }),
-  num('experience', 'Experience (years)', { max: 50, suffix: ' yrs' }),
-  dt('joiningDate', 'Joining date', { hint: 'Date the trainer joined the branch' }),
-  sel('employmentType', 'Employment type', ['Full-time', 'Part-time', 'Contract']),
+  num('experience', 'Experience (years)', { max: 50, suffix: ' yrs', table: false }),
+  dt('joiningDate', 'Joining date', { hint: 'Date the trainer joined the branch', table: false }),
+  sel('employmentType', 'Employment type', ['Full-time', 'Part-time', 'Contract'], { table: false }),
   num('monthlyPay', 'Monthly pay (₹)', { money: true, table: false }),
   status(['Active', 'On Leave', 'Inactive'], { default: 'Active' })
 ];
@@ -284,7 +284,7 @@ const ACADEMIC_TABLES = {
     seed: S.ATTENDANCE,
     fields: [
       dt('date', 'Attendance date', { dmax: 'today', dmaxMsg: 'Attendance cannot be marked for a future date' }),
-      ...stu(),
+      ...stu({ showCode: false }),
       rs('batch', 'Batch', R_BATCH),
       sel('status', 'Status', ['Present', 'Absent', 'Late']),
       F('remarks', 'Remarks', 'text', { table: false })
@@ -294,7 +294,7 @@ const ACADEMIC_TABLES = {
   }),
   'Low Attendance': table('Low attendance', {
     derive: (get) => attendanceByStudent(get).filter((a) => a.pct < LOW_ATT).sort((a, b) => a.pct - b.pct).map((a) => ({ studentCode: a.studentCode, studentName: a.studentName, batch: a.batch, sessions: a.total, attended: a.attended, pct: a.pct, status: 'Low Attendance' })),
-    fields: [V('studentCode', 'Student ID'), V('studentName', 'Student'), V('batch', 'Batch'), V('sessions', 'Sessions'), V('attended', 'Attended'), V('pct', 'Attendance', { suffix: '%' }), V('status', 'Status')],
+    fields: [V('studentCode', 'Student ID', { table: false }), V('studentName', 'Student'), V('batch', 'Batch'), V('sessions', 'Sessions', { table: false }), V('attended', 'Attended', { table: false }), V('pct', 'Attendance', { suffix: '%' }), V('status', 'Status')],
     note: attendanceNote
   }),
   'Assignments': table('Assignment', {
@@ -302,13 +302,13 @@ const ACADEMIC_TABLES = {
     seed: S.ASSIGNMENTS,
     id: { key: 'reference', prefix: 'ASG' },
     fields: [
-      F('reference', 'Reference', 'id'),
+      F('reference', 'Reference', 'id', { table: false }),
       F('title', 'Assignment title', 'text', { req: true }),
       rs('batch', 'Batch', R_BATCH),
-      dt('assignedOn', 'Assigned on'),
-      dt('dueDate', 'Submission deadline', { dmin: { field: 'assignedOn' }, dminMsg: 'Deadline cannot be before the assigned date' }),
+      dt('assignedOn', 'Assigned on', { table: false }),
+      dt('dueDate', 'Due date', { dmin: { field: 'assignedOn' }, dminMsg: 'Deadline cannot be before the assigned date' }),
       num('submitted', 'Submitted', { min: 0 }),
-      num('total', 'Total students', { min: 1 }),
+      num('total', 'Total students', { min: 1, table: false }),
       status(['Open', 'Closed', 'Overdue'])
     ],
     validate: (v) => (Number(v.submitted) > Number(v.total) ? { submitted: 'Cannot exceed total students' } : {})
@@ -316,8 +316,8 @@ const ACADEMIC_TABLES = {
   'Examinations': table('Examination', {
     seed: S.EXAMS,
     source: 'Examination module',
-    note: 'Read-only. Exam schedules and marks are maintained in the separate Examination module and synced here.',
-    fields: [V('reference', 'Reference'), V('title', 'Exam'), V('batch', 'Batch'), V('examDate', 'Exam date', { type: 'date' }), V('startTime', 'Time'), V('maxMarks', 'Max marks'), V('avgMarks', 'Avg marks'), V('passPct', 'Pass rate', { suffix: '%' }), V('status', 'Status')],
+    note: 'Read-only data from Examination Portal.',
+    fields: [V('reference', 'Reference', { table: false }), V('title', 'Exam'), V('batch', 'Batch'), V('examDate', 'Exam date', { type: 'date' }), V('startTime', 'Time', { table: false }), V('maxMarks', 'Max marks', { table: false }), V('avgMarks', 'Avg marks'), V('passPct', 'Pass rate', { suffix: '%' }), V('status', 'Status')],
     readOnly: true
   }),
   'Projects': table('Project', {
@@ -325,11 +325,11 @@ const ACADEMIC_TABLES = {
     seed: S.PROJECTS,
     id: { key: 'reference', prefix: 'PRJ' },
     fields: [
-      F('reference', 'Reference', 'id'),
+      F('reference', 'Reference', 'id', { table: false }),
       F('title', 'Project title', 'text', { req: true }),
       ...stu({ showCode: false }),
       rs('batch', 'Batch', R_BATCH),
-      dt('submissionDate', 'Submission date'),
+      dt('submissionDate', 'Submission date', { table: false }),
       F('score', 'Score (%)', 'number', { min: 0, max: 100, suffix: '%' }),
       status(['Pending', 'In Progress', 'Completed'])
     ],
@@ -339,29 +339,28 @@ const ACADEMIC_TABLES = {
     endpoint: 'performance',
     seed: S.PERFORMANCE,
     fields: [
-      ...stu(),
+      ...stu({ showCode: false }),
       rs('batch', 'Batch', R_BATCH),
       num('avgScore', 'Average score (%)', { max: 100, suffix: '%' }),
       V('attendancePct', 'Attendance', { suffix: '%' }),
       F('assignmentsDone', 'Assignments done', 'text', { hint: 'e.g. 8/10', table: false }),
-      sel('grade', 'Grade', ['A', 'B', 'C', 'D', 'F']),
+      sel('grade', 'Grade', ['A', 'B', 'C', 'D', 'F'], { table: false }),
       status(['Excellent', 'Good', 'Average', 'Poor'])
     ],
     nameKey: 'studentName',
     decorate: (rows, get) => {
       const att = Object.fromEntries(attendanceByStudent(get).map((a) => [a.studentCode, a.pct]));
       return rows.map((r) => ({ ...r, attendancePct: att[r.studentCode] ?? '' }));
-    },
-    note: `Average score below ${POOR_SCORE}% is treated as poor performance - use the status filter to list those students.`
+    }
   }),
-  'Skill Passport': table('Skill passport entry', {
+  'Skill Passport': table('Skill record', {
     endpoint: 'skill-passport',
     seed: S.SKILLS,
     fields: [
-      ...stu(),
+      ...stu({ showCode: false }),
       F('skill', 'Skill', 'text', { req: true }),
       sel('level', 'Level', ['Beginner', 'Intermediate', 'Advanced', 'Expert']),
-      F('certifiedOn', 'Certified on', 'date', { dmax: 'today' }),
+      F('certifiedOn', 'Certified on', 'date', { dmax: 'today', table: false }),
       status(['Pending', 'Verified'])
     ],
     nameKey: 'studentName'
@@ -370,12 +369,12 @@ const ACADEMIC_TABLES = {
     endpoint: 'internship-diary',
     seed: S.INTERN_DIARY,
     fields: [
-      ...stu(),
+      ...stu({ showCode: false }),
       F('company', 'Company', 'text', { req: true }),
-      dt('startDate', 'Internship start'),
-      dt('endDate', 'Internship end', { dmin: { field: 'startDate' }, dminMsg: 'End date cannot be earlier than start date' }),
+      dt('startDate', 'Internship start', { table: false }),
+      dt('endDate', 'Internship end', { dmin: { field: 'startDate' }, dminMsg: 'End date cannot be earlier than start date', table: false }),
       num('entries', 'Diary entries', { min: 0 }),
-      F('lastEntry', 'Last entry', 'date', { dmax: 'today' }),
+      F('lastEntry', 'Last entry', 'date', { dmax: 'today', table: false }),
       status(['In Progress', 'Pending', 'Completed'])
     ],
     nameKey: 'studentName'
@@ -427,11 +426,6 @@ const OPERATIONS_TABLES = {
   'Branch Events': table('Branch event', {
     endpoint: 'events', seed: S.EVENTS,
     fields: [F('title', 'Event', 'text', { req: true }), dt('eventDate', 'Event date'), tm('startTime', 'Start time'), F('venue', 'Venue', 'text', { req: true }), status(['Upcoming', 'Completed', 'Cancelled'])]
-  }),
-  'Audit & Inspection': table('Audit / inspection', {
-    endpoint: 'audits', seed: S.AUDITS, id: { key: 'reference', prefix: 'AUD' },
-    fields: [F('reference', 'Reference', 'id'), sel('type', 'Type', ['Audit', 'Inspection']), F('inspector', 'Inspector / body', 'text', { req: true }), dt('date', 'Date'), F('nextDue', 'Next due', 'date', { dmin: { field: 'date' }, dminMsg: 'Next due date cannot be before the audit date' }), F('findings', 'Findings', 'textarea', { table: false }), status(['Scheduled', 'Completed', 'Action Required'])],
-    nameKey: 'type'
   })
 };
 
@@ -601,12 +595,6 @@ const COMM_TABLES = {
       { label: 'Resolve', patch: { status: 'Resolved' }, when: (r) => r.status !== 'Resolved', tone: 'ok' }
     ]
   }),
-  'Support Requests': table('Support request', {
-    endpoint: 'support-requests', seed: S.SUPPORT, id: { key: 'reference', prefix: 'REQ' },
-    fields: [F('reference', 'Reference', 'id'), F('requestedBy', 'Requested by', 'text', { req: true }), F('subject', 'Subject', 'text', { req: true }), F('query', 'Query', 'textarea', { req: true, table: false }), sel('channel', 'Channel', ['Portal', 'Phone', 'Email', 'Walk-in']), dt('raisedOn', 'Raised on', { dmax: 'today' }), F('response', 'Your response', 'textarea', { table: false, hint: 'Reply to the student here, then mark as answered.' }), status(['Pending', 'Answered'])],
-    nameKey: 'requestedBy',
-    actions: [{ label: 'Mark answered', patch: { status: 'Answered' }, when: (r) => r.status === 'Pending', tone: 'ok' }]
-  }),
   'Admin Queries': table('Query', {
     canAdd: false,
     fields: [V('subject', 'Subject'), V('category', 'Topic'), V('submittedOn', 'Date'), V('status', 'Status')],
@@ -623,35 +611,80 @@ const COMM_TABLES = {
   })
 };
 
+export const ACADEMIC_SUBTABS = {
+  'Attendance Management': ['Attendance', 'Low Attendance', 'Performance Tracking'],
+  'Project Management': ['Projects', 'Assignments', 'Skills'],
+};
+
+export const OPERATIONS_SUBTABS = {
+  'Resource Management': ['Classrooms', 'Computer Labs', 'Equipment'],
+  'Timetable Management': ['Timetable Design', 'Timetable Scheduling'],
+};
+
+export const COMMUNICATION_SUBTABS = {
+  'Communication Management': ['Student Notifications', 'Trainer Notifications', 'Announcements'],
+};
+
+export const MODULE_SUBTABS = {
+  ...ACADEMIC_SUBTABS,
+  ...OPERATIONS_SUBTABS,
+  ...COMMUNICATION_SUBTABS,
+};
+
+export const ACADEMIC_TABLE_ALIAS = {
+  Skills: 'Skill Passport',
+  'Timetable Design': 'Timetable',
+  'Timetable Scheduling': 'Trainer Scheduling',
+  'Grievance Management': 'Grievances',
+};
+
 export const MODULES = {
   students: {
     id: 'students',
     name: 'Students',
-    sub: 'Register students and manage complete student profiles.',
-    features: ['Registration & Records', 'Student Profile Management', 'Transfer Requests'],
+    sub: 'Manage student profiles, registration, and transfers.',
+    features: ['Student Profile Management', 'Transfer Requests'],
     tables: STUDENT_TABLES
   },
   trainers: {
     id: 'trainers',
     name: 'Trainers',
-    sub: 'Manage trainer records, allocation, workload and performance.',
+    sub: 'Manage trainers and batch assignments.',
     features: ['Trainer Records', 'Trainer Management', 'Performance Monitoring'],
     tables: TRAINER_TABLES
   },
   courses: {
     id: 'courses',
     name: 'Courses & Batches',
-    sub: 'Create courses, run batches and allocate students.',
-    features: ['Course Management', 'Course Completion', 'Student Batch Allocation', 'Batch Management'],
+    sub: 'Manage courses, syllabus, and batches.',
+    features: ['Course Management', 'Student Batch Allocation', 'Batch Management'],
     tables: COURSE_TABLES
   },
-  academic: { id: 'academic', name: 'Academic Monitoring', sub: 'Monitor attendance, assignments, projects and performance.', features: Object.keys(ACADEMIC_TABLES), tables: ACADEMIC_TABLES },
-  operations: { id: 'operations', name: 'Branch Operations', sub: 'Classrooms, labs, equipment, timetable, scheduling, audits and inspections.', features: Object.keys(OPERATIONS_TABLES), tables: OPERATIONS_TABLES },
+  academic: {
+    id: 'academic',
+    name: 'Academic Monitoring',
+    sub: 'Attendance, projects, exams, and internship logs.',
+    features: ['Attendance Management', 'Project Management', 'Examinations', 'Internship Diary'],
+    tables: ACADEMIC_TABLES
+  },
+  operations: {
+    id: 'operations',
+    name: 'Branch Operations',
+    sub: 'Resources, allocation, timetable, and branch events.',
+    features: ['Resource Management', 'Resource Allocation', 'Timetable Management', 'Branch Events'],
+    tables: OPERATIONS_TABLES
+  },
   development: { id: 'development', name: 'Student Development', sub: 'Internal data source.', features: [], tables: DEVELOPMENT_TABLES },
-  finance: { id: 'finance', name: 'Finance & Fees', sub: 'Fee records, payments, pending fees and branch financial summaries.', features: Object.keys(FINANCE_TABLES), tables: FINANCE_TABLES },
-  communication: { id: 'communication', name: 'Communication', sub: 'Notifications, announcements, grievances and support requests.', features: Object.keys(COMM_TABLES), tables: COMM_TABLES },
+  finance: { id: 'finance', name: 'Finance & Fees', sub: 'Fee records and payments.', features: Object.keys(FINANCE_TABLES), tables: FINANCE_TABLES },
+  communication: {
+    id: 'communication',
+    name: 'Communication',
+    sub: 'Communication, grievances, queries, and history.',
+    features: ['Communication Management', 'Grievance Management', 'Admin Queries', 'Communication History'],
+    tables: COMM_TABLES
+  },
   // Reports has its own page (pages/Reports.jsx); it is listed here only so links and search know it exists.
-  reports: { id: 'reports', name: 'Reports', sub: 'Reports and analytics for this branch.', features: [], tables: {} }
+  reports: { id: 'reports', name: 'Reports', sub: 'Branch reports and analytics.', features: [], tables: {} }
 };
 
 export { fmt };

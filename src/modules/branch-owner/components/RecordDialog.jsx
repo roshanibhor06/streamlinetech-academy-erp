@@ -1,8 +1,35 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import DatePicker, { TimeInput } from './DatePicker.jsx';
+import { useProfile } from './ProfileContext.jsx';
 import { api } from '../services/api.js';
 import { fmt, todayISO } from '../utils/dates.js';
 import { pillClass } from '../config.js';
+
+const BRANCH_CODES = {
+  pune: 'PUN',
+  nashik: 'NSK',
+  bangalore: 'BLR',
+  mumbai: 'MUM',
+  'mumbai central': 'MUM',
+  nagpur: 'NGP',
+  kolhapur: 'KOL',
+};
+
+function matchesRecordBranch(row, prefix, codeKey, branchName, branchCode) {
+  if (!row) return false;
+  const codeMatch = String(row[codeKey] || '').match(new RegExp(`^${prefix}-([A-Z0-9]+)-`, 'i'));
+  if (codeMatch) return codeMatch[1].toUpperCase() === branchCode;
+  const assigned = row.branch || row.branchName || row.branchCode;
+  return assigned
+    ? [assigned]
+        .flat()
+        .some(
+          (v) =>
+            String(v).toUpperCase() === branchCode ||
+            String(v).toUpperCase() === branchName.toUpperCase(),
+        )
+    : false;
+}
 
 // mode: 'view' | 'add' | 'edit'. One form component for every table, driven by table.fields.
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -12,6 +39,7 @@ const bound = (spec, vals) => (spec === 'today' ? todayISO() : spec && spec.fiel
 
 export default function RecordDialog({ mode, table, record, onSave, onClose }) {
   const ref = useRef(null);
+  const { profile } = useProfile();
   const fields = useMemo(() => table.fields.filter((f) => f.form !== false), [table]);
   const [values, setValues] = useState(() => {
     const v = {};
@@ -27,20 +55,34 @@ export default function RecordDialog({ mode, table, record, onSave, onClose }) {
   useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
   const close = () => ref.current?.close();
 
-  // dropdown options: fixed list, or live records from one or more other tables
+  // dropdown options: fixed list, or live records from one or more other tables (branch-scoped)
   const options = useMemo(() => {
+    const branchName = String(profile?.branch || 'Pune').replace(/\s+Main$/i, '').trim() || 'Pune';
+    const branchCode = BRANCH_CODES[branchName.toLowerCase()] || branchName.slice(0, 3).toUpperCase();
     const o = {};
     fields.forEach((f) => {
       if (f.options) { o[f.key] = f.options.map((x) => ({ value: x, label: x })); return; }
       if (!f.ref) return;
       const list = [].concat(f.ref).flatMap((rf) => api.peek(rf.module, rf.feature)
+        .filter((r) => {
+          if (rf.module === 'students') {
+            return matchesRecordBranch(r, 'ST', 'studentCode', branchName, branchCode);
+          }
+          if (rf.module === 'trainers') {
+            return matchesRecordBranch(r, 'TR', 'trainerCode', branchName, branchCode);
+          }
+          if (rf.module === 'courses' && rf.feature === 'Batch Management') {
+            return matchesRecordBranch(r, 'BAT', 'batchCode', branchName, branchCode);
+          }
+          return true;
+        })
         .filter((r) => !rf.where || rf.where(r))
         .map((r) => ({ value: r[rf.value], label: rf.label ? `${r[rf.value]} · ${r[rf.label]}` : r[rf.value], row: r, fill: rf.fill })));
       const seen = new Set();
       o[f.key] = [...(f.extra || []).map((x) => ({ value: x, label: x })), ...list].filter((x) => x.value && !seen.has(x.value) && seen.add(x.value));
     });
     return o;
-  }, [fields]);
+  }, [fields, profile?.branch]);
 
   // extra values copied from a chosen record (e.g. student name) are saved with the record
   const fillKeys = useMemo(() => fields.flatMap((f) => [].concat(f.ref || []).flatMap((rf) => Object.keys(rf.fill || {}))), [fields]);
@@ -131,21 +173,41 @@ export default function RecordDialog({ mode, table, record, onSave, onClose }) {
           <div className="done-id">{done[table.id.key]}</div>
           <div className="actions center"><button className="btn" onClick={close}>Done</button></div>
         </div>
-      ) : mode === 'view' ? (
+      ) : mode === 'view' ? (() => {
+        const viewList = (table.viewFields || table.fields).filter((f) => f.type !== 'id' && f.show !== false);
+        const primaryView = viewList.slice(0, 6);
+        const extraView = viewList.slice(6);
+        return (
         <div>
           <div className="view-h">
             <h3>{table.title || 'Details'}</h3>
             {idField && <span className="idchip">{record[idField.key]}</span>}
           </div>
-          {(table.viewFields || table.fields).filter((f) => f.type !== 'id' && f.show !== false).map((f) => (
+          {primaryView.map((f) => (
             <div key={f.key}>
               {groupHead(f)}
               <div className="kv"><span>{f.label}</span><b>{shown(f, record)}</b></div>
             </div>
           ))}
+          {extraView.length > 0 && (
+            <details style={{ marginTop: 12 }}>
+              <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#3478C8' }}>
+                More details ({extraView.length})
+              </summary>
+              <div style={{ marginTop: 8 }}>
+                {extraView.map((f) => (
+                  <div key={f.key}>
+                    {groupHead(f)}
+                    <div className="kv"><span>{f.label}</span><b>{shown(f, record)}</b></div>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
           <div className="actions"><button className="btn" onClick={close}>Close</button></div>
         </div>
-      ) : (
+        );
+      })() : (
         <form onSubmit={submit} noValidate>
           <h3>{mode === 'edit' ? `Edit ${table.title || 'record'}` : `Add ${table.title || 'record'}`}</h3>
           <div className="fgrid">
