@@ -36,7 +36,7 @@ function Legend({ series }) {
     <div className="legend">
       {series.map((s, i) => (
         <span key={s.name}>
-          <i style={{ background: s.color || PALETTE[i % PALETTE.length] }} />
+          <i style={{ backgroundColor: s.color || PALETTE[i % PALETTE.length] }} />
           {s.name}
         </span>
       ))}
@@ -44,14 +44,14 @@ function Legend({ series }) {
   );
 }
 
-export function BarChart({ labels, series, height = 220, width: W = 600, format = (v) => v }) {
+export function BarChart({ labels, series, height = 190, width: W = 560, format = (v) => v }) {
   if (!labels.length) return <p className="sub chart-empty">No chart data available.</p>;
   const H = height;
   const L = 44, R = W - 10, T = 12, B = H - 28;
   const max = nice(Math.max(...series.flatMap((s) => s.values), 1));
   const ticks = [0, max / 2, max];
   const slot = (R - L) / labels.length;
-  const bw = Math.min(30, (slot * 0.65) / series.length);
+  const bw = Math.min(22, (slot * 0.55) / series.length);
   const every = slot < 42 ? 2 : 1;
   return (
     <div className="chart-wrap">
@@ -192,7 +192,7 @@ export function Donut({
           const pctVal = Math.round((val / total) * 100);
           return (
             <li key={d.label}>
-              <i style={{ background: d.color || PALETTE[i % PALETTE.length] }} />
+              <i style={{ backgroundColor: d.color || PALETTE[i % PALETTE.length] }} />
               <span>{d.label}</span>
               <b>{showPct ? `${val} (${pctVal}%)` : val}</b>
             </li>

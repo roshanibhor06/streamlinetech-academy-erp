@@ -50,7 +50,10 @@ export default function ExternalModule({ id }) {
           <p className="sub">
             The separate Examination Portal URL (<code>VITE_EXAM_URL</code>) is not configured yet. Once connected, you can launch it directly from here.
           </p>
-          <Link className="btn ghost" to="/">Back to dashboard</Link>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <Link className="btn ghost" to="/reports">Back to Reports</Link>
+            <Link className="btn ghost" to="/">Back to dashboard</Link>
+          </div>
         </>
       )}
     </div>

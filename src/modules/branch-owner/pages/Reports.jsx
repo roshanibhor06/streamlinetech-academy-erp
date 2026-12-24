@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DatePicker from '../components/DatePicker.jsx';
-import { BarChart, Donut, HBars, LineChart } from '../components/Charts.jsx';
+import { BarChart, Donut, LineChart } from '../components/Charts.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { useOwner } from '../components/OwnerContext.jsx';
 import { useProfile } from '../components/ProfileContext.jsx';
@@ -50,6 +50,8 @@ function belongsToAssignedBranch(row, prefix, codeKey, branchName, branchCode) {
     : false;
 }
 
+const PERF_CATEGORY_ORDER = ['Excellent', 'Good', 'Average', 'Poor'];
+
 const PERF_CATEGORY_COLORS = {
   Excellent: COLORS.success,
   Good: COLORS.primary,
@@ -57,22 +59,41 @@ const PERF_CATEGORY_COLORS = {
   Poor: COLORS.danger,
 };
 
+function hasValidScore(raw) {
+  if (raw === '' || raw === null || raw === undefined) return false;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 && n <= 100;
+}
+
+function rankTopPerformers(rows, limit = 5) {
+  const valid = [];
+  const seen = new Set();
+  for (const r of rows) {
+    if (!hasValidScore(r.avgScore) || seen.has(r.studentCode)) continue;
+    seen.add(r.studentCode);
+    valid.push({
+      studentCode: r.studentCode,
+      studentName: r.studentName,
+      score: Number(r.avgScore),
+    });
+  }
+  valid.sort((a, b) => b.score - a.score || String(a.studentName).localeCompare(String(b.studentName)));
+
+  let currentRank = 0;
+  let prevScore = null;
+  const ranked = valid.map((item, idx) => {
+    if (prevScore === null || item.score !== prevScore) {
+      currentRank = idx + 1;
+      prevScore = item.score;
+    }
+    return { ...item, rank: currentRank };
+  });
+  return ranked.slice(0, limit);
+}
+
 // Each report returns { kpis, chart, cols, rows }. Examination data is READ from the Examination
 // module (Academic Monitoring > Examinations); nothing is duplicated here.
 const REPORTS = [
-  {
-    id: 'exam', name: 'Examination Reports', source: 'Examination module', dateField: 'examDate',
-    build({ get, from, to, batchSet, batch }) {
-      const rows = read(get, 'exams').filter((e) => batchSet.has(e.batch) && (!batch || e.batch === batch) && inRange(e.examDate, from, to));
-      const done = rows.filter((e) => e.status === 'Completed');
-      return {
-        kpis: [['Exams held', done.length], ['Upcoming', rows.length - done.length], ['Avg. pass rate', done.length ? `${Math.round(avg(done.map((e) => e.passPct)))}%` : '-'], ['Avg. marks', done.length ? `${Math.round(avg(done.map((e) => pct(e.avgMarks, e.maxMarks))))}%` : '-']],
-        chart: { type: 'bar', title: 'Average marks % per exam', labels: done.map((e) => e.title.slice(0, 14)), series: [{ name: 'Avg marks %', values: done.map((e) => pct(e.avgMarks, e.maxMarks)) }, { name: 'Pass rate %', values: done.map((e) => e.passPct), color: COLORS.ice }], format: (v) => `${Math.round(v)}%` },
-        cols: [V('reference', 'Reference'), V('title', 'Exam'), V('batch', 'Batch'), V('examDate', 'Date', { type: 'date' }), V('maxMarks', 'Max marks'), V('avgMarks', 'Avg marks'), V('passPct', 'Pass rate', { suffix: '%' }), V('status', 'Status')],
-        rows
-      };
-    }
-  },
   {
     id: 'performance', name: 'Student Performance',
     build({ get, from, to, studentSet, batch }) {
@@ -80,22 +101,34 @@ const REPORTS = [
       const rows = read(get, 'performance')
         .filter((p) => studentSet.has(p.studentCode) && (!batch || p.batch === batch))
         .map((p) => ({ ...p, attendance: att[p.studentCode] ?? '' }))
-        .sort((a, b) => Number(b.avgScore || 0) - Number(a.avgScore || 0));
-      const validScores = rows
-        .map((r) => Number(r.avgScore))
-        .filter((v) => Number.isFinite(v) && v >= 0);
+        .sort((a, b) => {
+          const sa = hasValidScore(a.avgScore) ? Number(a.avgScore) : -1;
+          const sb = hasValidScore(b.avgScore) ? Number(b.avgScore) : -1;
+          return sb - sa;
+        });
+      const validScores = rows.filter((r) => hasValidScore(r.avgScore)).map((r) => Number(r.avgScore));
       const overallPct = validScores.length ? Math.round(avg(validScores)) : null;
       const statusCounts = rows.reduce((acc, r) => {
         if (r.status) acc[r.status] = (acc[r.status] || 0) + 1;
         return acc;
       }, {});
-      const segments = Object.entries(statusCounts).map(([label, value]) => ({
+      const orderedKeys = [
+        ...PERF_CATEGORY_ORDER.filter((k) => statusCounts[k] > 0),
+        ...Object.keys(statusCounts).filter((k) => !PERF_CATEGORY_ORDER.includes(k) && statusCounts[k] > 0),
+      ];
+      const segments = orderedKeys.map((label) => ({
         label,
-        value,
+        value: statusCounts[label],
         color: PERF_CATEGORY_COLORS[label],
       }));
+      const topPerformers = rankTopPerformers(rows);
       return {
-        kpis: [['Students tracked', rows.length], ['Overall performance', overallPct !== null ? `${overallPct}%` : '-'], ['Top performer', rows[0]?.studentName || '-'], ['Poor performers', rows.filter((r) => r.status === 'Poor').length]],
+        kpis: [
+          ['Students tracked', rows.length],
+          ['Overall performance', overallPct !== null ? `${overallPct}%` : '-'],
+          ['Top performer', topPerformers[0]?.studentName || '-'],
+          ['Poor performers', rows.filter((r) => r.status === 'Poor').length],
+        ],
         chart: {
           type: 'donut',
           title: 'Overall student performance',
@@ -104,19 +137,10 @@ const REPORTS = [
           centerLabel: 'Overall score',
           emptyText: 'Performance data not available.',
         },
-        secondaryChart: rows.length
-          ? {
-              type: 'hbars',
-              title: 'Average score by student',
-              data: rows.slice(0, 12).map((r) => ({
-                label: r.studentName,
-                value: Number(r.avgScore) || 0,
-                color: r.status === 'Poor' ? COLORS.danger : r.status === 'Average' ? COLORS.warning : COLORS.primary,
-              })),
-              max: 100,
-              format: (v) => `${v}%`,
-            }
-          : null,
+        topPerformers: {
+          title: 'Top Performers',
+          items: topPerformers,
+        },
         cols: [V('studentCode', 'Student ID'), V('studentName', 'Student'), V('batch', 'Batch'), V('avgScore', 'Avg. score', { suffix: '%' }), V('attendance', 'Attendance', { suffix: '%' }), V('grade', 'Grade'), V('status', 'Status')],
         rows
       };
@@ -133,7 +157,7 @@ const REPORTS = [
         const mem = branchStudents.filter((s) => s.batch === b.name && s.status !== 'Dropped');
         const memCodes = new Set(mem.map((m) => m.studentCode));
         const bPerf = perf
-          .filter((p) => memCodes.has(p.studentCode) && Number.isFinite(Number(p.avgScore)))
+          .filter((p) => memCodes.has(p.studentCode) && hasValidScore(p.avgScore))
           .map((p) => Number(p.avgScore));
         const a = asg.filter((x) => x.batch === b.name);
         const p = prj.filter((x) => x.batch === b.name);
@@ -149,14 +173,14 @@ const REPORTS = [
           projectsDone: p.filter((x) => x.status === 'Completed').length,
         };
       });
-      const studentRows = perf
-        .filter((p) =>
-          branchStudents.some(
-            (s) => s.studentCode === p.studentCode && (!batch || p.batch === batch || s.batch === batch),
-          ),
-        )
-        .sort((a, b) => Number(b.avgScore || 0) - Number(a.avgScore || 0));
-      const batchScores = studentRows.map((p) => Number(p.avgScore)).filter((v) => Number.isFinite(v));
+      const targetCodes = new Set(
+        branchStudents
+          .filter((s) => targetBatches.some((b) => b.name === s.batch) && s.status !== 'Dropped')
+          .map((s) => s.studentCode),
+      );
+      const batchScores = perf
+        .filter((p) => targetCodes.has(p.studentCode) && hasValidScore(p.avgScore))
+        .map((p) => Number(p.avgScore));
       return {
         kpis: [
           [batch ? 'Enrolled students' : 'Batches', batch ? sum(rows.map((r) => r.students)) : rows.length],
@@ -174,19 +198,17 @@ const REPORTS = [
           ],
           format: (v) => `${Math.round(v)}%`,
         },
-        secondaryChart: studentRows.length
-          ? {
-              type: 'hbars',
-              title: batch ? `Student academic performance · ${batch}` : 'Student academic performance',
-              data: studentRows.slice(0, 10).map((r) => ({
-                label: `${r.studentName} (${r.batch})`,
-                value: Number(r.avgScore) || 0,
-                color: PERF_CATEGORY_COLORS[r.status] || COLORS.primary,
-              })),
-              max: 100,
-              format: (v) => `${v}%`,
-            }
-          : null,
+        batchSummary: {
+          title: batch ? `Batch delivery · ${batch}` : 'Batch progress summary',
+          items: rows.map((r) => ({
+            batch: r.batch,
+            course: r.course,
+            submission: r.submission === '' ? null : Number(r.submission),
+            assignments: r.assignments,
+            projectsDone: r.projectsDone,
+            projects: r.projects,
+          })),
+        },
         cols: [
           V('batch', 'Batch'),
           V('course', 'Course'),
@@ -206,20 +228,103 @@ const REPORTS = [
     id: 'placement', name: 'Placement Summary', dateField: 'placementDate',
     build({ get, from, to, course, branchStudents }) {
       const students = branchStudents.filter((s) => !course || s.course === course);
-      const studentCodes = new Set(students.map((s) => s.studentCode));
-      const plc = read(get, 'placements').filter((p) => studentCodes.has(p.studentCode) && (!course || p.course === course) && inRange(p.placementDate, from, to));
-      const itv = read(get, 'interviews');
-      const courses = [...new Set(students.map((s) => s.course))].sort();
+      const eligMap = new Map();
+      for (const s of students) {
+        if (['Active', 'Completed'].includes(s.status) && s.studentCode && !eligMap.has(s.studentCode)) {
+          eligMap.set(s.studentCode, s);
+        }
+      }
+      const eligStudents = Array.from(eligMap.values());
+      const eligCodes = new Set(eligStudents.map((s) => s.studentCode));
+
+      const plc = read(get, 'placements').filter(
+        (p) => eligCodes.has(p.studentCode) && (!course || p.course === course) && inRange(p.placementDate, from, to),
+      );
+      const itv = read(get, 'interviews').filter(
+        (i) => eligCodes.has(i.studentCode) && (!from && !to || inRange(i.interviewDate, from, to)),
+      );
+      const recs = (get('development', 'Candidate Recommendation') || []).filter(
+        (r) => eligCodes.has(r.studentCode) && (!from && !to || inRange(r.recommendedOn, from, to)),
+      );
+
+      const placedCodes = new Set(
+        plc.filter((p) => ['Placed', 'Joined'].includes(p.status)).map((p) => p.studentCode),
+      );
+      const offeredCodes = new Set(
+        plc.filter((p) => p.status === 'Offered').map((p) => p.studentCode),
+      );
+      const interviewCodes = new Set(
+        itv.filter((i) => ['Scheduled', 'Cleared'].includes(i.status)).map((i) => i.studentCode),
+      );
+      const recCodes = new Set(
+        recs.filter((r) => ['Recommended', 'Shortlisted'].includes(r.status)).map((r) => r.studentCode),
+      );
+
+      let placedCount = 0;
+      let inProgressCount = 0;
+      let notPlacedCount = 0;
+      for (const code of eligCodes) {
+        if (placedCodes.has(code)) {
+          placedCount += 1;
+        } else if (offeredCodes.has(code) || interviewCodes.has(code) || recCodes.has(code)) {
+          inProgressCount += 1;
+        } else {
+          notPlacedCount += 1;
+        }
+      }
+
+      const placementSegments = [
+        { label: 'Placed', value: placedCount, color: COLORS.success },
+        { label: 'In Progress', value: inProgressCount, color: COLORS.primary },
+        { label: 'Not Placed', value: notPlacedCount, color: COLORS.ice },
+      ].filter((seg) => seg.value > 0);
+
+      const courses = [...new Set(eligStudents.map((s) => s.course))].sort();
       const rows = courses.map((c) => {
-        const elig = students.filter((s) => s.course === c && ['Active', 'Completed'].includes(s.status));
+        const elig = eligStudents.filter((s) => s.course === c);
+        const cCodes = new Set(elig.map((e) => e.studentCode));
         const mine = plc.filter((p) => p.course === c);
-        const placed = mine.filter((p) => ['Placed', 'Joined'].includes(p.status));
-        return { course: c, eligible: elig.length, interviews: itv.filter((i) => elig.some((e) => e.studentCode === i.studentCode)).length, offers: mine.filter((p) => p.status === 'Offered').length, placed: placed.length, avgPackage: placed.length ? Math.round(avg(placed.map((p) => p.package))) : '', rate: pct(placed.length, elig.length) };
+        const cPlacedRecords = mine.filter((p) => ['Placed', 'Joined'].includes(p.status));
+        const cPlacedStudents = new Set(cPlacedRecords.map((p) => p.studentCode));
+        const cOfferedStudents = new Set(
+          mine.filter((p) => p.status === 'Offered' && !cPlacedStudents.has(p.studentCode)).map((p) => p.studentCode),
+        );
+        return {
+          course: c,
+          eligible: elig.length,
+          interviews: itv.filter((i) => cCodes.has(i.studentCode)).length,
+          offers: cOfferedStudents.size,
+          placed: cPlacedStudents.size,
+          avgPackage: cPlacedRecords.length ? Math.round(avg(cPlacedRecords.map((p) => Number(p.package)))) : '',
+          rate: pct(cPlacedStudents.size, elig.length),
+        };
       });
-      const placed = plc.filter((p) => ['Placed', 'Joined'].includes(p.status));
+      const placedRecords = plc.filter((p) => ['Placed', 'Joined'].includes(p.status));
       return {
-        kpis: [['Placed', placed.length], ['Offers pending', plc.filter((p) => p.status === 'Offered').length], ['Avg. package', placed.length ? inr(Math.round(avg(placed.map((p) => p.package)))) : '-'], ['Highest package', placed.length ? inr(Math.max(...placed.map((p) => p.package))) : '-']],
-        chart: { type: 'bar', title: 'Placement rate % by course', labels: rows.map((r) => r.course.slice(0, 16)), series: [{ name: 'Placement %', values: rows.map((r) => r.rate), color: COLORS.success }], format: (v) => `${Math.round(v)}%` },
+        kpis: [
+          ['Placed students', placedCount],
+          ['In progress', inProgressCount],
+          ['Avg. package', placedRecords.length ? inr(Math.round(avg(placedRecords.map((p) => Number(p.package))))) : '-'],
+          ['Highest package', placedRecords.length ? inr(Math.max(...placedRecords.map((p) => Number(p.package)))) : '-'],
+        ],
+        chart: {
+          type: 'donut',
+          title: 'Placement summary',
+          data: placementSegments,
+          centerValue: eligStudents.length,
+          centerLabel: 'Eligible students',
+          emptyText: 'Placement data not available.',
+        },
+        placementSummary: {
+          title: 'Course-wise placement',
+          items: rows.map((r) => ({
+            course: r.course,
+            placed: r.placed,
+            eligible: r.eligible,
+            offers: r.offers,
+            rate: Number(r.rate) || 0,
+          })),
+        },
         cols: [V('course', 'Course'), V('eligible', 'Eligible'), V('interviews', 'Interviews'), V('offers', 'Offers'), V('placed', 'Placed'), V('avgPackage', 'Avg. package', { money: true }), V('rate', 'Placement rate', { suffix: '%' })],
         rows
       };
@@ -238,9 +343,93 @@ function Chart({ c }) {
       />
     );
   }
-  if (c.type === 'hbars') return <HBars data={c.data} max={c.max} format={c.format} />;
   if (c.type === 'line') return <LineChart labels={c.labels} series={c.series} format={c.format} />;
-  return <BarChart labels={c.labels} series={c.series} format={c.format} />;
+  return <BarChart labels={c.labels} series={c.series} height={c.height} format={c.format} />;
+}
+
+function TopPerformersCard({ title, items }) {
+  return (
+    <div className="card">
+      <div className="card-h">
+        <div><h3>{title}</h3></div>
+      </div>
+      {items?.length ? (
+        <ul className="top-performers">
+          {items.map((item) => (
+            <li key={item.studentCode} className={`tp-row ${item.rank === 1 ? 'is-top' : ''}`}>
+              <span className="tp-rank">{item.rank}</span>
+              <span className="tp-name">{item.studentName}</span>
+              <span className="tp-score">{item.score}%</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="sub chart-empty">Top performers data not available.</p>
+      )}
+    </div>
+  );
+}
+
+function BatchSummaryCard({ title, items }) {
+  return (
+    <div className="card">
+      <div className="card-h">
+        <div><h3>{title}</h3></div>
+      </div>
+      {items?.length ? (
+        <ul className="batch-summary-list">
+          {items.map((item) => (
+            <li key={item.batch} className="bs-item">
+              <div className="bs-head">
+                <b>{item.batch}</b>
+                <span className="tp-score">
+                  {item.submission !== null ? `${item.submission}% submitted` : 'No assignments'}
+                </span>
+              </div>
+              <div className="bs-bar">
+                <span style={{ width: `${Math.min(100, item.submission ?? 0)}%` }} />
+              </div>
+              <div className="bs-meta">
+                {item.course} · {item.assignments} assignment{item.assignments === 1 ? '' : 's'} · {item.projectsDone}/{item.projects} projects done
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="sub chart-empty">No batch progress data available.</p>
+      )}
+    </div>
+  );
+}
+
+function PlacementBreakdownCard({ title, items }) {
+  return (
+    <div className="card">
+      <div className="card-h">
+        <div><h3>{title}</h3></div>
+      </div>
+      {items?.length ? (
+        <ul className="batch-summary-list">
+          {items.map((item) => (
+            <li key={item.course} className="bs-item">
+              <div className="bs-head">
+                <b>{item.course}</b>
+                <span className="tp-score">{item.placed}/{item.eligible} placed ({item.rate}%)</span>
+              </div>
+              <div className="bs-bar">
+                <span style={{ width: `${Math.min(100, item.rate)}%`, backgroundColor: COLORS.success }} />
+              </div>
+              <div className="bs-meta">
+                {item.offers ? `${item.offers} pending offer${item.offers === 1 ? '' : 's'}` : 'No pending offers'}
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="sub chart-empty">No course placement data available.</p>
+      )}
+    </div>
+  );
 }
 
 export default function Reports() {
@@ -312,8 +501,9 @@ export default function Reports() {
             <span>{r.name}</span>
           </button>
         ))}
-        <button type="button" className="btn ghost" onClick={() => navigate('/exam')} style={{ marginLeft: 'auto' }}>
-          Exam Portal ↗
+        <button type="button" onClick={() => navigate('/exam')}>
+          <Icon name={tabIcon('Examination Reports')} size={16} />
+          <span>Examination Reports</span>
         </button>
       </div>
 
@@ -347,23 +537,21 @@ export default function Reports() {
         ))}
       </div>
 
-      {data.secondaryChart ? (
-        <div className="grid2" style={{ marginBottom: 22 }}>
-          <div className="card">
-            <div className="card-h"><div><h3>{data.chart.title}</h3></div></div>
-            <Chart c={data.chart} />
-          </div>
-          <div className="card">
-            <div className="card-h"><div><h3>{data.secondaryChart.title}</h3></div></div>
-            <Chart c={data.secondaryChart} />
-          </div>
-        </div>
-      ) : (
-        <div className="card" style={{ marginBottom: 22 }}>
+      <div className="report-grid2">
+        <div className="card report-chart-card">
           <div className="card-h"><div><h3>{data.chart.title}</h3></div></div>
           <Chart c={data.chart} />
         </div>
-      )}
+        {data.topPerformers && (
+          <TopPerformersCard title={data.topPerformers.title} items={data.topPerformers.items} />
+        )}
+        {data.batchSummary && (
+          <BatchSummaryCard title={data.batchSummary.title} items={data.batchSummary.items} />
+        )}
+        {data.placementSummary && (
+          <PlacementBreakdownCard title={data.placementSummary.title} items={data.placementSummary.items} />
+        )}
+      </div>
 
       <div className="card" style={{ padding: 0 }}>
         <div className="tw">
