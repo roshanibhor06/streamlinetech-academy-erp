@@ -38,18 +38,43 @@ function findSignedInAdmission() {
   }
 }
 
+function readActiveSession() {
+  try {
+    const rawSession =
+      localStorage.getItem(SESSION_STORAGE_KEY) ||
+      sessionStorage.getItem(SESSION_STORAGE_KEY);
+    return rawSession ? JSON.parse(rawSession) : null;
+  } catch {
+    return null;
+  }
+}
+
 // Read-only: the admissions / admin office records these details.
 export const getStudentProfile = () => {
   const admitted = findSignedInAdmission();
+  const session = readActiveSession();
+  const sessionOverlay =
+    session && session.role === "Student"
+      ? {
+          fullName: session.name || currentStudent.fullName,
+          email: session.email || currentStudent.email,
+          branch: session.branch || currentStudent.branch,
+        }
+      : {};
+
   if (admitted) {
     return getData("/students/me", {
       ...currentStudent,
       ...admitted,
+      ...sessionOverlay,
       id: admitted.studentId || currentStudent.id,
       recordedBy: admitted.recordedBy || "Admin & Admissions Office",
     });
   }
-  return getData("/students/me", currentStudent);
+  return getData("/students/me", {
+    ...currentStudent,
+    ...sessionOverlay,
+  });
 };
 
 export const getEducationDetails = () => {

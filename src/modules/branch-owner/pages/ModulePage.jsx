@@ -270,10 +270,6 @@ function ModuleView({ cfg }) {
         pune: 'PUN',
         nashik: 'NSK',
         bangalore: 'BLR',
-        mumbai: 'MUM',
-        'mumbai central': 'MUM',
-        nagpur: 'NGP',
-        kolhapur: 'KOL',
       };
       const branchCode = branchCodes[branchName.toLowerCase()] || branchName.slice(0, 3).toUpperCase();
       all = all.filter((student) => {
@@ -291,10 +287,6 @@ function ModuleView({ cfg }) {
         pune: 'PUN',
         nashik: 'NSK',
         bangalore: 'BLR',
-        mumbai: 'MUM',
-        'mumbai central': 'MUM',
-        nagpur: 'NGP',
-        kolhapur: 'KOL',
       };
       const branchCode = branchCodes[branchName.toLowerCase()] || branchName.slice(0, 3).toUpperCase();
       all = all.filter((batch) => {

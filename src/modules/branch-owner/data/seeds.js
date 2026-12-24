@@ -74,8 +74,8 @@ export const TRANSFERS = mk(
   ['reference', 'studentCode', 'studentName', 'toBranch', 'requestedOn', 'reason', 'status'],
   [
     ['TRF-PUN-0001', ...sn(8), 'Nashik', '2026-11-28', 'Family relocating to Nashik', 'Pending'],
-    ['TRF-PUN-0002', ...sn(4), 'Mumbai Central', '2026-10-20', 'Closer to new workplace', 'Approved'],
-    ['TRF-PUN-0003', ...sn(9), 'Nagpur', '2026-12-02', 'Moving cities', 'Pending']
+    ['TRF-PUN-0002', ...sn(4), 'Bangalore', '2026-10-20', 'Closer to new workplace', 'Approved'],
+    ['TRF-PUN-0003', ...sn(9), 'Nashik', '2026-12-02', 'Moving cities', 'Pending']
   ]
 );
 

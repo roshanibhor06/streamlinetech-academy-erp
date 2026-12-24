@@ -48,12 +48,13 @@ def run_seed():
         cur.execute("SELECT id, user_code FROM users")
         u_map = {r["user_code"]: r["id"] for r in cur.fetchall()}
 
-        # Accountant assigned to Pune & Nashik (NOT Bangalore, so cross-branch isolation is testable!)
+        # Accountant assigned to all 3 branches: Pune, Nashik, Bangalore
         cur.executemany(
             "INSERT INTO user_branches (user_id, branch_id) VALUES (%s, %s)",
             [
                 (u_map["USR-02"], b_map["Pune"]),
                 (u_map["USR-02"], b_map["Nashik"]),
+                (u_map["USR-02"], b_map["Bangalore"]),
                 (u_map["USR-03"], b_map["Pune"]),
                 (u_map["USR-08"], b_map["Nashik"]),
             ],

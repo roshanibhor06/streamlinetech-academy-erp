@@ -15,6 +15,7 @@ export default function FormField({
   rows = 3,
   disabled = false,
   className = "",
+  children,
 }) {
   const common = {
     id: name,
@@ -33,7 +34,9 @@ export default function FormField({
         {required && <span className="text-danger"> *</span>}
       </label>
 
-      {type === "textarea" ? (
+      {children ? (
+        children
+      ) : type === "textarea" ? (
         <textarea rows={rows} {...common} />
       ) : type === "select" ? (
         <select {...common}>

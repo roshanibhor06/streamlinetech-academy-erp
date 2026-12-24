@@ -2,7 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { Building2, Clock, Lock, Send, ShieldAlert } from 'lucide-react';
 import DashboardOverview from './DashboardOverview';
 import StatusBadge from '../common/StatusBadge';
-import { apiRequest } from '../../utils/apiClient';
+import { apiRequest, getAuthToken } from '../../utils/apiClient';
+import { BRANCH_LIST } from '../../data/mockData';
+
+export function normalizeOwnerBranchName(branchName) {
+  const raw = String(branchName || '').trim();
+  if (!raw || /^all\s+branches$/i.test(raw)) return 'Pune';
+  if (/^pune/i.test(raw)) return 'Pune';
+  if (/^nashik/i.test(raw) || /^mumbai/i.test(raw)) return 'Nashik';
+  if (/^bangalore/i.test(raw) || /^bengaluru/i.test(raw)) return 'Bangalore';
+  return raw;
+}
 
 export default function BranchOwnerFinanceOverview({
   loggedInUser,
@@ -15,49 +25,74 @@ export default function BranchOwnerFinanceOverview({
   caData,
   branchAccessRequests = [],
   branchAccessGrants = [],
+  selectedBranch: controlledBranch,
+  onSelectBranch,
+  sectionTitle = 'Finance Overview',
+  sectionSubtitle = 'Read-only financial overview scoped to your branch. Cross-branch viewing requires Super Admin approval.',
   onRequestBranchAccess,
   onNavigate,
+  children,
 }) {
-  const ownBranch = loggedInUser?.branch || 'Pune';
-  const [selectedBranch, setSelectedBranch] = useState(ownBranch);
+  const ownBranch = normalizeOwnerBranchName(loggedInUser?.branch);
+  const [internalBranch, setInternalBranch] = useState(ownBranch);
+  const selectedBranch = controlledBranch || internalBranch;
+  const setSelectedBranch = onSelectBranch || setInternalBranch;
+
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [apiDashboard, setApiDashboard] = useState(null);
   const [apiBlockInfo, setApiBlockInfo] = useState(null);
 
-  const branchOptions =
-    branches.length > 0
-      ? branches
-      : [
-          { id: 1, name: 'Pune' },
-          { id: 2, name: 'Nashik' },
-          { id: 3, name: 'Bangalore' },
-        ];
+  const canonicalFallback = BRANCH_LIST.map((name, idx) => ({ id: idx + 1, name }));
+  const branchOptions = BRANCH_LIST.map((name, idx) => {
+    const found = (branches || []).find(
+      (b) => normalizeOwnerBranchName(b.name) === name
+    );
+    return found ? { id: found.id, name } : canonicalFallback[idx];
+  });
 
+  const isOwnBranch = selectedBranch === ownBranch;
   const selectedBranchObj = branchOptions.find((b) => b.name === selectedBranch);
 
-  // Check local fallback grant/request state (also verified on backend when token present)
   const hasGrantLocal =
-    selectedBranch === ownBranch ||
+    isOwnBranch ||
     branchAccessGrants.some(
       (g) =>
-        g.ownerEmail?.toLowerCase() === loggedInUser?.email?.toLowerCase() &&
-        g.branch === selectedBranch &&
+        (!g.ownerEmail ||
+          !loggedInUser?.email ||
+          g.ownerEmail.toLowerCase() === loggedInUser.email.toLowerCase()) &&
+        normalizeOwnerBranchName(g.branch || g.branch_name) === selectedBranch &&
         (!g.expiresAt || new Date(g.expiresAt).getTime() > Date.now())
     );
 
   const latestReqLocal = branchAccessRequests.find(
     (r) =>
-      r.ownerEmail?.toLowerCase() === loggedInUser?.email?.toLowerCase() &&
-      r.targetBranch === selectedBranch
+      (!r.ownerEmail ||
+        !loggedInUser?.email ||
+        r.ownerEmail.toLowerCase() === loggedInUser.email.toLowerCase()) &&
+      normalizeOwnerBranchName(r.targetBranch || r.target_branch_name) === selectedBranch
   );
 
   useEffect(() => {
     let cancelled = false;
+
+    // Default branch (ownBranch, e.g. Pune) ALWAYS has direct access without approval.
+    if (isOwnBranch) {
+      setApiBlockInfo(null);
+      setApiDashboard(null);
+      return () => {
+        cancelled = true;
+      };
+    }
+
     setApiBlockInfo(null);
     setApiDashboard(null);
 
-    if (!selectedBranchObj?.id) return () => {};
+    if (!getAuthToken() || !selectedBranchObj?.id) {
+      return () => {
+        cancelled = true;
+      };
+    }
 
     apiRequest(`/api/finance/dashboard?branch_id=${selectedBranchObj.id}`)
       .then((res) => {
@@ -76,11 +111,11 @@ export default function BranchOwnerFinanceOverview({
     return () => {
       cancelled = true;
     };
-  }, [selectedBranch, selectedBranchObj?.id]);
+  }, [isOwnBranch, selectedBranch, selectedBranchObj?.id]);
 
-  // If user selects another branch that isn't granted yet, automatically surface request status or allow submitting
+  // Own branch is NEVER blocked; foreign branches require active grant or approved API response.
   const effectiveBlocked =
-    selectedBranch !== ownBranch &&
+    !isOwnBranch &&
     (apiBlockInfo !== null || (!apiDashboard && !hasGrantLocal));
 
   const effectiveStatus =
@@ -88,7 +123,7 @@ export default function BranchOwnerFinanceOverview({
 
   const handleRequestSubmit = async (e) => {
     e.preventDefault();
-    if (selectedBranch === ownBranch) return;
+    if (isOwnBranch || !onRequestBranchAccess) return;
     setSubmitting(true);
     try {
       await onRequestBranchAccess({
@@ -96,7 +131,7 @@ export default function BranchOwnerFinanceOverview({
         targetBranchId: selectedBranchObj?.id,
         reason:
           reason.trim() ||
-          `Cross-branch finance overview request for ${selectedBranch}`,
+          `Cross-branch finance access request for ${selectedBranch}`,
       });
       setReason('');
     } finally {
@@ -112,11 +147,9 @@ export default function BranchOwnerFinanceOverview({
           <div>
             <h3 className="text-base font-bold text-[#142B4A] flex items-center gap-2">
               <Building2 className="h-5 w-5 text-[#3478C8]" />
-              Finance Overview ({selectedBranch})
+              {sectionTitle} ({selectedBranch})
             </h3>
-            <p className="text-xs text-slate-500">
-              Read-only financial overview scoped to your branch. Cross-branch viewing requires Super Admin approval.
-            </p>
+            <p className="text-xs text-slate-500">{sectionSubtitle}</p>
           </div>
 
           <div className="flex items-center gap-2.5">
@@ -180,7 +213,7 @@ export default function BranchOwnerFinanceOverview({
                           ? ` Remark: ${latestReqLocal.reviewRemark}`
                           : ''
                       }`
-                    : `By default you can only view ${ownBranch} financial data. Submit an access request to Super Admin to view ${selectedBranch}.`}
+                    : `By default you have access to ${ownBranch}. Submit an access request to Super Admin to view ${selectedBranch}.`}
                 </p>
               </div>
             </div>
@@ -207,7 +240,7 @@ export default function BranchOwnerFinanceOverview({
                   type="text"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  placeholder={`e.g. Monthly revenue comparison with ${selectedBranch}`}
+                  placeholder={`e.g. Monthly revenue & student fee check for ${selectedBranch}`}
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#142B4A] focus:border-[#3478C8] focus:outline-none"
                 />
               </div>
@@ -226,6 +259,8 @@ export default function BranchOwnerFinanceOverview({
             </form>
           )}
         </div>
+      ) : children ? (
+        children
       ) : (
         /* Authorized Branch Data: Reuse Accountant DashboardOverview in Read-Only mode */
         <DashboardOverview
@@ -236,6 +271,7 @@ export default function BranchOwnerFinanceOverview({
           approvals={approvals}
           caData={caData}
           selectedBranch={selectedBranch}
+          availableBranches={BRANCH_LIST}
           isReadOnly
           onNavigate={onNavigate}
         />

@@ -22,7 +22,7 @@ export default function SelectionOffersPage({ embedded = false }) {
     offerType: "Full-Time",
     compensation: "",
     joiningDate: "2027-01-05",
-    location: "Pune Main (Hybrid)",
+    location: "Pune (Hybrid)",
     notes: "",
   });
 
@@ -43,7 +43,7 @@ export default function SelectionOffersPage({ embedded = false }) {
       offerType: opp?.kind === "Internship" ? "Internship" : "Full-Time",
       compensation: opp?.compensation || "5.8 LPA",
       joiningDate: "2027-01-05",
-      location: `${opp?.location || "Pune Main"} (${opp?.workMode || "Hybrid"})`,
+      location: `${opp?.location || "Pune"} (${opp?.workMode || "Hybrid"})`,
       notes: "Standard offer package with 15-day onboarding orientation.",
     });
     setOfferModal(app);

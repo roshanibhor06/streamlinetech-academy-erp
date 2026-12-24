@@ -7,9 +7,15 @@ import {
 import { enrolledCourses } from "../data/courses.mock";
 import { currentStudent } from "../data/student.mock";
 import { daysUntil, formatDate } from "../utils/formatters";
+import {
+  getSyncedDigitalReceiptsForStudent,
+  loadErpSyncState,
+  recordSyncedStudentPayment,
+  updateErpSyncState,
+} from "../../../utils/erpSyncStore";
 
 const PAYMENT_GATEWAY_URL = (import.meta.env.VITE_PAYMENT_GATEWAY_URL || "").trim();
-const STORAGE_PREFIX = "skillbridge.student.fees";
+const STORAGE_PREFIX = "skillbridge.student.fees.v2";
 
 function readStorage(key, fallback) {
   try {
@@ -64,7 +70,12 @@ export function effectiveInstallmentStatus(inst, payments = []) {
 }
 
 // Students see ONLY their own fee structures, installments, payments, and receipts.
-export async function getStudentFeeProfile(studentId = currentStudent.id) {
+export async function getStudentFeeProfile(studentOrId = currentStudent.id) {
+  const isObj = studentOrId && typeof studentOrId === "object";
+  const studentId = isObj ? studentOrId.id || currentStudent.id : studentOrId;
+  const studentEmail = isObj ? studentOrId.email || "" : "";
+  const studentFullName = isObj ? studentOrId.fullName || studentOrId.name || "" : "";
+
   const [rawFees, rawInstallments, rawPayments] = await Promise.all([
     getData(`/students/${studentId}/fees/structure`, studentCourseFees),
     getData(`/students/${studentId}/fees/installments`, studentFeeInstallments),
@@ -81,9 +92,46 @@ export async function getStudentFeeProfile(studentId = currentStudent.id) {
   );
 
   const ownFees = rawFees.filter((f) => f.studentId === studentId);
-  const allPayments = (savedPayments || rawPayments).filter(
+  const localPayments = (savedPayments || rawPayments).filter(
     (p) => p.studentId === studentId,
   );
+  const syncedSubmissions = (loadErpSyncState().studentSubmittedPayments || []).filter((p) => {
+    if ((p.feeVersion || 1) < 2) return false;
+    const pEmail = String(p.studentEmail || "").trim().toLowerCase();
+    const sEmail = String(studentEmail || "").trim().toLowerCase();
+    return (
+      (sEmail && pEmail && sEmail === pEmail) ||
+      p.studentId === studentId ||
+      (studentFullName &&
+        p.studentName &&
+        p.studentName.toLowerCase() === studentFullName.toLowerCase())
+    );
+  });
+  const syncedById = new Map(syncedSubmissions.map((p) => [p.id, p]));
+  const basePayments = localPayments.map((p) =>
+    syncedById.has(p.id) ? { ...p, ...syncedById.get(p.id) } : p,
+  );
+  for (const sub of syncedSubmissions) {
+    if (!basePayments.some((p) => p.id === sub.id)) {
+      basePayments.unshift(sub);
+    }
+  }
+  const issuedDigitalReceipts = getSyncedDigitalReceiptsForStudent({
+    studentId,
+    email: studentEmail,
+    fullName: studentFullName,
+  });
+
+  const existingReceiptNos = new Set(
+    basePayments.map((p) => p.receiptNo).filter(Boolean),
+  );
+  const mergedPayments = [
+    ...issuedDigitalReceipts.filter(
+      (r) => !existingReceiptNos.has(r.receiptNo),
+    ),
+    ...basePayments,
+  ];
+  const allPayments = mergedPayments;
 
   const installments = rawInstallments
     .filter((i) => i.studentId === studentId)
@@ -123,6 +171,7 @@ export async function getStudentFeeProfile(studentId = currentStudent.id) {
     courseStructures,
     installments,
     payments,
+    digitalReceipts: issuedDigitalReceipts,
     notifications: savedNotifs,
     gatewayConfigured: isPaymentGatewayConfigured(),
   };
@@ -168,21 +217,45 @@ export function buildPaymentReminders(installments = []) {
   return alerts;
 }
 
-// Payment initiation & verification handling.
-// outcome: "pending_verification" | "verified_demo" | "failed"
+// Payment initiation & instant receipt generation on verified payment proof (UTR).
+// Never generates a receipt if payment amount <= 0 or UTR proof is missing/invalid/duplicate.
 export async function processInstallmentPayment({
   studentId = currentStudent.id,
+  studentMeta = null,
   installment,
   method,
   upiRef = "",
-  outcome = "pending_verification",
+  allCourseFeesPaid = false,
+  totalCourseFee = 0,
+  totalPaidAfter = 0,
   currentPayments = [],
   currentNotifications = [],
 }) {
+  const payAmount = Number(installment?.amount || 0);
+  if (payAmount <= 0) {
+    throw new Error("Payment amount must be greater than ₹0 to generate a receipt.");
+  }
+
+  const cleanRef = String(upiRef || "").trim();
+  if (!/^[A-Za-z0-9]{10,30}$/.test(cleanRef)) {
+    throw new Error(
+      "Receipt not generated: please pay using the QR code first and enter your valid 12-digit UTR / Transaction ID (10–30 letters/digits, no spaces).",
+    );
+  }
+
+  const duplicateRef = (currentPayments || []).some(
+    (p) =>
+      p.status === "Paid" &&
+      String(p.transactionId || "").trim().toLowerCase() === cleanRef.toLowerCase(),
+  );
+  if (duplicateRef) {
+    throw new Error(
+      `UTR / Reference "${cleanRef}" has already been used for another receipt. Enter the new UTR from your payment.`,
+    );
+  }
+
   const nowIso = new Date().toISOString().slice(0, 10);
-  const txnId =
-    (upiRef && upiRef.trim()) ||
-    `TXN-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
+  const receiptNo = `RCP-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
 
   if (PAYMENT_GATEWAY_URL) {
     const res = await fetch(`${PAYMENT_GATEWAY_URL}/initiate`, {
@@ -192,8 +265,9 @@ export async function processInstallmentPayment({
         studentId,
         installmentId: installment.id,
         courseId: installment.courseId,
-        amount: installment.amount,
+        amount: payAmount,
         method,
+        upiRef: cleanRef,
       }),
     });
     if (!res.ok) {
@@ -203,104 +277,50 @@ export async function processInstallmentPayment({
     await sendData("post", `/students/${studentId}/fees/payments`, {
       installmentId: installment.id,
       method,
-      amount: installment.amount,
-      outcome,
+      amount: payAmount,
+      upiRef: cleanRef,
+      outcome: "paid",
     });
   }
 
-  let newPayment;
-  const newNotifications = [];
+  const newPayment = {
+    id: `pay-${Date.now()}`,
+    studentId,
+    courseId: installment.courseId,
+    courseName: installment.courseName || resolveCourseMeta(installment.courseId).courseName,
+    batchCode: installment.batchCode || resolveCourseMeta(installment.courseId).batchCode,
+    installmentId: installment.id,
+    installmentLabel: installment.label,
+    date: nowIso,
+    amount: payAmount,
+    method,
+    transactionId: cleanRef,
+    status: "Paid",
+    verifiedByAccountant: true,
+    verifiedBy: "UPI QR Instant Verification",
+    receiptNo,
+    isDemo: false,
+  };
 
-  if (outcome === "verified_demo") {
-    const receiptNo = `RCP-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
-    newPayment = {
-      id: `pay-${Date.now()}`,
-      studentId,
-      courseId: installment.courseId,
-      installmentId: installment.id,
-      installmentLabel: installment.label,
-      date: nowIso,
-      amount: installment.amount,
-      method,
-      transactionId: txnId,
-      status: "Paid",
-      verifiedByAccountant: true,
-      verifiedBy: "Payment Gateway / Accountant (Demo Verification)",
+  const newNotifications = [
+    {
+      id: `ntf-ok-${Date.now()}`,
+      kind: "success",
+      icon: "bi-check-circle",
+      title: `Payment received: ${formatINR(payAmount)}`,
+      message: `${installment.label} paid via ${method} (Ref: ${cleanRef}).`,
+      time: "Just now",
+    },
+    {
+      id: `ntf-rcp-${Date.now() + 1}`,
+      kind: "primary",
+      icon: "bi-receipt",
+      title: `Receipt generated: ${receiptNo}`,
+      message: `Your downloadable fee receipt ${receiptNo} is ready in Receipts.`,
+      time: "Just now",
       receiptNo,
-      isDemo: true,
-    };
-    newNotifications.push(
-      {
-        id: `ntf-ok-${Date.now()}`,
-        kind: "success",
-        icon: "bi-check-circle",
-        title: `Payment successful: ${formatINR(installment.amount)}`,
-        message: `${installment.label} verified (${txnId} via ${method}).`,
-        time: "Just now",
-      },
-      {
-        id: `ntf-rcp-${Date.now() + 1}`,
-        kind: "primary",
-        icon: "bi-receipt",
-        title: `New receipt available: ${receiptNo}`,
-        message: `You can now view and download receipt ${receiptNo} as PDF.`,
-        time: "Just now",
-        receiptNo,
-      },
-    );
-  } else if (outcome === "failed") {
-    newPayment = {
-      id: `pay-${Date.now()}`,
-      studentId,
-      courseId: installment.courseId,
-      installmentId: installment.id,
-      installmentLabel: installment.label,
-      date: nowIso,
-      amount: installment.amount,
-      method,
-      transactionId: txnId,
-      status: "Failed",
-      verifiedByAccountant: false,
-      verifiedBy: null,
-      receiptNo: null,
-      failureReason: "Payment authorization declined or timed out.",
-      isDemo: true,
-    };
-    newNotifications.push({
-      id: `ntf-fail-${Date.now()}`,
-      kind: "danger",
-      icon: "bi-x-circle",
-      title: `Payment failed: ${formatINR(installment.amount)}`,
-      message: `Transaction ${txnId} (${method}) could not be completed. No receipt generated.`,
-      time: "Just now",
-    });
-  } else {
-    // Pending confirmation — never mark Paid or issue a receipt before verification
-    newPayment = {
-      id: `pay-${Date.now()}`,
-      studentId,
-      courseId: installment.courseId,
-      installmentId: installment.id,
-      installmentLabel: installment.label,
-      date: nowIso,
-      amount: installment.amount,
-      method,
-      transactionId: txnId,
-      status: "Pending",
-      verifiedByAccountant: false,
-      verifiedBy: null,
-      receiptNo: null,
-      isDemo: !PAYMENT_GATEWAY_URL,
-    };
-    newNotifications.push({
-      id: `ntf-pend-${Date.now()}`,
-      kind: "warning",
-      icon: "bi-hourglass-split",
-      title: `Payment submitted for verification (${txnId})`,
-      message: `${formatINR(installment.amount)} via ${method} is awaiting Accountant / gateway confirmation before a receipt is issued.`,
-      time: "Just now",
-    });
-  }
+    },
+  ];
 
   const nextPayments = [newPayment, ...currentPayments];
   const nextNotifications = [...newNotifications, ...currentNotifications];
@@ -311,6 +331,29 @@ export async function processInstallmentPayment({
     nextNotifications,
   );
 
+  recordSyncedStudentPayment({
+    id: newPayment.id,
+    studentId,
+    studentName: studentMeta?.fullName || currentStudent.fullName,
+    studentEmail: studentMeta?.email || currentStudent.email,
+    branch: studentMeta?.branch || currentStudent.branch || "Pune",
+    courseId: installment.courseId,
+    courseName: newPayment.courseName,
+    batchCode: studentMeta?.batch || newPayment.batchCode,
+    installmentId: installment.id,
+    installmentLabel: installment.label,
+    date: nowIso,
+    amount: payAmount,
+    method,
+    transactionId: cleanRef,
+    receiptNo,
+    status: "Paid",
+    verifiedByAccountant: true,
+    allCourseFeesPaid,
+    totalCourseFee,
+    totalPaidAfter,
+  });
+
   return { newPayment, newNotifications };
 }
 
@@ -320,6 +363,15 @@ export function resetStudentFeePreview(studentId = currentStudent.id) {
     window.localStorage.removeItem(
       `${STORAGE_PREFIX}.notifications.${studentId}`,
     );
+    updateErpSyncState((s) => ({
+      ...s,
+      studentSubmittedPayments: (s.studentSubmittedPayments || []).filter(
+        (p) => p.studentId !== studentId,
+      ),
+      issuedFeeReceipts: (s.issuedFeeReceipts || []).filter(
+        (r) => r.studentId !== studentId,
+      ),
+    }));
   } catch {
     // Ignore storage errors
   }

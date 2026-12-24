@@ -1009,6 +1009,8 @@ function createDefaultState() {
     leaveRequests: [],
     projectReviews: [],
     industryWorkspace: null,
+    issuedFeeReceipts: [],
+    studentSubmittedPayments: [],
   };
 }
 
@@ -1071,6 +1073,12 @@ export function loadErpSyncState() {
         parsed.industryWorkspace && typeof parsed.industryWorkspace === 'object'
           ? parsed.industryWorkspace
           : defaults.industryWorkspace,
+      issuedFeeReceipts: Array.isArray(parsed.issuedFeeReceipts)
+        ? parsed.issuedFeeReceipts
+        : defaults.issuedFeeReceipts,
+      studentSubmittedPayments: Array.isArray(parsed.studentSubmittedPayments)
+        ? parsed.studentSubmittedPayments
+        : defaults.studentSubmittedPayments,
     };
   } catch {
     return defaults;
@@ -2741,4 +2749,197 @@ export function saveSyncedTrainerProfile(payload, previousEmail = '') {
   }
 
   return record;
+}
+
+
+/* ---------------- Student Fee Payments & Accountant Digital Receipts ---------------- */
+export function recordSyncedStudentPayment(payload) {
+  const entry = {
+    id: payload.id || `STPAY-${Date.now()}`,
+    studentId: payload.studentId || 'STL-2026-0142',
+    studentName: payload.studentName || 'Student',
+    studentEmail: String(payload.studentEmail || '').trim(),
+    branch: payload.branch || 'Pune',
+    courseId: payload.courseId || 'c1',
+    courseName: payload.courseName || 'Full Stack Development with Python',
+    batchCode: payload.batchCode || 'FSP-2026-A',
+    installmentId: payload.installmentId || '',
+    installmentLabel: payload.installmentLabel || 'Installment Payment',
+    date: payload.date || new Date().toISOString().slice(0, 10),
+    amount: Number(payload.amount) || 0,
+    method: payload.method || 'UPI',
+    transactionId: payload.transactionId || `UPI-${Date.now().toString().slice(-6)}`,
+    receiptNo: payload.receiptNo || null,
+    status: payload.status || 'Paid',
+    verifiedByAccountant: Boolean(payload.verifiedByAccountant),
+    allCourseFeesPaid: Boolean(payload.allCourseFeesPaid),
+    totalCourseFee: Number(payload.totalCourseFee) || 0,
+    totalPaidAfter: Number(payload.totalPaidAfter) || 0,
+    feeVersion: payload.feeVersion || 2,
+    createdAt: new Date().toISOString(),
+  };
+
+  updateErpSyncState((s) => ({
+    ...s,
+    studentSubmittedPayments: [
+      entry,
+      ...(s.studentSubmittedPayments || []).filter((p) => p.id !== entry.id),
+    ],
+    notifications: [
+      {
+        id: `ntf-stpay-${Date.now()}`,
+        roles: ['Accountant'],
+        branch: entry.branch,
+        type: 'fee-payment',
+        title: entry.allCourseFeesPaid
+          ? `All Fees Paid — ${entry.studentName}`
+          : `Student QR Fee Payment: ${entry.studentName}`,
+        message: `${entry.studentName} paid ₹${entry.amount.toLocaleString('en-IN')} (${entry.installmentLabel}, Ref: ${entry.transactionId}).${
+          entry.allCourseFeesPaid ? ' Ready to send Digital Fee Receipt.' : ''
+        }`,
+        time: 'Just now',
+        read: false,
+      },
+      ...(s.notifications || []),
+    ],
+  }));
+
+  return entry;
+}
+
+export function issueSyncedDigitalReceipt(payload) {
+  const receiptNo =
+    payload.receiptNo || `RCP-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
+  const receipt = {
+    id: `D-RCP-${receiptNo}`,
+    receiptNo,
+    studentId: payload.studentId || '',
+    studentName: payload.studentName || 'Student',
+    studentEmail: String(payload.studentEmail || '').trim(),
+    branch: payload.branch || 'Pune',
+    courseId: payload.courseId || 'c1',
+    courseName: payload.courseName || 'Full Stack Web Development',
+    batchCode: payload.batchCode || 'FSP-2026-A',
+    installmentId: payload.installmentId || 'FULL-SETTLEMENT',
+    installmentLabel:
+      payload.installmentLabel || 'Complete Course Fee Settlement (Digital Receipt)',
+    date: payload.date || new Date().toISOString().slice(0, 10),
+    amount: Number(payload.amount) || 0,
+    totalPaid: Number(payload.totalPaid ?? payload.amount) || 0,
+    netPayable: Number(payload.netPayable ?? payload.amount) || 0,
+    method: payload.method || 'UPI',
+    transactionId: payload.transactionId || `DIGI-${Date.now().toString().slice(-6)}`,
+    status: 'Paid',
+    verifiedByAccountant: true,
+    verifiedBy: payload.verifiedBy || 'Rajeshwari Patil (Accountant)',
+    issuedByAccountant: true,
+    allFeesPaid: true,
+    issuedAt: new Date().toISOString(),
+  };
+
+  updateErpSyncState((s) => ({
+    ...s,
+    issuedFeeReceipts: [
+      receipt,
+      ...(s.issuedFeeReceipts || []).filter(
+        (r) =>
+          !(
+            r.receiptNo === receipt.receiptNo &&
+            (r.studentId === receipt.studentId ||
+              (r.studentEmail &&
+                receipt.studentEmail &&
+                r.studentEmail.toLowerCase() === receipt.studentEmail.toLowerCase()))
+          ),
+      ),
+    ],
+    notifications: [
+      {
+        id: `ntf-rcp-${Date.now()}`,
+        roles: ['Student'],
+        targetEmail: receipt.studentEmail || undefined,
+        branch: receipt.branch,
+        type: 'receipt',
+        title: `Digital Fee Receipt Sent: ${receipt.receiptNo}`,
+        message: `${receipt.verifiedBy} issued your official digital fee receipt (${receipt.receiptNo}) for ${receipt.courseName}. Download it in Fees & Receipts -> Receipts.`,
+        receiptNo: receipt.receiptNo,
+        time: 'Just now',
+        read: false,
+      },
+      ...(s.notifications || []),
+    ],
+  }));
+
+  return receipt;
+}
+
+export function decideSyncedStudentPayment(
+  paymentId,
+  { approved, receiptNo = null, verifiedBy = 'Accountant', reason = '' },
+) {
+  let decided = null;
+  updateErpSyncState((s) => {
+    const nextPayments = (s.studentSubmittedPayments || []).map((p) => {
+      if (p.id !== paymentId) return p;
+      decided = {
+        ...p,
+        status: approved ? 'Paid' : 'Failed',
+        verifiedByAccountant: Boolean(approved),
+        verifiedBy: approved ? verifiedBy : null,
+        receiptNo: approved
+          ? receiptNo || `RCP-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`
+          : null,
+        failureReason: approved ? null : reason || 'Payment not received / rejected by Accountant.',
+        decidedAt: new Date().toISOString(),
+      };
+      return decided;
+    });
+
+    const nextNotifications = decided
+      ? [
+          {
+            id: `ntf-dec-${Date.now()}`,
+            roles: ['Student'],
+            targetEmail: decided.studentEmail || undefined,
+            branch: decided.branch,
+            type: decided.status === 'Paid' ? 'receipt' : 'payment-rejected',
+            title:
+              decided.status === 'Paid'
+                ? `Payment Verified & Receipt Issued: ${decided.receiptNo}`
+                : `Payment Verification Rejected`,
+            message:
+              decided.status === 'Paid'
+                ? `Your ₹${Number(decided.amount || 0).toLocaleString('en-IN')} payment (Ref: ${decided.transactionId}) was verified by ${verifiedBy}. Download receipt ${decided.receiptNo} in Fees & Receipts.`
+                : `Your submitted payment (Ref: ${decided.transactionId}) could not be verified. No receipt was generated.`,
+            receiptNo: decided.receiptNo || undefined,
+            time: 'Just now',
+            read: false,
+          },
+          ...(s.notifications || []),
+        ]
+      : s.notifications || [];
+
+    return {
+      ...s,
+      studentSubmittedPayments: nextPayments,
+      notifications: nextNotifications,
+    };
+  });
+  return decided;
+}
+
+export function getSyncedDigitalReceiptsForStudent({ studentId = '', email = '', fullName = '' } = {}) {
+  const list = loadErpSyncState().issuedFeeReceipts || [];
+  const normId = String(studentId || '').trim().toLowerCase();
+  const normEmail = String(email || '').trim().toLowerCase();
+  const normName = String(fullName || '').trim().toLowerCase();
+
+  return list.filter((r) => {
+    const rId = String(r.studentId || '').trim().toLowerCase();
+    const rEmail = String(r.studentEmail || '').trim().toLowerCase();
+    const rName = String(r.studentName || '').trim().toLowerCase();
+    if (normEmail && rEmail && normEmail === rEmail) return true;
+    if (normId && rId && normId === rId) return true;
+    if (normName && rName && normName === rName) return true;
+    return false;
+  });
 }

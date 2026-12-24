@@ -7,7 +7,7 @@ export const studentCourseFees = [
     id: "fee-c1",
     studentId: "STL-2026-0142",
     courseId: "c1",
-    tuitionFee: 60000,
+    tuitionFee: 45001,
     registrationFee: 3000,
     examFee: 4000,
     otherCharges: 5000, // Lab & platform access
@@ -18,7 +18,7 @@ export const studentCourseFees = [
     id: "fee-c2",
     studentId: "STL-2026-0142",
     courseId: "c2",
-    tuitionFee: 22000,
+    tuitionFee: 9001,
     registrationFee: 2000,
     examFee: 2000,
     otherCharges: 2000, // Analytics dataset & cloud lab
@@ -52,7 +52,7 @@ export const studentFeeInstallments = [
     courseId: "c1",
     label: "Installment 3 · Final & Exam Fee",
     dueDate: "2026-12-10",
-    amount: 15000,
+    amount: 1,
     status: "Pending",
   },
   {
@@ -70,7 +70,7 @@ export const studentFeeInstallments = [
     courseId: "c2",
     label: "Installment 2 · Capstone & Exam",
     dueDate: "2026-12-22",
-    amount: 13000,
+    amount: 1,
     status: "Pending",
   },
 ];
@@ -133,7 +133,7 @@ export const studentFeePayments = [
     installmentId: "inst-c1-3",
     installmentLabel: "Installment 3 · Final & Exam Fee",
     date: "2026-12-11",
-    amount: 15000,
+    amount: 1,
     method: "Debit Card",
     transactionId: "TXN-2026-8840",
     status: "Failed",

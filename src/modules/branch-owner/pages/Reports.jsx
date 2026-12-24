@@ -175,7 +175,7 @@ export default function Reports() {
         <span className="sub filt-note">{report.dateField ? 'Date filter applies to ' + report.dateField.replace(/([A-Z])/g, ' $1').toLowerCase() + '.' : 'Date filter does not apply to this report.'}</span>
       </div>
 
-      <div className="print-title"><h2>{report.name} - {api.peek('students', 'Registration & Records').length ? 'Pune Main' : 'Branch'}</h2><p>{from || to ? `Period: ${from ? fmt(from) : 'start'} to ${to ? fmt(to) : 'today'}` : 'All dates'}{course ? ` · ${course}` : ''}</p></div>
+      <div className="print-title"><h2>{report.name} - {api.peek('students', 'Registration & Records').length ? 'Pune' : 'Branch'}</h2><p>{from || to ? `Period: ${from ? fmt(from) : 'start'} to ${to ? fmt(to) : 'today'}` : 'All dates'}{course ? ` · ${course}` : ''}</p></div>
 
       {report.source && <div className="note">Source: <b>{report.source}</b> - read-only data, maintained outside the Branch Owner module.</div>}
 

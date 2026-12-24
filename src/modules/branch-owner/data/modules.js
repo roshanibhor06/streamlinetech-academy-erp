@@ -111,7 +111,7 @@ const STUDENT_TABLES = {
     fields: [
       F('reference', 'Reference', 'id'),
       ...stu(),
-      sel('toBranch', 'Transfer to branch', ['Mumbai Central', 'Nashik', 'Nagpur', 'Kolhapur', 'Other']),
+      sel('toBranch', 'Transfer to branch', ['Pune', 'Nashik', 'Bangalore']),
       dt('requestedOn', 'Requested on', { dmax: 'today' }),
       F('reason', 'Reason', 'textarea', { req: true, table: false }),
       status(['Pending', 'Approved', 'Rejected'])

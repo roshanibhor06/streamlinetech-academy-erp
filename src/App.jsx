@@ -27,6 +27,12 @@ import {
   saveGovernanceState,
 } from "./modules/super-admin/api/superAdminApi";
 import { apiRequest, getAuthToken, setAuthToken } from "./utils/apiClient";
+import {
+  ERP_SYNC_EVENT,
+  decideSyncedStudentPayment,
+  issueSyncedDigitalReceipt,
+  loadErpSyncState,
+} from "./utils/erpSyncStore";
 
 import Sidebar, {
   ADMIN_NAV_ITEMS,
@@ -50,7 +56,9 @@ import ExpenseModule from "./components/modules/ExpenseModule";
 import TransactionModule from "./components/modules/TransactionModule";
 import ReportsModule from "./components/modules/ReportsModule";
 import ApprovalsAuditCAModule from "./components/modules/ApprovalsAuditCAModule";
-import BranchOwnerFinanceOverview from "./components/modules/BranchOwnerFinanceOverview";
+import BranchOwnerFinanceOverview, {
+  normalizeOwnerBranchName,
+} from "./components/modules/BranchOwnerFinanceOverview";
 import StudentPortalView from "./components/modules/StudentPortalView";
 import TrainerPortalView from "./components/modules/TrainerPortalView";
 import IndustryModule from "./modules/industry/IndustryModule";
@@ -200,6 +208,103 @@ export default function App() {
 
   // Toast feedback state
   const [toast, setToast] = useState(null);
+  const [syncSnapshot, setSyncSnapshot] = useState(() => loadErpSyncState());
+
+  useEffect(() => {
+    const refreshSync = () => setSyncSnapshot(loadErpSyncState());
+    window.addEventListener(ERP_SYNC_EVENT, refreshSync);
+    window.addEventListener("storage", refreshSync);
+    return () => {
+      window.removeEventListener(ERP_SYNC_EVENT, refreshSync);
+      window.removeEventListener("storage", refreshSync);
+    };
+  }, []);
+
+  const issuedReceipts = syncSnapshot?.issuedFeeReceipts || [];
+  const submittedStudentPayments = syncSnapshot?.studentSubmittedPayments || [];
+  const pendingStudentPayments = submittedStudentPayments.filter(
+    (p) => p.status === "Pending",
+  );
+
+  // Merge registered Student Portal accounts (e.g. soham / STL-2026-0142) and QR payments into Student Fees
+  const syncedStudents = React.useMemo(() => {
+    const list = [...students];
+    const hasEmail = (email) =>
+      email && list.some((s) => String(s.email || "").toLowerCase() === String(email).toLowerCase());
+
+    registeredUsers
+      .filter((u) => u.role === "Student" && !hasEmail(u.email))
+      .forEach((u, idx) => {
+        list.push({
+          id: u.studentId || `STU-2026-${110 + idx}`,
+          name: u.name || u.email.split("@")[0],
+          email: u.email,
+          phone: u.phone || "+91 98000 00000",
+          course: "Full Stack Development with Python",
+          branch: normalizeOwnerBranchName(u.branch || "Pune"),
+          totalFee: 72002,
+          concession: 8000,
+          paidAmount: 64000,
+          nextDueDate: "2026-12-10",
+          status: "Partial",
+          installments: [
+            { id: "INST-1", label: "Installment 1 · Admission & Tuition", amount: 30000, dueDate: "2026-06-15", paidDate: "2026-06-15", status: "Paid", receiptNo: "RCP-2026-1041", mode: "UPI" },
+            { id: "INST-2", label: "Installment 2 · Mid-Term & Lab", amount: 22000, dueDate: "2026-09-15", paidDate: "2026-09-14", status: "Paid", receiptNo: "RCP-2026-1182", mode: "NetBanking" },
+            { id: "INST-3", label: "Installment 1 · Registration & Modules", amount: 12000, dueDate: "2026-11-16", paidDate: "2026-11-15", status: "Paid", receiptNo: "RCP-2026-1208", mode: "UPI" },
+            { id: "INST-4", label: "Installment 3 · Final & Exam Fee", amount: 1, dueDate: "2026-12-10", paidDate: null, status: "Overdue", receiptNo: null, mode: null },
+            { id: "INST-5", label: "Installment 2 · Capstone & Exam", amount: 1, dueDate: "2026-12-22", paidDate: null, status: "Pending", receiptNo: null, mode: null },
+          ],
+        });
+      });
+
+    return list.map((stu) => {
+      const matchingSubs = submittedStudentPayments.filter(
+        (p) =>
+          (p.studentEmail &&
+            stu.email &&
+            p.studentEmail.toLowerCase() === stu.email.toLowerCase()) ||
+          p.studentId === stu.id ||
+          (p.studentName &&
+            stu.name &&
+            p.studentName.toLowerCase() === stu.name.toLowerCase()),
+      );
+      if (matchingSubs.length === 0) return stu;
+
+      const latestTotalPaid = matchingSubs.reduce(
+        (max, p) => Math.max(max, Number(p.totalPaidAfter) || 0),
+        stu.paidAmount,
+      );
+      const netPayable = Math.max(0, (stu.totalFee || 0) - (stu.concession || 0));
+      const nextPaid = Math.min(netPayable, Math.max(stu.paidAmount || 0, latestTotalPaid));
+      const allCleared =
+        nextPaid >= netPayable || matchingSubs.some((p) => p.allCourseFeesPaid);
+      const finalPaid = allCleared ? netPayable : nextPaid;
+
+      return {
+        ...stu,
+        paidAmount: finalPaid,
+        status: allCleared ? "Paid" : finalPaid > 0 ? "Partial" : stu.status,
+        nextDueDate: allCleared ? null : stu.nextDueDate,
+        installments: (stu.installments || []).map((inst) => {
+          const hit = matchingSubs.find(
+            (p) =>
+              p.installmentId === inst.id ||
+              (p.installmentLabel && inst.label && p.installmentLabel === inst.label),
+          );
+          if (allCleared || (hit && hit.status === "Paid")) {
+            return {
+              ...inst,
+              status: "Paid",
+              paidDate: hit?.date || inst.paidDate || new Date().toISOString().slice(0, 10),
+              receiptNo: hit?.receiptNo || inst.receiptNo || "RCP-VERIFIED",
+              mode: hit?.method || inst.mode || "UPI",
+            };
+          }
+          return inst;
+        }),
+      };
+    });
+  }, [students, registeredUsers, submittedStudentPayments]);
 
   useEffect(() => {
     if (!loggedInUser || !getAuthToken()) return;
@@ -295,7 +400,7 @@ export default function App() {
     setCurrentRole(safeUser.role);
     setSelectedBranch(
       safeUser.role === "Branch Owner"
-        ? safeUser.branch || "Pune"
+        ? normalizeOwnerBranchName(safeUser.branch)
         : "All Branches",
     );
     setActiveModule(getDefaultModuleForRole(safeUser.role));
@@ -362,14 +467,14 @@ export default function App() {
 
   // Derived RBAC flags
   const isReadOnly = currentRole === "Branch Owner";
+  const branchOwnerOwnBranch = normalizeOwnerBranchName(loggedInUser?.branch);
   const accountantAssignedBranches =
-    loggedInUser?.assignedBranches ||
-    (getAuthToken() && dbBranches.length > 0
+    dbBranches.length > 0
       ? dbBranches.map((b) => b.name)
-      : ["Pune", "Nashik"]);
+      : BRANCH_LIST;
   const effectiveBranch =
     currentRole === "Branch Owner"
-      ? loggedInUser?.branch || "Pune"
+      ? normalizeOwnerBranchName(selectedBranch)
       : selectedBranch;
   const selectedBranchId =
     effectiveBranch === "All Branches"
@@ -381,7 +486,7 @@ export default function App() {
     branchName === "All Branches" ||
     accountantAssignedBranches.includes(branchName);
 
-  const scopedStudents = students.filter((s) =>
+  const scopedStudents = syncedStudents.filter((s) =>
     isVisibleToAccountant(s.branch),
   );
   const scopedEmployees = employees.filter((e) =>
@@ -436,16 +541,29 @@ export default function App() {
     mode,
     refId,
     note,
+    sendDigitalReceipt = true,
   }) => {
     const isRefund = paymentType === "Refund";
-    const targetStudent = students.find((s) => s.id === studentId);
+    const targetStudent = syncedStudents.find((s) => s.id === studentId);
     if (!targetStudent) return;
 
-    const todayStr = "2026-12-03";
-    const receiptNo = `RCP-${1250 + transactions.length}`;
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const receiptNo = `RCP-${new Date().getFullYear()}-${1250 + transactions.length}`;
+    const nextConcessionTotal =
+      (targetStudent.concession || 0) + (isRefund ? 0 : concession);
+    const netPayableTotal = Math.max(
+      0,
+      (targetStudent.totalFee || 0) - nextConcessionTotal,
+    );
+    const nextPaidTotal = isRefund
+      ? Math.max(0, (targetStudent.paidAmount || 0) - amount)
+      : (targetStudent.paidAmount || 0) + amount;
+    const clearedAllFees = !isRefund && nextPaidTotal >= netPayableTotal && netPayableTotal > 0;
 
-    setStudents((prev) =>
-      prev.map((student) => {
+    setStudents((prev) => {
+      const existsInBase = prev.some((s) => s.id === studentId);
+      const baseList = existsInBase ? prev : [...prev, targetStudent];
+      return baseList.map((student) => {
         if (student.id !== studentId) return student;
 
         const nextConcession = student.concession + (isRefund ? 0 : concession);
@@ -485,8 +603,12 @@ export default function App() {
           nextDueDate: nextDueInst ? nextDueInst.dueDate : null,
           installments: updatedInstallments,
         };
-      }),
-    );
+      });
+    });
+
+    const resolvedRef =
+      refId ||
+      `${mode.toUpperCase().replace(/\s+/g, "")}-${Date.now().toString().slice(-6)}`;
 
     if (amount > 0) {
       const newTx = {
@@ -497,12 +619,29 @@ export default function App() {
         branch: targetStudent.branch,
         amount,
         mode,
-        refId:
-          refId ||
-          `${mode.toUpperCase().replace(/\s+/g, "")}-${Date.now().toString().slice(-6)}`,
+        refId: resolvedRef,
         status: "Completed",
       };
       setTransactions((prev) => [newTx, ...prev]);
+    }
+
+    if (clearedAllFees && sendDigitalReceipt) {
+      issueSyncedDigitalReceipt({
+        studentId: targetStudent.id,
+        studentName: targetStudent.name,
+        studentEmail: targetStudent.email,
+        branch: targetStudent.branch,
+        courseName: targetStudent.course,
+        installmentLabel: "Complete Course Fee Settlement (Digital Receipt)",
+        amount: netPayableTotal,
+        netPayable: netPayableTotal,
+        totalPaid: nextPaidTotal,
+        date: todayStr,
+        method: mode,
+        transactionId: resolvedRef,
+        receiptNo,
+        verifiedBy: `${loggedInUser?.name || "Rajeshwari Patil"} (${currentRole})`,
+      });
     }
 
     addAuditLog(
@@ -516,8 +655,107 @@ export default function App() {
     showToast(
       isRefund
         ? `Refund of ₹${amount} recorded for ${targetStudent.name}`
-        : `Payment of ₹${amount} recorded for ${targetStudent.name}`,
+        : clearedAllFees && sendDigitalReceipt
+          ? `All fees settled! Payment recorded & Digital Fee Receipt ${receiptNo} sent to ${targetStudent.name}.`
+          : `Payment of ₹${amount} recorded for ${targetStudent.name}`,
     );
+  };
+
+  const handleSendDigitalReceipt = (student) => {
+    if (!student) return;
+    const netPayable = Math.max(0, (student.totalFee || 0) - (student.concession || 0));
+    if (student.paidAmount < netPayable || student.paidAmount <= 0) {
+      showToast(
+        `Cannot send final digital receipt yet — ${student.name} still has a pending balance.`,
+        "warning",
+      );
+      return;
+    }
+
+    const paidInsts = (student.installments || []).filter((i) => i.status === "Paid");
+    const latestInst = paidInsts[paidInsts.length - 1];
+    const receipt = issueSyncedDigitalReceipt({
+      studentId: student.id,
+      studentName: student.name,
+      studentEmail: student.email,
+      branch: student.branch,
+      courseName: student.course,
+      installmentLabel: "Complete Course Fee Settlement (Digital Receipt)",
+      amount: netPayable,
+      netPayable,
+      totalPaid: student.paidAmount,
+      date: latestInst?.paidDate || new Date().toISOString().slice(0, 10),
+      method: latestInst?.mode || "UPI",
+      transactionId: latestInst?.receiptNo || `SETTLED-${Date.now().toString().slice(-6)}`,
+      receiptNo:
+        latestInst?.receiptNo ||
+        `RCP-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`,
+      verifiedBy: `${loggedInUser?.name || "Rajeshwari Patil"} (${currentRole})`,
+    });
+
+    addAuditLog(
+      "Sent Digital Fee Receipt",
+      `${student.name} (${receipt.receiptNo})`,
+      student.branch,
+      "Normal",
+      `${receipt.receiptNo}.pdf`,
+    );
+    showToast(
+      `Digital fee receipt ${receipt.receiptNo} sent to ${student.name}'s Student Portal Receipts.`,
+    );
+  };
+
+  const handleVerifyStudentPayment = (payment, approved) => {
+    if (!payment) return;
+    const receiptNo = approved
+      ? `RCP-${new Date().getFullYear()}-${1250 + transactions.length}`
+      : null;
+    const verifier = `${loggedInUser?.name || "Rajeshwari Patil"} (${currentRole})`;
+    const decided = decideSyncedStudentPayment(payment.id, {
+      approved,
+      receiptNo,
+      verifiedBy: verifier,
+    });
+
+    if (approved && decided) {
+      setTransactions((prev) => [
+        {
+          id: `TXN-${9010 + prev.length}`,
+          date: decided.date || new Date().toISOString().slice(0, 10),
+          type: "Fee",
+          party: `${decided.studentName} (${decided.studentId})`,
+          branch: decided.branch || "Pune",
+          amount: Number(decided.amount || 0),
+          mode: decided.method || "UPI",
+          refId: decided.transactionId,
+          status: "Completed",
+        },
+        ...prev,
+      ]);
+
+      addAuditLog(
+        "Verified Student QR Payment",
+        `${decided.studentName} (${decided.transactionId})`,
+        decided.branch || "Pune",
+        "Normal",
+        `${decided.receiptNo}.pdf`,
+      );
+      showToast(
+        `Verified ₹${Number(decided.amount || 0).toLocaleString("en-IN")} payment from ${decided.studentName}. Receipt ${decided.receiptNo} issued!`,
+      );
+    } else {
+      addAuditLog(
+        "Rejected Unverified QR Payment",
+        `${payment.studentName} (${payment.transactionId})`,
+        payment.branch || "Pune",
+        "Normal",
+        "-",
+      );
+      showToast(
+        `Payment proof (${payment.transactionId}) rejected. No receipt generated.`,
+        "warning",
+      );
+    }
   };
 
   // Module 3 Handlers: AI Reminders
@@ -1447,6 +1685,14 @@ export default function App() {
     return (
       <SuperAdminApp
         user={loggedInUser}
+        financeData={{
+          students,
+          employees,
+          expenses,
+          transactions,
+          approvals,
+          caData,
+        }}
         onLogout={handleLogout}
         onUpdateTwoFactor={handleUpdateTwoFactor}
       />
@@ -1683,6 +1929,8 @@ export default function App() {
                     caData={caData}
                     branchAccessRequests={branchAccessRequests}
                     branchAccessGrants={branchAccessGrants}
+                    selectedBranch={effectiveBranch}
+                    onSelectBranch={setSelectedBranch}
                     onRequestBranchAccess={handleRequestBranchAccess}
                     onNavigate={setActiveModule}
                   />
@@ -1704,14 +1952,41 @@ export default function App() {
                   />
                 )}
 
-              {activeModule === "student-fees" && (
-                <StudentFeeModule
-                  students={scopedStudents}
-                  selectedBranch={effectiveBranch}
-                  isReadOnly={isReadOnly}
-                  onRecordPayment={handleRecordPayment}
-                />
-              )}
+              {activeModule === "student-fees" &&
+                (currentRole === "Branch Owner" ? (
+                  <BranchOwnerFinanceOverview
+                    loggedInUser={loggedInUser}
+                    branches={dbBranches}
+                    branchAccessRequests={branchAccessRequests}
+                    branchAccessGrants={branchAccessGrants}
+                    selectedBranch={effectiveBranch}
+                    onSelectBranch={setSelectedBranch}
+                    sectionTitle="Student Fees"
+                    sectionSubtitle={`Read-only student fee accounts synchronized from Accountant module (${branchOwnerOwnBranch} default access).`}
+                    onRequestBranchAccess={handleRequestBranchAccess}
+                  >
+                    <StudentFeeModule
+                      students={syncedStudents}
+                      selectedBranch={effectiveBranch}
+                      issuedReceipts={issuedReceipts}
+                      isReadOnly
+                      onRecordPayment={handleRecordPayment}
+                    />
+                  </BranchOwnerFinanceOverview>
+                ) : (
+                  <StudentFeeModule
+                    students={scopedStudents}
+                    selectedBranch={effectiveBranch}
+                    issuedReceipts={issuedReceipts}
+                    pendingStudentPayments={pendingStudentPayments.filter((p) =>
+                      isVisibleToAccountant(p.branch),
+                    )}
+                    isReadOnly={isReadOnly}
+                    onRecordPayment={handleRecordPayment}
+                    onSendDigitalReceipt={handleSendDigitalReceipt}
+                    onVerifyStudentPayment={handleVerifyStudentPayment}
+                  />
+                ))}
 
               {activeModule === "ai-reminders" && !isReadOnly && (
                 <AiReminderModule
@@ -1730,34 +2005,96 @@ export default function App() {
                 />
               )}
 
-              {activeModule === "payroll" && (
-                <PayrollModule
-                  employees={scopedEmployees}
-                  selectedBranch={effectiveBranch}
-                  isReadOnly={isReadOnly}
-                  onUpdateSalary={handleUpdateSalary}
-                  onMarkPaid={handleMarkSalaryPaid}
-                />
-              )}
+              {activeModule === "payroll" &&
+                (currentRole === "Branch Owner" ? (
+                  <BranchOwnerFinanceOverview
+                    loggedInUser={loggedInUser}
+                    branches={dbBranches}
+                    branchAccessRequests={branchAccessRequests}
+                    branchAccessGrants={branchAccessGrants}
+                    selectedBranch={effectiveBranch}
+                    onSelectBranch={setSelectedBranch}
+                    sectionTitle="Salary & Payroll"
+                    sectionSubtitle={`Read-only payroll records (${branchOwnerOwnBranch} default access).`}
+                    onRequestBranchAccess={handleRequestBranchAccess}
+                  >
+                    <PayrollModule
+                      employees={employees}
+                      selectedBranch={effectiveBranch}
+                      isReadOnly
+                      onUpdateSalary={handleUpdateSalary}
+                      onMarkPaid={handleMarkSalaryPaid}
+                    />
+                  </BranchOwnerFinanceOverview>
+                ) : (
+                  <PayrollModule
+                    employees={scopedEmployees}
+                    selectedBranch={effectiveBranch}
+                    isReadOnly={isReadOnly}
+                    onUpdateSalary={handleUpdateSalary}
+                    onMarkPaid={handleMarkSalaryPaid}
+                  />
+                ))}
 
-              {activeModule === "expenses" && (
-                <ExpenseModule
-                  expenses={scopedExpenses}
-                  selectedBranch={effectiveBranch}
-                  availableBranches={accountantAssignedBranches}
-                  isReadOnly={isReadOnly}
-                  onSaveExpense={handleSaveExpense}
-                />
-              )}
+              {activeModule === "expenses" &&
+                (currentRole === "Branch Owner" ? (
+                  <BranchOwnerFinanceOverview
+                    loggedInUser={loggedInUser}
+                    branches={dbBranches}
+                    branchAccessRequests={branchAccessRequests}
+                    branchAccessGrants={branchAccessGrants}
+                    selectedBranch={effectiveBranch}
+                    onSelectBranch={setSelectedBranch}
+                    sectionTitle="Branch Expenses"
+                    sectionSubtitle={`Read-only branch expense ledger (${branchOwnerOwnBranch} default access).`}
+                    onRequestBranchAccess={handleRequestBranchAccess}
+                  >
+                    <ExpenseModule
+                      expenses={expenses}
+                      selectedBranch={effectiveBranch}
+                      availableBranches={BRANCH_LIST}
+                      isReadOnly
+                      onSaveExpense={handleSaveExpense}
+                    />
+                  </BranchOwnerFinanceOverview>
+                ) : (
+                  <ExpenseModule
+                    expenses={scopedExpenses}
+                    selectedBranch={effectiveBranch}
+                    availableBranches={accountantAssignedBranches}
+                    isReadOnly={isReadOnly}
+                    onSaveExpense={handleSaveExpense}
+                  />
+                ))}
 
-              {activeModule === "transactions" && (
-                <TransactionModule
-                  transactions={scopedTransactions}
-                  selectedBranch={effectiveBranch}
-                  isReadOnly={isReadOnly}
-                  onNotify={showToast}
-                />
-              )}
+              {activeModule === "transactions" &&
+                (currentRole === "Branch Owner" ? (
+                  <BranchOwnerFinanceOverview
+                    loggedInUser={loggedInUser}
+                    branches={dbBranches}
+                    branchAccessRequests={branchAccessRequests}
+                    branchAccessGrants={branchAccessGrants}
+                    selectedBranch={effectiveBranch}
+                    onSelectBranch={setSelectedBranch}
+                    sectionTitle="Transactions"
+                    sectionSubtitle={`Read-only financial transactions (${branchOwnerOwnBranch} default access).`}
+                    onRequestBranchAccess={handleRequestBranchAccess}
+                  >
+                    <TransactionModule
+                      transactions={transactions}
+                      selectedBranch={effectiveBranch}
+                      isReadOnly
+                      onNotify={showToast}
+                    />
+                  </BranchOwnerFinanceOverview>
+                ) : (
+                  <TransactionModule
+                    transactions={scopedTransactions}
+                    selectedBranch={effectiveBranch}
+                    isReadOnly={isReadOnly}
+                    onNotify={showToast}
+                  />
+                ))}
 
               {activeModule === "reports" && !isReadOnly && (
                 <ReportsModule

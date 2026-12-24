@@ -6,6 +6,7 @@ import {
   Printer,
   Calendar,
   CheckCircle2,
+  Send,
 } from 'lucide-react';
 import { COURSE_FEE_STRUCTURES } from '../../data/mockData';
 import { formatCurrency, formatDate } from '../../utils/formatters';
@@ -17,7 +18,11 @@ export default function StudentFeeModule({
   students,
   selectedBranch,
   isReadOnly,
+  issuedReceipts = [],
+  pendingStudentPayments = [],
   onRecordPayment,
+  onSendDigitalReceipt,
+  onVerifyStudentPayment,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -35,6 +40,8 @@ export default function StudentFeeModule({
   const [concessionAmount, setConcessionAmount] = useState('0');
   const [upiRef, setUpiRef] = useState('');
   const [paymentNote, setPaymentNote] = useState('');
+  const [autoSendReceipt, setAutoSendReceipt] = useState(true);
+  const [formError, setFormError] = useState('');
 
   const filteredStudents = students.filter((student) => {
     const matchesBranch =
@@ -63,6 +70,8 @@ export default function StudentFeeModule({
     setConcessionAmount('0');
     setUpiRef('');
     setPaymentNote('');
+    setAutoSendReceipt(true);
+    setFormError('');
   };
 
   const handlePaymentSubmit = (e) => {
@@ -70,7 +79,22 @@ export default function StudentFeeModule({
     if (!paymentStudent) return;
     const amt = Number(paymentAmount) || 0;
     const concession = Number(concessionAmount) || 0;
-    if (amt <= 0 && concession <= 0) return;
+    if (amt <= 0 && concession <= 0) {
+      setFormError('Enter a valid amount greater than ₹0 before recording payment.');
+      return;
+    }
+    if (
+      paymentType !== 'Refund' &&
+      (paymentMode === 'UPI' || paymentMode === 'Online') &&
+      amt > 0 &&
+      upiRef.trim().length < 6
+    ) {
+      setFormError(
+        'Cannot generate a receipt without payment proof. Enter the 12-digit UTR / UPI Reference No. after scanning the QR (min 6 characters).'
+      );
+      return;
+    }
+    setFormError('');
 
     onRecordPayment({
       studentId: paymentStudent.id,
@@ -80,6 +104,7 @@ export default function StudentFeeModule({
       mode: paymentMode,
       refId: upiRef.trim(),
       note: paymentNote,
+      sendDigitalReceipt: autoSendReceipt,
     });
     setPaymentStudent(null);
   };
@@ -143,6 +168,71 @@ export default function StudentFeeModule({
         </div>
       </div>
 
+      {/* Pending Student UPI QR Verification Queue */}
+      {!isReadOnly &&
+        pendingStudentPayments.filter(
+          (p) => selectedBranch === 'All Branches' || p.branch === selectedBranch
+        ).length > 0 && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 className="text-sm font-bold text-[#142B4A]">
+                  Pending Student UPI QR Payment Verifications
+                </h3>
+                <p className="text-xs text-slate-600">
+                  Verify that the amount was actually received in your UPI account (sohamyeshi-1@okicici) before generating a receipt
+                </p>
+              </div>
+            </div>
+            <div className="space-y-2.5">
+              {pendingStudentPayments
+                .filter(
+                  (p) => selectedBranch === 'All Branches' || p.branch === selectedBranch
+                )
+                .map((pay) => (
+                  <div
+                    key={pay.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-white px-4 py-3"
+                  >
+                    <div>
+                      <p className="text-xs font-bold text-[#142B4A]">
+                        {pay.studentName} ({pay.studentId}) · {pay.branch}
+                      </p>
+                      <p className="text-xs text-slate-600">
+                        {pay.installmentLabel} • Amount:{' '}
+                        <strong className="text-[#3478C8]">
+                          {formatCurrency(pay.amount)}
+                        </strong>{' '}
+                        • UTR Ref:{' '}
+                        <span className="font-mono font-semibold text-[#142B4A]">
+                          {pay.transactionId}
+                        </span>
+                      </p>
+                    </div>
+                    {onVerifyStudentPayment && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onVerifyStudentPayment(pay, false)}
+                          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                        >
+                          Reject (Not Paid)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onVerifyStudentPayment(pay, true)}
+                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                        >
+                          Verify Payment &amp; Issue Receipt
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+            </div>
+          </div>
+        )}
+
       {/* Student Fee Table */}
       <div className="rounded-2xl bg-white p-5 shadow-sm border border-slate-200/80">
         <div className="flex items-center justify-between mb-4">
@@ -174,6 +264,14 @@ export default function StudentFeeModule({
               {filteredStudents.map((student) => {
                 const netFee = student.totalFee - student.concession;
                 const balance = Math.max(0, netFee - student.paidAmount);
+                const allFeesPaid = balance === 0 && student.paidAmount > 0;
+                const alreadySentReceipt = issuedReceipts.some(
+                  (r) =>
+                    r.studentId === student.id ||
+                    (r.studentEmail &&
+                      student.email &&
+                      r.studentEmail.toLowerCase() === student.email.toLowerCase())
+                );
 
                 return (
                   <tr key={student.id} className="hover:bg-[#8EC5F5]/10">
@@ -227,6 +325,21 @@ export default function StudentFeeModule({
                           >
                             <Printer className="h-3.5 w-3.5 inline mr-1 text-[#3478C8]" />
                             Receipt
+                          </button>
+                        )}
+                        {!isReadOnly && allFeesPaid && onSendDigitalReceipt && (
+                          <button
+                            type="button"
+                            onClick={() => onSendDigitalReceipt(student)}
+                            className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                              alreadySentReceipt
+                                ? 'border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                            }`}
+                            title="Send official downloadable digital receipt to Student Portal"
+                          >
+                            <Send className="h-3.5 w-3.5 inline mr-1" />
+                            {alreadySentReceipt ? 'Resend Digital Receipt' : 'Send Digital Receipt'}
                           </button>
                         )}
                         {!isReadOnly && (
@@ -441,15 +554,24 @@ export default function StudentFeeModule({
             {paymentType !== 'Refund' && (paymentMode === 'UPI' || paymentMode === 'Online') && (
               <div>
                 <label className="block text-xs font-semibold text-[#142B4A] mb-1">
-                  UPI Transaction / UTR Reference No.
+                  UPI Transaction / UTR Reference No. <span className="text-rose-600">*</span>
                 </label>
                 <input
                   type="text"
                   value={upiRef}
-                  onChange={(e) => setUpiRef(e.target.value)}
+                  onChange={(e) => {
+                    setUpiRef(e.target.value);
+                    setFormError('');
+                  }}
                   placeholder="Enter 12-digit UPI UTR after student scans & pays"
                   className="w-full rounded-xl border border-slate-200 bg-[#F3F6FB] px-3 py-2 text-sm text-[#142B4A]"
                 />
+              </div>
+            )}
+
+            {formError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                {formError}
               </div>
             )}
 
@@ -480,6 +602,19 @@ export default function StudentFeeModule({
                 className="w-full rounded-xl border border-slate-200 bg-[#F3F6FB] px-3 py-2 text-sm text-[#142B4A]"
               />
             </div>
+
+            {paymentType !== 'Refund' && (
+              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-[#F3F6FB] px-3 py-2 text-xs font-medium text-[#142B4A] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autoSendReceipt}
+                  onChange={(e) => setAutoSendReceipt(e.target.checked)}
+                />
+                <span>
+                  Automatically send downloadable Digital Fee Receipt to student once all fees are paid
+                </span>
+              </label>
+            )}
 
             <div className="flex justify-end gap-2 pt-2">
               <button
