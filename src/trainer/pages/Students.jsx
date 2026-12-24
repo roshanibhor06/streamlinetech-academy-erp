@@ -1,9 +1,11 @@
-import { useState } from 'react';
-import { ArrowLeft, BookOpen, GraduationCap, Plus, Search, Users } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, BookOpen, Plus, Search, X } from 'lucide-react';
 import { COURSES } from '../data/courses';
 import { STUDENTS as INITIAL_STUDENTS } from '../data/students';
 import StatusPill from '../components/StatusPill';
 import FormModal from '../components/FormModal';
+import Student360Profile from '../../components/common/Student360Profile';
+import { ERP_SYNC_EVENT } from '../../utils/erpSyncStore';
 
 const ENRICHED_INITIAL = [
   {
@@ -35,13 +37,48 @@ const ENRICHED_INITIAL = [
   })),
 ];
 
+function mergeSyncedAdmissions(baseList) {
+  try {
+    const raw = window.localStorage.getItem('erp_super_admin_admissions_v1');
+    const admissions = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(admissions) || !admissions.length) return baseList;
+    const seen = new Set(baseList.map((s) => s.id));
+    const extras = admissions
+      .filter((a) => a && a.id && !seen.has(a.id))
+      .map((a) => ({
+        id: a.id,
+        name: a.fullName || a.name || 'New Student',
+        course: a.course || 'Full Stack Development',
+        batch: a.batch || 'Full Stack Batch FS-24',
+        branch: a.branch || 'Pune',
+        attendance: 90,
+        score: 82,
+        email: a.email || 'student@mail.com',
+        status: a.status || 'Active',
+      }));
+    return [...extras, ...baseList];
+  } catch {
+    return baseList;
+  }
+}
+
 export default function Students() {
-  const [students, setStudents] = useState(ENRICHED_INITIAL);
+  const [students, setStudents] = useState(() => mergeSyncedAdmissions(ENRICHED_INITIAL));
   const [selectedBatch, setSelectedBatch] = useState(null);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [search, setSearch] = useState('');
   const [addOpen, setAddOpen] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', status: 'Active' });
+
+  useEffect(() => {
+    const refresh = () => setStudents((prev) => mergeSyncedAdmissions(prev));
+    window.addEventListener(ERP_SYNC_EVENT, refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener(ERP_SYNC_EVENT, refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, []);
 
   const batchCards = COURSES.map((b) => {
     const members = students.filter((s) => s.batch === b.name);
@@ -243,63 +280,36 @@ export default function Students() {
 
       {/* Individual Student Profile Modal */}
       {selectedStudent && (
-        <FormModal title="Student Academic Profile" onClose={() => setSelectedStudent(null)}>
-          <div className="space-y-4 text-xs">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#142B4A] text-sm font-bold text-white">
-                  {selectedStudent.name.split(' ').map((p) => p[0]).join('').slice(0, 2)}
-                </div>
-                <div>
-                  <h4 className="text-base font-bold text-[#142B4A]">{selectedStudent.name}</h4>
-                  <p className="text-slate-500">
-                    {selectedStudent.id} · {selectedStudent.email}
-                  </p>
-                </div>
+              <div>
+                <h3 className="text-base font-bold text-[#142B4A]">Student 360° Academic Profile</h3>
+                <p className="text-xs text-slate-500">Live synchronized view across courses, attendance, assignments, projects &amp; internship.</p>
               </div>
-              <StatusPill status={selectedStudent.status} />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-xl bg-[#F3F6FB] p-3">
-                <p className="flex items-center gap-1 text-slate-500">
-                  <GraduationCap className="h-3.5 w-3.5 text-[#3478C8]" /> Course
-                </p>
-                <p className="mt-1 font-bold text-[#142B4A]">{selectedStudent.course}</p>
-              </div>
-              <div className="rounded-xl bg-[#F3F6FB] p-3">
-                <p className="flex items-center gap-1 text-slate-500">
-                  <Users className="h-3.5 w-3.5 text-[#3478C8]" /> Batch &amp; Branch
-                </p>
-                <p className="mt-1 font-bold text-[#142B4A]">
-                  {selectedStudent.batch} · {selectedStudent.branch}
-                </p>
-              </div>
-              <div className="rounded-xl bg-[#F3F6FB] p-3">
-                <p className="text-slate-500">Attendance</p>
-                <p className="mt-1 text-lg font-bold text-[#3478C8]">
-                  {selectedStudent.attendance}%
-                </p>
-              </div>
-              <div className="rounded-xl bg-[#F3F6FB] p-3">
-                <p className="text-slate-500">Academic Score</p>
-                <p className="mt-1 text-lg font-bold text-emerald-700">
-                  {selectedStudent.score}%
-                </p>
-              </div>
-            </div>
-
-            <div className="flex justify-end">
               <button
                 type="button"
                 onClick={() => setSelectedStudent(null)}
-                className="rounded-xl bg-[#142B4A] px-4 py-2 font-semibold text-white"
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-[#142B4A] cursor-pointer"
+                aria-label="Close modal"
               >
-                Close
+                <X className="h-4 w-4" />
               </button>
             </div>
+
+            <Student360Profile
+              studentId={selectedStudent.id}
+              studentName={selectedStudent.name}
+              studentEmail={selectedStudent.email}
+              fallbackStudent={selectedStudent}
+              viewerRole="Trainer / Mentor"
+            />
           </div>
-        </FormModal>
+        </div>
       )}
 
       {addOpen && (

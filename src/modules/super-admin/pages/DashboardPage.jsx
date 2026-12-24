@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { getAcademics } from '../api/academicsApi';
 import { getBranches, getOverview } from '../api/superAdminApi';
+import { getBranchHealthMetrics, getUnifiedTaskQueue } from '../../../utils/erpAggregators';
+import { ERP_SYNC_EVENT, loadErpSyncState } from '../../../utils/erpSyncStore';
+import TaskApprovalQueue from '../../../components/common/TaskApprovalQueue';
 
 const inr = (n) => '₹' + Number(n).toLocaleString('en-IN');
 const lakh = (n) => '₹' + (n / 100000).toFixed(1) + 'L';
@@ -12,18 +15,21 @@ function getGreeting(date) {
   return 'Good evening';
 }
 
-const TYPE_STYLES = {
-  'Branch Expense': 'bg-[#3478C8]/15 text-[#3478C8]',
-  'Trainer Claim': 'bg-violet-100 text-violet-700',
-  'New CA Details': 'bg-indigo-100 text-indigo-700',
-  'Branch Access Request': 'bg-sky-100 text-sky-700',
-  Leave: 'bg-emerald-100 text-emerald-700',
-};
-
 export default function DashboardPage({ user, onNavigate, branchId, branchName }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [now] = useState(() => new Date());
+  const [syncTick, setSyncTick] = useState(0);
+
+  useEffect(() => {
+    const refresh = () => setSyncTick((t) => t + 1);
+    window.addEventListener(ERP_SYNC_EVENT, refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener(ERP_SYNC_EVENT, refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -75,21 +81,35 @@ export default function DashboardPage({ user, onNavigate, branchId, branchName }
   const activeBranch = branchId == null
     ? null
     : data.branches.find((branch) => Number(branch.id) === Number(branchId));
+  void syncTick;
+  const syncState = loadErpSyncState();
+  const branchHealth = getBranchHealthMetrics(branchName || 'All Branches');
+  const liveTasks = getUnifiedTaskQueue({ role: 'Super Admin', branch: branchName || 'All Branches' });
+  const pendingSyncedCount = liveTasks.filter((t) => t.status === 'Pending' || t.status === 'In Review').length;
   const branchApprovals = branchId == null
     ? data.approvals
     : data.approvals.filter((approval) => Number(approval.branch_id) === Number(branchId));
-  const branchActivity = branchId == null
-    ? data.activity
-    : data.activity.filter((activity) => Number(activity.branch_id) === Number(branchId));
+  const syncedNotificationsActivity = (syncState.notifications || []).slice(0, 4).map((n) => ({
+    id: n.id,
+    title: n.title,
+    meta: n.message,
+    time: n.time || 'Recent',
+  }));
+  const branchActivity =
+    syncedNotificationsActivity.length > 0
+      ? syncedNotificationsActivity
+      : branchId == null
+        ? data.activity
+        : data.activity.filter((activity) => Number(activity.branch_id) === Number(branchId));
   const kpis = branchId == null
-    ? data.kpis
+    ? { ...data.kpis, pendingApprovals: Math.max(data.kpis.pendingApprovals, pendingSyncedCount) }
     : {
         students: activeBranch?.students || 0,
         activeCourses: activeBranch?.courses || 0,
         trainers: activeBranch?.trainers || 0,
         revenue: activeBranch?.revenue || 0,
         branches: activeBranch ? 1 : 0,
-        pendingApprovals: branchApprovals.length,
+        pendingApprovals: branchApprovals.length + pendingSyncedCount,
       };
   const kpiCards = [
     { label: 'Total Students', value: kpis.students.toLocaleString('en-IN'), note: branchId == null ? 'View student profiles' : `at ${branchName}`, navTo: 'student-intelligence' },
@@ -131,51 +151,48 @@ export default function DashboardPage({ user, onNavigate, branchId, branchName }
         ))}
       </div>
 
+      {/* Branch Health Overview + Cross-Module Queue */}
+      <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <h3 className="text-sm font-bold text-[#142B4A]">
+              Academy &amp; Branch Health ({branchName || 'All Branches'})
+            </h3>
+            <p className="text-xs text-slate-500">Live syllabus completion, trainer workload, evaluations &amp; placements</p>
+          </div>
+          <span className="text-xs font-semibold text-[#3478C8]">
+            {branchHealth.studentsPerTrainer}:1 student-to-trainer ratio
+          </span>
+        </div>
+        <div className="mt-3 grid gap-3 grid-cols-2 sm:grid-cols-4 text-xs">
+          <div className="rounded-xl bg-[#F3F6FB] p-3">
+            <span className="text-slate-500">Syllabus Completion</span>
+            <p className="mt-1 text-lg font-bold text-[#142B4A]">{branchHealth.courseCompletionPct}%</p>
+          </div>
+          <div className="rounded-xl bg-[#F3F6FB] p-3">
+            <span className="text-slate-500">Pending Evaluations</span>
+            <p className="mt-1 text-lg font-bold text-amber-700">{branchHealth.pendingEvaluations}</p>
+          </div>
+          <div className="rounded-xl bg-[#F3F6FB] p-3">
+            <span className="text-slate-500">Active Placements</span>
+            <p className="mt-1 text-lg font-bold text-emerald-700">{branchHealth.placementsCount}</p>
+          </div>
+          <div className="rounded-xl bg-[#F3F6FB] p-3">
+            <span className="text-slate-500">Attendance Alerts</span>
+            <p className="mt-1 text-lg font-bold text-rose-700">{branchHealth.lowAttendanceAlerts}</p>
+          </div>
+        </div>
+      </div>
+
       {/* Daily priority: Pending approvals + Recent updates */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-base font-semibold text-[#142B4A]">Pending approvals</h3>
-              <p className="text-xs text-slate-500">Requests waiting for your action</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate?.('approvals')}
-              className="text-xs font-semibold text-[#3478C8] hover:underline"
-            >
-              Open queue
-            </button>
-          </div>
-          {branchApprovals.length === 0 ? (
-            <p className="mt-4 rounded-lg bg-[#F3F6FB] px-3.5 py-3 text-sm text-slate-500">
-              No pending approvals right now.
-            </p>
-          ) : (
-            <ul className="mt-3 divide-y divide-[#E2E8F0]">
-              {branchApprovals.map((a) => (
-                <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                          TYPE_STYLES[a.type] || 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {a.type}
-                      </span>
-                      <span className="text-xs text-slate-400">by {a.requested_by}</span>
-                    </div>
-                    <p className="mt-1 truncate text-sm font-medium text-[#142B4A]">{a.title}</p>
-                  </div>
-                  {a.amount != null && (
-                    <span className="shrink-0 text-sm font-semibold text-[#142B4A]">{inr(a.amount)}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <TaskApprovalQueue
+          role="Super Admin"
+          branch={branchName || 'All Branches'}
+          title="Live Cross-Role Approvals & Queries"
+          onNavigate={onNavigate}
+          maxItems={5}
+        />
 
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-5">
           <h3 className="text-base font-semibold text-[#142B4A]">Recent updates</h3>

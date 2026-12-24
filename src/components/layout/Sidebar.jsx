@@ -113,7 +113,7 @@ export const TRAINER_NAV_ITEMS = [
   { id: 'trainer-dashboard', label: 'Home', icon: LayoutDashboard },
   { id: 'trainer-students', label: 'Students', icon: GraduationCap },
   { id: 'trainer-attendance', label: 'Attendance', icon: UserCheck },
-  { id: 'trainer-lessons', label: 'Lessons', icon: BookOpen },
+  { id: 'trainer-lessons', label: 'Courses', icon: BookOpen },
   { id: 'trainer-assignments', label: 'Assignments', icon: BookOpen },
   { id: 'trainer-projects', label: 'Projects', icon: FolderKanban },
   { id: 'trainer-internships', label: 'Internships', icon: Briefcase },

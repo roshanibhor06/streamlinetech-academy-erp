@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import DatePicker from '../components/DatePicker.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
@@ -12,6 +12,8 @@ import { NAV } from '../config.js';
 import { LOW_ATT, attendanceByStudent, overallAttendance, read, avg, sum, countBy } from '../data/analytics.js';
 import { addDays, fmt, inRange, monthKey, monthLabel, todayISO, inr } from '../utils/dates.js';
 import { COLORS } from '../styles/colors.js';
+import { getBranchHealthMetrics } from '../../../utils/erpAggregators.js';
+import TaskApprovalQueue from '../../../components/common/TaskApprovalQueue.jsx';
 
 const PRESETS = [
   ['year', 'This year'], ['3m', 'Last 90 days'], ['month', 'This month'], ['all', 'All time'], ['custom', 'Custom range']
@@ -43,6 +45,7 @@ const k = (v) => (v >= 100000 ? `${+(v / 100000).toFixed(1)}L` : v >= 1000 ? `${
 export default function Dashboard() {
   const { profile } = useProfile();
   const { selectedCourse } = useOwner();
+  const navigate = useNavigate();
   const toast = useToast();
   const [preset, setPreset] = useState('year');
   const [[from, to], setRange] = useState(presetRange('year'));
@@ -217,6 +220,48 @@ export default function Dashboard() {
             <div><small>{label}</small><b>{value}</b><em>{note}</em></div>
           </Link>
         ))}
+      </div>
+
+      {(() => {
+        const health = getBranchHealthMetrics(profile.branch || 'All Branches');
+        return (
+          <div className="card" style={{ marginBottom: 14 }}>
+            <div className="card-h">
+              <div>
+                <h3>Branch Health Overview</h3>
+                <p>Live syllabus progress, trainer ratio &amp; pending evaluations</p>
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+              <div className="rounded-xl bg-[#F3F6FB] p-3">
+                <small className="text-slate-500">Syllabus Completion</small>
+                <div className="text-lg font-bold text-[#142B4A]">{health.courseCompletionPct}%</div>
+              </div>
+              <div className="rounded-xl bg-[#F3F6FB] p-3">
+                <small className="text-slate-500">Pending Reviews</small>
+                <div className="text-lg font-bold text-amber-700">{health.pendingEvaluations}</div>
+              </div>
+              <div className="rounded-xl bg-[#F3F6FB] p-3">
+                <small className="text-slate-500">Trainer Workload</small>
+                <div className="text-lg font-bold text-[#3478C8]">{health.studentsPerTrainer}:1 ratio</div>
+              </div>
+              <div className="rounded-xl bg-[#F3F6FB] p-3">
+                <small className="text-slate-500">Low Attendance Alerts</small>
+                <div className="text-lg font-bold text-rose-700">{health.lowAttendanceAlerts}</div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      <div style={{ marginBottom: 14 }}>
+        <TaskApprovalQueue
+          role="Branch Owner"
+          branch={profile.branch || 'All Branches'}
+          title="Branch Action & Escalation Queue"
+          onNavigate={(path) => navigate(path)}
+          maxItems={4}
+        />
       </div>
 
       <div className="grid2">

@@ -1,6 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle2, FolderKanban, MessageSquare, Search, ExternalLink } from 'lucide-react';
 import FormModal from '../components/FormModal';
+import {
+  ERP_SYNC_EVENT,
+  loadErpSyncState,
+  saveSyncedProjectReview,
+} from '../../utils/erpSyncStore';
 
 const INITIAL_PROJECTS = [
   {
@@ -59,14 +64,49 @@ const STATUS_BADGE = {
   'Needs Revision': 'bg-rose-100 text-rose-700',
 };
 
+function mergeProjectsWithSync() {
+  const synced = loadErpSyncState().projectReviews || [];
+  const merged = INITIAL_PROJECTS.map((p) => {
+    const match = synced.find(
+      (s) =>
+        s.id === p.id ||
+        s.title?.toLowerCase() === p.title.toLowerCase(),
+    );
+    return match ? { ...p, ...match } : p;
+  });
+  for (const s of synced) {
+    if (
+      !merged.some(
+        (m) =>
+          m.id === s.id ||
+          (m.projectId && m.projectId === s.projectId) ||
+          m.title?.toLowerCase() === (s.title || '').toLowerCase(),
+      )
+    ) {
+      merged.unshift(s);
+    }
+  }
+  return merged;
+}
+
 export default function TrainerProjects() {
-  const [projects, setProjects] = useState(INITIAL_PROJECTS);
+  const [projects, setProjects] = useState(mergeProjectsWithSync);
   const [search, setSearch] = useState('');
   const [batchFilter, setBatchFilter] = useState('All');
   const [reviewing, setReviewing] = useState(null);
   const [feedbackDraft, setFeedbackDraft] = useState('');
   const [statusDraft, setStatusDraft] = useState('Verified');
   const [progressDraft, setProgressDraft] = useState(80);
+
+  useEffect(() => {
+    const sync = () => setProjects(mergeProjectsWithSync());
+    window.addEventListener(ERP_SYNC_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(ERP_SYNC_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
 
   const batches = ['All', ...new Set(projects.map((p) => p.batch))];
 
@@ -91,19 +131,19 @@ export default function TrainerProjects() {
   const saveReview = (e) => {
     e.preventDefault();
     if (!reviewing) return;
-    setProjects((prev) =>
-      prev.map((p) =>
-        p.id === reviewing.id
-          ? {
-              ...p,
-              status: statusDraft,
-              progress: Number(progressDraft),
-              feedback: feedbackDraft.trim(),
-              updated: 'Reviewed just now',
-            }
-          : p,
-      ),
-    );
+    saveSyncedProjectReview({
+      id: reviewing.id,
+      projectId: reviewing.projectId,
+      title: reviewing.title,
+      student: reviewing.student,
+      batch: reviewing.batch,
+      repoUrl: reviewing.repoUrl,
+      submissionNote: reviewing.submissionNote,
+      status: statusDraft,
+      progress: Number(progressDraft),
+      feedback: feedbackDraft.trim(),
+    });
+    setProjects(mergeProjectsWithSync());
     setReviewing(null);
   };
 

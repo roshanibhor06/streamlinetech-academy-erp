@@ -17,7 +17,11 @@ import {
   getLeaveRequests,
   applyForLeave,
   cancelLeave,
+  mergeAttendanceWithSync,
+  mergeLeavesWithSync,
 } from "../services/attendanceService";
+import { useStudent } from "../context/StudentContext";
+import { ERP_SYNC_EVENT } from "../../../utils/erpSyncStore";
 import { summarizeAttendance } from "../utils/calculations";
 import { formatDate } from "../utils/formatters";
 import { downloadCSV } from "../utils/downloads";
@@ -770,6 +774,10 @@ function HistoryTab({ records }) {
 
 /* ---------------- Page ---------------- */
 export default function AttendanceManagement() {
+  const { student } = useStudent();
+  const studentId = student?.id || "STL-2026-0142";
+  const studentName = student?.fullName || "Rohan Deshmukh";
+
   const [data, setData] = useState(null);
   const [leaves, setLeaves] = useState([]);
   const [error, setError] = useState("");
@@ -778,7 +786,11 @@ export default function AttendanceManagement() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([getAttendanceRecords(), getHolidays(), getLeaveRequests()])
+    Promise.all([
+      getAttendanceRecords(undefined, studentId, studentName),
+      getHolidays(),
+      getLeaveRequests(studentId, studentName),
+    ])
       .then(([records, holidays, leaveList]) => {
         if (!active) return;
         setData({ records, holidays });
@@ -788,22 +800,42 @@ export default function AttendanceManagement() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [studentId, studentName]);
+
+  useEffect(() => {
+    const syncAtt = () => {
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              records: mergeAttendanceWithSync(
+                prev.records,
+                studentId,
+                studentName,
+              ),
+            }
+          : prev,
+      );
+      setLeaves((prev) => mergeLeavesWithSync(prev, studentId, studentName));
+    };
+    window.addEventListener(ERP_SYNC_EVENT, syncAtt);
+    window.addEventListener("storage", syncAtt);
+    return () => {
+      window.removeEventListener(ERP_SYNC_EVENT, syncAtt);
+      window.removeEventListener("storage", syncAtt);
+    };
+  }, [studentId, studentName]);
 
   const handleApply = async (payload) => {
     try {
-      const saved = await applyForLeave(payload);
-      setLeaves((prev) => [
-        {
-          ...saved,
-          id: Date.now(),
-          status: "Pending",
-          appliedOn: todayISO(),
-          approver: "Kavita Rao",
-        },
-        ...prev,
-      ]);
-      setToast("Leave request submitted");
+      const saved = await applyForLeave({
+        ...payload,
+        studentId,
+        studentName,
+        batch: student?.batch || "FSP-2026-A",
+      });
+      setLeaves((prev) => [saved, ...prev.filter((l) => l.id !== saved.id)]);
+      setToast("Leave request sent to Trainer for review");
     } catch (err) {
       setToast(`Could not submit: ${err.message}`);
     }

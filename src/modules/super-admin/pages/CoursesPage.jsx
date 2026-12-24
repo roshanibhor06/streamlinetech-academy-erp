@@ -19,6 +19,7 @@ const EMPTY_FORM = {
   installmentPlan: '3 Installments',
   description: '',
   branch_ids: [1, 2, 3],
+  assignedTrainers: [],
 };
 
 const inputClass =
@@ -28,6 +29,7 @@ const inr = (amount) => `₹${Number(amount || 0).toLocaleString('en-IN')}`;
 export default function CoursesPage({ branchId, branchName }) {
   const [courses, setCourses] = useState([]);
   const [branches, setBranches] = useState([]);
+  const [trainers, setTrainers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [modal, setModal] = useState(null); // null | { mode: 'add' | 'edit', id?, form }
@@ -40,6 +42,7 @@ export default function CoursesPage({ branchId, branchName }) {
       .then(([data, branchList]) => {
         if (cancelled) return;
         setCourses(data.courses);
+        setTrainers(data.trainers || []);
         setBranches(branchList);
       })
       .catch((error) => !cancelled && setLoadError(error.message))
@@ -69,6 +72,7 @@ export default function CoursesPage({ branchId, branchName }) {
           branchId != null
             ? [Number(branchId)]
             : branches.map((b) => Number(b.id)),
+        assignedTrainers: [],
       },
     });
   };
@@ -88,7 +92,19 @@ export default function CoursesPage({ branchId, branchName }) {
         installmentPlan: course.installmentPlan || '3 Installments',
         description: course.description || '',
         branch_ids: [...(course.branch_ids || [])],
+        assignedTrainers: [...(course.assignedTrainers || [])],
       },
+    });
+  };
+
+  const toggleTrainerChoice = (trainerName) => {
+    setModal((prev) => {
+      const current = prev.form.assignedTrainers || [];
+      const exists = current.includes(trainerName);
+      const next = exists
+        ? current.filter((t) => t !== trainerName)
+        : [...current, trainerName];
+      return { ...prev, form: { ...prev.form, assignedTrainers: next } };
     });
   };
 
@@ -250,6 +266,12 @@ export default function CoursesPage({ branchId, branchName }) {
                   {branchLabels(course.branch_ids)}
                 </span>
               </div>
+              <p className="mt-1.5 text-[11px] text-slate-500">
+                <span className="font-semibold text-[#142B4A]">Trainers: </span>
+                {(course.assignedTrainers || []).length > 0
+                  ? course.assignedTrainers.join(', ')
+                  : 'Not assigned'}
+              </p>
             </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
@@ -459,6 +481,31 @@ export default function CoursesPage({ branchId, branchName }) {
                         }`}
                       >
                         {b.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#142B4A]">
+                  Assign Trainers (only assigned trainers can access this course)
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {trainers.map((t) => {
+                    const checked = (modal.form.assignedTrainers || []).includes(t.name);
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => toggleTrainerChoice(t.name)}
+                        className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                          checked
+                            ? 'border-[#142B4A] bg-[#142B4A] text-white'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        {t.name}
                       </button>
                     );
                   })}

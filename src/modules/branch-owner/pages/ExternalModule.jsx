@@ -1,33 +1,55 @@
-import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { useOwner } from '../components/OwnerContext.jsx';
 import { EXTERNAL } from '../config.js';
 
-// Finance and Examination are built by other team members.
-//  * Finance  -> lives in the same app: we simply switch to their screens (onOpenFinance).
-//  * Examination -> separate module: address is set in config.js (EXAM_URL).
-//    Not set yet -> a simple "coming soon" page is shown (the sidebar stays visible).
+// Finance and Examination remain separate from this role shell:
+//  * Finance  -> switches to existing in-app read-only Finance view (onOpenFinance).
+//  * Examination -> completely separate Examination Portal (VITE_EXAM_URL / EXAM_URL).
 export default function ExternalModule({ id }) {
   const { onOpenFinance } = useOwner();
   const isFinance = id === 'finance';
   const mod = isFinance ? { name: 'Finance & Fees', url: '' } : EXTERNAL[id];
-  const outside = /^https?:\/\//i.test(mod.url);
+  const outside = /^https?:\/\//i.test(mod?.url || '');
 
-  useEffect(() => {
-    if (isFinance && onOpenFinance) onOpenFinance();
-    else if (outside) window.location.replace(mod.url); // replace = the Back button won't bounce you forward again
-  }, [isFinance, onOpenFinance, outside, mod.url]);
+  const openSeparatePortal = () => {
+    if (!outside) return;
+    window.open(mod.url, '_blank', 'noopener,noreferrer');
+  };
 
   return (
     <div className="card ext">
-      <div className="tile t1" style={{ width: 56, height: 56 }}><Icon name={isFinance ? 'wallet' : 'file'} size={26} /></div>
-      <h1 style={{ fontSize: 22 }}>{mod.name}</h1>
-      {isFinance || outside ? (
-        <p className="sub">Opening the {mod.name} module…</p>
+      <div className="tile t1" style={{ width: 56, height: 56 }}>
+        <Icon name={isFinance ? 'wallet' : 'file'} size={26} />
+      </div>
+      <h1 style={{ fontSize: 22 }}>{mod?.name || 'External Portal'}</h1>
+      {isFinance ? (
+        <>
+          <p className="sub">Open the existing Academy Finance overview for your branch.</p>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <button type="button" className="btn" onClick={() => onOpenFinance?.()}>
+              Open Finance Overview
+            </button>
+            <Link className="btn ghost" to="/">Back to dashboard</Link>
+          </div>
+        </>
+      ) : outside ? (
+        <>
+          <p className="sub">
+            The Examination Portal runs as a separate application at <code>{mod.url}</code>.
+          </p>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <button type="button" className="btn" onClick={openSeparatePortal}>
+              Open Separate Examination Portal ↗
+            </button>
+            <Link className="btn ghost" to="/reports">Back to Reports</Link>
+          </div>
+        </>
       ) : (
         <>
-          <p className="sub">The {mod.name} module is being built by a teammate and will open here once it is connected.</p>
+          <p className="sub">
+            The separate Examination Portal URL (<code>VITE_EXAM_URL</code>) is not configured yet. Once connected, you can launch it directly from here.
+          </p>
           <Link className="btn ghost" to="/">Back to dashboard</Link>
         </>
       )}

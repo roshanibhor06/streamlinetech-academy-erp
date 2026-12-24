@@ -12,7 +12,9 @@ import {
   getSyllabus,
   getTimetable,
   getTrainers,
+  mergeSyllabusWithErpSync,
 } from "../services/courseService";
+import { ERP_SYNC_EVENT } from "../../../utils/erpSyncStore";
 import { formatDate, initialsOf } from "../utils/formatters";
 import { downloadCSV } from "../utils/downloads";
 
@@ -280,14 +282,38 @@ function ModulesTab({ course, units, trainerName }) {
                   </button>
                   {isOpen && (
                     <div className="unit-body">
-                      <ul className="topic-list">
-                        {u.topics.map((t) => (
-                          <li key={t}>
-                            <i className="bi bi-dot" />
-                            {t}
-                          </li>
-                        ))}
-                      </ul>
+                      {Array.isArray(u.subTopics) && u.subTopics.length > 0 ? (
+                        <ul className="topic-list">
+                          {u.subTopics.map((st) => {
+                            const done = Boolean(
+                              st.completed || u.status === "Completed",
+                            );
+                            return (
+                              <li key={st.id || st.title}>
+                                <i
+                                  className={`bi ${
+                                    done
+                                      ? "bi-check-circle-fill text-success"
+                                      : "bi-dot"
+                                  }`}
+                                />
+                                <span className={done ? "text-success" : ""}>
+                                  {st.title}
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      ) : (
+                        <ul className="topic-list">
+                          {(u.topics || []).map((t) => (
+                            <li key={t}>
+                              <i className="bi bi-dot" />
+                              {t}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
                   )}
                 </div>
@@ -570,6 +596,24 @@ export default function CourseManagement() {
     };
   }, []);
 
+  useEffect(() => {
+    const syncCourseProgress = () => {
+      setData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          syllabus: mergeSyllabusWithErpSync(prev.courses, prev.syllabus),
+        };
+      });
+    };
+    window.addEventListener(ERP_SYNC_EVENT, syncCourseProgress);
+    window.addEventListener("storage", syncCourseProgress);
+    return () => {
+      window.removeEventListener(ERP_SYNC_EVENT, syncCourseProgress);
+      window.removeEventListener("storage", syncCourseProgress);
+    };
+  }, []);
+
   if (error) {
     return (
       <div className="alert alert-danger">Could not load courses: {error}</div>
@@ -610,9 +654,14 @@ export default function CourseManagement() {
       : batches[0].code;
 
   const batch = batches.find((b) => b.code === activeCode);
-  const course = allCourses.find((c) => c.batchCode === activeCode) || null;
+  const rawCourse = allCourses.find((c) => c.batchCode === activeCode) || null;
   const units =
-    allSyllabus.find((s) => s.courseId === course?.id)?.units || [];
+    allSyllabus.find((s) => s.courseId === rawCourse?.id)?.units || [];
+  const doneModules = units.filter((u) => u.status === "Completed").length;
+  const liveProgress = units.length
+    ? Math.round((doneModules / units.length) * 100)
+    : rawCourse?.progress || 0;
+  const course = rawCourse ? { ...rawCourse, progress: liveProgress } : null;
   const timetable = allTimetable.filter((s) => s.batchCode === activeCode);
 
   const trainerIds = new Set([
@@ -624,8 +673,6 @@ export default function CourseManagement() {
 
   const trainerName = (id) =>
     allTrainers.find((t) => t.id === id)?.name || "Not assigned";
-
-  const doneModules = units.filter((u) => u.status === "Completed").length;
 
   const tabsWithCounts = TABS.map((t) =>
     t.id === "modules"

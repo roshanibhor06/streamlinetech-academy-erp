@@ -20,6 +20,7 @@ import {
 } from "../services/industryPortalService";
 import { downloadOfferLetterPDF } from "../utils/downloads";
 import { daysUntil, formatDate } from "../utils/formatters";
+import { ERP_SYNC_EVENT } from "../../../utils/erpSyncStore";
 
 const TABS = [
   { id: "openings", label: "Openings", icon: "bi-briefcase" },
@@ -80,15 +81,22 @@ export default function IndustryInternship() {
   useEffect(() => {
     if (!student) return undefined;
     let active = true;
-    getStudentIndustryPortalData(student)
-      .then((data) => {
-        if (!active) return;
-        setPortal(data);
-        setLoaded(true);
-      })
-      .catch((err) => active && setError(err.message));
+    const syncPortal = () => {
+      getStudentIndustryPortalData(student)
+        .then((data) => {
+          if (!active) return;
+          setPortal(data);
+          setLoaded(true);
+        })
+        .catch((err) => active && setError(err.message));
+    };
+    syncPortal();
+    window.addEventListener(ERP_SYNC_EVENT, syncPortal);
+    window.addEventListener("storage", syncPortal);
     return () => {
       active = false;
+      window.removeEventListener(ERP_SYNC_EVENT, syncPortal);
+      window.removeEventListener("storage", syncPortal);
     };
   }, [student]);
 

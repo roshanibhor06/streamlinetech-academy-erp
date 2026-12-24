@@ -4,7 +4,10 @@ import axios from "axios";
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || "http://localhost:8080/api/industry",
+  baseURL:
+    import.meta.env.VITE_INDUSTRY_API_BASE_URL ||
+    import.meta.env.VITE_API_BASE_URL ||
+    (import.meta.env.PROD ? "/api/industry" : "http://localhost:8080/api/industry"),
   timeout: 15000,
   headers: { "Content-Type": "application/json" },
 });
