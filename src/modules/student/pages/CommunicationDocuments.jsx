@@ -15,6 +15,7 @@ import {
   getCertificates,
   getDownloadableReports,
 } from "../services/communicationService";
+import { buildStudent360Data } from "../../../utils/erpAggregators";
 import {
   ERP_SYNC_EVENT,
   getNotificationsForRole,
@@ -29,6 +30,7 @@ const TABS = [
   { id: "notifications", label: "Notifications", icon: "bi-bell" },
   { id: "announcements", label: "Announcements", icon: "bi-megaphone" },
   { id: "queries", label: "Student queries", icon: "bi-question-circle" },
+  { id: "doc-centre", label: "Document Centre", icon: "bi-folder2-open" },
   { id: "certificates", label: "Certificates", icon: "bi-patch-check" },
   {
     id: "reports",
@@ -198,6 +200,70 @@ export default function CommunicationDocuments() {
           onSubmit={handleSubmitQuery}
         />
       )}
+      {tab === "doc-centre" && (() => {
+        const docSummary = buildStudent360Data({
+          studentId: student?.id,
+          studentName: student?.fullName,
+          studentEmail: student?.email,
+          fallbackStudent: student,
+        });
+        return (
+          <div className="card">
+            <div className="card-header d-flex justify-content-between align-items-center">
+              <span>Document Centre (Submissions, Resumes, Offers &amp; Fee Receipts)</span>
+              <span className="small text-muted">{docSummary.documents.length} tracked records</span>
+            </div>
+            <div className="card-body">
+              <div className="row g-3 mb-3">
+                <div className="col-md-4">
+                  <div className="rounded-3 border p-3 bg-light">
+                    <div className="small text-muted">Certificates Issued</div>
+                    <div className="fs-5 fw-bold">{issued}</div>
+                  </div>
+                </div>
+                <div className="col-md-4">
+                  <div className="rounded-3 border p-3 bg-light">
+                    <div className="small text-muted">Verified Fee Receipts</div>
+                    <div className="fs-5 fw-bold">{docSummary.fees.receiptCount}</div>
+                  </div>
+                </div>
+                <div className="col-md-4">
+                  <div className="rounded-3 border p-3 bg-light">
+                    <div className="small text-muted">Uploaded / Issued Files</div>
+                    <div className="fs-5 fw-bold">{docSummary.documents.length}</div>
+                  </div>
+                </div>
+              </div>
+              {docSummary.documents.length === 0 ? (
+                <p className="text-muted small mb-0">
+                  No uploaded assignment deliverables, placement resumes, or company offer letters yet.
+                </p>
+              ) : (
+                <div className="table-responsive">
+                  <table className="table table-sm align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th>Document Name</th>
+                        <th>Category</th>
+                        <th>Date</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {docSummary.documents.map((doc) => (
+                        <tr key={doc.id}>
+                          <td className="fw-semibold">{doc.name}</td>
+                          <td>{doc.category}</td>
+                          <td className="text-muted small">{doc.date}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
       {tab === "certificates" && (
         <CertificatesTab
           certificates={certificates}

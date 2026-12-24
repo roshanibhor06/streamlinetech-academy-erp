@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Megaphone, MessageSquare, Send, ShieldCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, Megaphone, MessageSquare, Send, ShieldCheck, UserCog, XCircle } from 'lucide-react';
 import {
   decideCARequest,
   ERP_SYNC_EVENT,
@@ -20,7 +20,7 @@ const STATUS_PILL = {
   Rejected: 'bg-rose-100 text-rose-700',
 };
 
-export default function CommunicationPage({ branchName }) {
+export default function CommunicationPage({ branchName, onEditProfile }) {
   const [syncState, setSyncState] = useState(() => loadErpSyncState());
   const [tab, setTab] = useState('queries');
   const [toast, setToast] = useState('');
@@ -156,7 +156,7 @@ export default function CommunicationPage({ branchName }) {
           }`}
         >
           <MessageSquare className="h-3.5 w-3.5" />
-          Student Queries ({openQueryCount} open)
+          Queries ({openQueryCount} open)
         </button>
         <button
           type="button"
@@ -194,7 +194,7 @@ export default function CommunicationPage({ branchName }) {
                 type="search"
                 value={querySearch}
                 onChange={(e) => setQuerySearch(e.target.value)}
-                placeholder="Search student or subject..."
+                placeholder="Search user or subject..."
                 className="w-full rounded-lg border border-[#E2E8F0] bg-[#F3F6FB] px-3 py-1.5 text-xs text-[#142B4A] outline-none focus:border-[#3478C8] focus:bg-white"
               />
               <div className="flex flex-wrap gap-1.5">
@@ -236,7 +236,10 @@ export default function CommunicationPage({ branchName }) {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate text-xs font-bold text-[#142B4A]">
-                          {q.studentName || 'Student'}
+                          {q.studentName || 'User'}{' '}
+                          <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold text-slate-600">
+                            {q.requesterRole || 'Student'}
+                          </span>
                         </span>
                         <span
                           className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
@@ -286,18 +289,30 @@ export default function CommunicationPage({ branchName }) {
                       </span>
                     </div>
                     <p className="mt-0.5 text-xs text-slate-500">
-                      {activeQuery.studentName || 'Student'} ({activeQuery.studentId || 'STL-2026-0142'}) · {activeQuery.branch || 'Pune'} · {activeQuery.category}
+                      {activeQuery.requesterRole || 'Student'} · {activeQuery.studentName || 'User'} ({activeQuery.studentId || 'STL-2026-0142'}) · {activeQuery.branch || 'Pune'} · {activeQuery.category}
                     </p>
                   </div>
-                  {activeQuery.status !== 'Closed' && (
-                    <button
-                      type="button"
-                      onClick={() => handleSendReply(activeQuery, 'Closed')}
-                      className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
-                    >
-                      Close thread
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {onEditProfile && (
+                      <button
+                        type="button"
+                        onClick={() => onEditProfile(activeQuery)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#3478C8] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#142B4A]"
+                      >
+                        <UserCog className="h-3.5 w-3.5" />
+                        Edit Profile
+                      </button>
+                    )}
+                    {activeQuery.status !== 'Closed' && (
+                      <button
+                        type="button"
+                        onClick={() => handleSendReply(activeQuery, 'Closed')}
+                        className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                      >
+                        Close thread
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {/* Chat bubbles */}

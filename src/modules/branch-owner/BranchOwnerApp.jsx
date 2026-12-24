@@ -22,7 +22,7 @@ import './styles/index.css';
 //  className "bo-app" = all Branch Owner CSS is limited to this box (see styles/*.css).
 // ============================================================================
 export default function BranchOwnerApp({ user, onLogout, onOpenFinance, onOpenAccounts }) {
-  const seed = user ? { name: user.name, branch: user.branch } : undefined;
+  const seed = user ? { name: user.name, branch: user.branch, email: user.email } : undefined;
 
   return (
     <div className="bo-app">

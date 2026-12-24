@@ -1,8 +1,14 @@
-import { useState } from 'react';
-import { CalendarCheck, CheckCircle2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CalendarCheck, CheckCircle2, XCircle } from 'lucide-react';
 import { ATTENDANCE as INITIAL_ATTENDANCE } from '../data/attendance';
 import { COURSES } from '../data/courses';
 import StatusPill from '../components/StatusPill';
+import {
+  decideSyncedLeaveRequest,
+  ERP_SYNC_EVENT,
+  loadErpSyncState,
+  saveSyncedAttendanceMark,
+} from '../../utils/erpSyncStore';
 
 const STATUS_TO_PILL = {
   Present: 'Active',
@@ -19,20 +25,56 @@ const PILL_TO_LABEL = {
 const SEED_RECORDS = [
   {
     id: 'AT-24090',
+    studentId: 'STL-2026-0142',
     name: 'Rohan Deshmukh',
     batch: 'Full Stack Batch FS-24',
-    date: '19 Dec 2026',
+    date: '2026-12-19',
     status: 'Active',
     note: 'Present',
   },
   ...INITIAL_ATTENDANCE,
 ];
 
+function hydrateRecordsWithSync() {
+  const overrides = loadErpSyncState().attendanceOverrides || [];
+  return SEED_RECORDS.map((r) => {
+    const match = overrides.find(
+      (o) =>
+        (o.recordId && o.recordId === r.id) ||
+        (o.studentName && o.studentName.toLowerCase() === r.name.toLowerCase()),
+    );
+    return match
+      ? {
+          ...r,
+          date: match.date || r.date,
+          status: STATUS_TO_PILL[match.status] || r.status,
+          note: match.note || match.status,
+        }
+      : r;
+  });
+}
+
 export default function Attendance() {
-  const [records, setRecords] = useState(SEED_RECORDS);
+  const [records, setRecords] = useState(hydrateRecordsWithSync);
+  const [leaveRequests, setLeaveRequests] = useState(
+    () => loadErpSyncState().leaveRequests || [],
+  );
   const [selectedBatch, setSelectedBatch] = useState(COURSES[0].name);
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().slice(0, 10));
   const [toast, setToast] = useState('');
+
+  useEffect(() => {
+    const refresh = () => {
+      setRecords(hydrateRecordsWithSync());
+      setLeaveRequests(loadErpSyncState().leaveRequests || []);
+    };
+    window.addEventListener(ERP_SYNC_EVENT, refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener(ERP_SYNC_EVENT, refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, []);
 
   const batchRecords = records.filter((r) => r.batch === selectedBatch);
   const presentCount = batchRecords.filter((r) => r.status === 'Active').length;
@@ -43,6 +85,7 @@ export default function Attendance() {
     : 0;
 
   const markStatus = (recordId, attendanceLabel) => {
+    const target = records.find((r) => r.id === recordId);
     setRecords((prev) =>
       prev.map((r) =>
         r.id === recordId
@@ -55,7 +98,20 @@ export default function Attendance() {
           : r,
       ),
     );
-    setToast(`Updated attendance to ${attendanceLabel}.`);
+    if (target) {
+      saveSyncedAttendanceMark({
+        recordId: target.id,
+        studentId: target.studentId || 'STL-2026-0142',
+        studentName: target.name,
+        batch: target.batch,
+        date: selectedDate,
+        status: attendanceLabel,
+        note: target.note && target.note !== 'Present' && target.note !== 'Late' && target.note !== 'Absent'
+          ? target.note
+          : attendanceLabel,
+      });
+    }
+    setToast(`Marked ${target?.name || 'student'} as ${attendanceLabel} and synced with Student Portal.`);
   };
 
   const updateNote = (recordId, note) => {
@@ -216,6 +272,78 @@ export default function Attendance() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Synced Student Leave Requests */}
+      <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+          <h3 className="text-sm font-bold text-[#142B4A]">
+            Student Leave Requests ({leaveRequests.length})
+          </h3>
+          <span className="text-xs text-slate-500">
+            Decisions update the Student Attendance portal automatically
+          </span>
+        </div>
+        {leaveRequests.length === 0 ? (
+          <p className="px-5 py-6 text-center text-xs text-slate-400">
+            No pending or submitted student leave requests.
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {leaveRequests.map((lv) => (
+              <div
+                key={lv.id}
+                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs"
+              >
+                <div>
+                  <p className="font-bold text-[#142B4A]">
+                    {lv.studentName} · {lv.type} Leave ({lv.from} to {lv.to})
+                  </p>
+                  <p className="text-slate-500">{lv.reason}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <StatusPill
+                    status={
+                      lv.status === 'Approved'
+                        ? 'Active'
+                        : lv.status === 'Rejected'
+                          ? 'Inactive'
+                          : 'Pending'
+                    }
+                  />
+                  {lv.status === 'Pending' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          decideSyncedLeaveRequest(lv.id, 'Approved', 'Trainer / Mentor');
+                          setLeaveRequests(loadErpSyncState().leaveRequests || []);
+                          setToast(`Approved leave for ${lv.studentName}.`);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          decideSyncedLeaveRequest(lv.id, 'Rejected', 'Trainer / Mentor');
+                          setLeaveRequests(loadErpSyncState().leaveRequests || []);
+                          setToast(`Rejected leave for ${lv.studentName}.`);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                      >
+                        <XCircle className="h-3.5 w-3.5" />
+                        Reject
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

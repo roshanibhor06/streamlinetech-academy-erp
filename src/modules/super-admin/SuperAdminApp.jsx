@@ -12,6 +12,7 @@ import AcademicsPage from './pages/AcademicsPage';
 import FinancePage from './pages/FinancePage';
 import IndustryPlacementsPage from './pages/IndustryPlacementsPage';
 import StudentIntelligencePage from './pages/StudentIntelligencePage';
+import ProfilesManagementPage from './pages/ProfilesManagementPage';
 import CommunicationPage from './pages/CommunicationPage';
 import ReportsBIPage from './pages/ReportsBIPage';
 import AuditPage from './pages/AuditPage';
@@ -27,6 +28,7 @@ export default function SuperAdminApp({ user, onLogout, onUpdateTwoFactor }) {
   const [branchesLoading, setBranchesLoading] = useState(true);
   const [branchesError, setBranchesError] = useState('');
   const [selectedBranchKey, setSelectedBranchKey] = useState('all');
+  const [profileTarget, setProfileTarget] = useState(null);
 
   const active = SUPER_ADMIN_NAV.find((item) => item.id === activeModule);
 
@@ -91,6 +93,23 @@ export default function SuperAdminApp({ user, onLogout, onUpdateTwoFactor }) {
           onUpdateTwoFactor={onUpdateTwoFactor}
           onOpenMobileSidebar={() => setMobileOpen(true)}
           rightSlot={branchDropdown}
+          onNavigateTarget={(target) => setActiveModule(target)}
+          onNotificationClick={(n) => {
+            const type = String(n?.type || '').toLowerCase();
+            if (type === 'approval' || type === 'ca' || type === 'transfer') {
+              setActiveModule('approvals');
+            } else if (type === 'audit') {
+              setActiveModule('audit');
+            } else if (type === 'query' || type === 'announcement') {
+              setActiveModule('communication');
+            } else if (type === 'profile') {
+              setActiveModule('profiles');
+            } else if (type === 'syllabus' || type === 'course') {
+              setActiveModule('courses');
+            } else if (type === 'industry' || type === 'offer') {
+              setActiveModule('industry');
+            }
+          }}
         />
 
         <main className="flex-1 p-4 sm:p-6">
@@ -143,10 +162,28 @@ export default function SuperAdminApp({ user, onLogout, onUpdateTwoFactor }) {
               branchId={selectedBranchId}
               branchName={selectedBranchName}
             />
+          ) : activeModule === 'profiles' ? (
+            <ProfilesManagementPage
+              key={`${activeModule}-${selectedBranchKey}`}
+              branchId={selectedBranchId}
+              branchName={selectedBranchName}
+              initialTarget={profileTarget}
+              onClearInitialTarget={() => setProfileTarget(null)}
+            />
           ) : activeModule === 'communication' ? (
             <CommunicationPage
               key={`${activeModule}-${selectedBranchKey}`}
               branchName={selectedBranchName}
+              onEditProfile={(q) => {
+                setProfileTarget({
+                  role: q.requesterRole || 'Student',
+                  identifier:
+                    q.requesterRole === 'Branch Owner' || q.requesterRole === 'Trainer / Mentor'
+                      ? q.requesterEmail || q.studentName
+                      : q.studentId || q.studentName,
+                });
+                setActiveModule('profiles');
+              }}
             />
           ) : activeModule === 'reports' ? (
             <ReportsBIPage

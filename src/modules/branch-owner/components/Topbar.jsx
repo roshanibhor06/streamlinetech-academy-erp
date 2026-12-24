@@ -100,7 +100,27 @@ export default function Topbar({ current, onToggleMenu, onEditProfile }) {
                   className={`block w-full border-b border-slate-100 px-4 py-3 text-left hover:bg-slate-50 ${
                     notification.read ? 'opacity-70' : 'bg-[#F3F8FD]'
                   }`}
-                  onClick={() => markErpNotificationRead(notification.id)}
+                  onClick={() => {
+                    markErpNotificationRead(notification.id);
+                    setNotifOpen(false);
+                    const type = String(notification.type || '').toLowerCase();
+                    if (type === 'syllabus' || type === 'course') {
+                      navigate('/courses');
+                    } else if (type === 'transfer') {
+                      navigate('/students?tab=Transfer%20Requests');
+                    } else if (
+                      type === 'low-attendance' ||
+                      type === 'attendance' ||
+                      type === 'internship' ||
+                      type === 'project'
+                    ) {
+                      navigate('/academic');
+                    } else if (type === 'query' || type === 'announcement') {
+                      navigate('/communication');
+                    } else if (type === 'industry' || type === 'offer') {
+                      navigate('/reports');
+                    }
+                  }}
                 >
                   <b className="block text-xs text-[#142B4A]">{notification.title}</b>
                   <span className="mt-1 block text-xs leading-5 text-slate-600">{notification.message}</span>

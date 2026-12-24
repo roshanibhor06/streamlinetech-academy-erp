@@ -152,11 +152,14 @@ export default function Reports() {
 
       <div className="tabs tabs-no-scrollbar no-print" role="tablist">
         {REPORTS.map((r) => (
-          <button key={r.id} role="tab" aria-selected={r.id === id} className={r.id === id ? 'on' : ''} onClick={() => (r.id === 'exam' ? navigate('/exam') : setId(r.id))}>
+          <button key={r.id} role="tab" aria-selected={r.id === id} className={r.id === id ? 'on' : ''} onClick={() => setId(r.id)}>
             <Icon name={tabIcon(r.name)} size={16} />
-            <span>{r.name}{r.id === 'exam' ? ' ↗' : ''}</span>
+            <span>{r.name}</span>
           </button>
         ))}
+        <button type="button" className="btn ghost" onClick={() => navigate('/exam')} style={{ marginLeft: 'auto' }}>
+          Open External Exam Portal ↗
+        </button>
       </div>
 
       <div className="card filters-card no-print">

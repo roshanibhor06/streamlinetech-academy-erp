@@ -17,11 +17,21 @@ const TYPE_ICONS = {
 };
 const EMPTY = { title: "", date: "", type: "", detail: "" };
 
-export default function TimelineTab({ events, setEvents, notify }) {
+export default function TimelineTab({ events, setEvents, studentId, notify }) {
   const [show, setShow] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [toDelete, setToDelete] = useState(null);
+
+  const storageKey = `skillbridge.student.customTimeline.${studentId || "default"}`;
+  const persistCustom = (list) => {
+    try {
+      const onlyCustom = list.filter((item) => item.custom);
+      window.localStorage.setItem(storageKey, JSON.stringify(onlyCustom));
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
 
   const sorted = [...events].sort((a, b) => b.date.localeCompare(a.date));
   const onChange = (e) =>
@@ -47,23 +57,31 @@ export default function TimelineTab({ events, setEvents, notify }) {
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
-    setEvents((prev) => [
-      {
-        id: `own-${Date.now()}`,
-        date: form.date,
-        title: form.title.trim(),
-        detail: form.detail.trim() || `${form.type} added by you.`,
-        icon: TYPE_ICONS[form.type],
-        custom: true,
-      },
-      ...prev,
-    ]);
+    setEvents((prev) => {
+      const next = [
+        {
+          id: `own-${Date.now()}`,
+          date: form.date,
+          title: form.title.trim(),
+          detail: form.detail.trim() || `${form.type} added by you.`,
+          icon: TYPE_ICONS[form.type],
+          custom: true,
+        },
+        ...prev,
+      ];
+      persistCustom(next);
+      return next;
+    });
     setShow(false);
     notify("Timeline entry added");
   };
 
   const confirmDelete = () => {
-    setEvents((prev) => prev.filter((e) => e.id !== toDelete.id));
+    setEvents((prev) => {
+      const next = prev.filter((e) => e.id !== toDelete.id);
+      persistCustom(next);
+      return next;
+    });
     setToDelete(null);
     notify("Timeline entry deleted");
   };

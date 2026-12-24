@@ -111,11 +111,20 @@ export default function HiringPipelinePage({
     [candidates],
   );
 
+  const findCandidate = (cid = "") => {
+    const clean = String(cid || "").trim().toUpperCase().replace(/^(STL|STU)-/, "");
+    return candidates.find(
+      (c) =>
+        c.id === cid ||
+        String(c.id || "").trim().toUpperCase().replace(/^(STL|STU)-/, "") === clean,
+    );
+  };
+
   const enrichedApps = useMemo(
     () =>
       applications.map((app) => ({
         ...app,
-        candidate: candidates.find((c) => c.id === app.candidateId),
+        candidate: findCandidate(app.candidateId),
         opportunity: opportunities.find((o) => o.id === app.opportunityId),
         statusLabel: displayStatusLabel(app.stage),
       })),
@@ -182,9 +191,11 @@ export default function HiringPipelinePage({
     e.preventDefault();
     if (!offerApp) return;
     releaseOffer({
+      applicationId: offerApp.id,
       candidateId: offerApp.candidateId,
       opportunityId: offerApp.opportunityId,
       roleTitle: offerForm.roleTitle,
+      offerType: offerApp.opportunity?.type || "Full-time",
       compensation: offerForm.compensation,
       joiningDate: offerForm.joiningDate,
     });
@@ -538,7 +549,7 @@ export default function HiringPipelinePage({
           ) : (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {interviews.map((intv) => {
-                const cand = candidates.find((c) => c.id === intv.candidateId);
+                const cand = findCandidate(intv.candidateId);
                 const opp = opportunities.find(
                   (o) => o.id === intv.opportunityId,
                 );
@@ -628,9 +639,7 @@ export default function HiringPipelinePage({
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {offers.map((off) => {
-                      const cand = candidates.find(
-                        (c) => c.id === off.candidateId,
-                      );
+                      const cand = findCandidate(off.candidateId);
                       return (
                         <tr key={off.id}>
                           <td className="py-2.5 font-semibold text-[#142B4A]">
@@ -697,7 +706,7 @@ export default function HiringPipelinePage({
             ) : (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {placements.map((plc) => {
-                  const cand = candidates.find((c) => c.id === plc.candidateId);
+                  const cand = findCandidate(plc.candidateId);
                   return (
                     <div
                       key={plc.id}

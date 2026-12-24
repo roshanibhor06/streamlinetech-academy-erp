@@ -1,7 +1,8 @@
 import { STUDENTS_SEED, TRAINERS_SEED, COURSES_SEED } from '../data/academicsMock';
+import { emitErpSync } from '../../../utils/erpSyncStore';
 
 const wait = (ms = 180) => new Promise((resolve) => setTimeout(resolve, ms));
-const COURSES_STORAGE_KEY = 'erp_super_admin_courses_v1';
+export const COURSES_STORAGE_KEY = 'erp_super_admin_courses_v1';
 
 function withFeeStructure(course) {
   const totalFee = Number(course.fee) || 0;
@@ -26,6 +27,9 @@ function withFeeStructure(course) {
       course.description ||
       `${course.name} covers structured modules, lab sessions, and capstone assessment.`,
     branch_ids: [...(course.branch_ids || [1])],
+    assignedTrainers: Array.isArray(course.assignedTrainers)
+      ? [...course.assignedTrainers]
+      : (COURSES_SEED.find((c) => c.name === course.name)?.assignedTrainers || ['Siddharth Gokhale']),
   };
 }
 
@@ -45,6 +49,7 @@ function getCourseList() {
 function saveCourseList(courses) {
   try {
     localStorage.setItem(COURSES_STORAGE_KEY, JSON.stringify(courses));
+    emitErpSync();
   } catch {
     throw new Error('Could not save courses in this browser. Check available storage.');
   }
@@ -71,6 +76,7 @@ export async function createCourse({
   description,
   branch_ids,
   branch_id,
+  assignedTrainers,
 }) {
   const cleanName = String(name || '').trim();
   const cleanDuration = Number(duration_weeks);
@@ -120,6 +126,7 @@ export async function createCourse({
     students: 0,
     batches: 0,
     branch_ids: assignedBranches,
+    assignedTrainers: Array.isArray(assignedTrainers) ? [...assignedTrainers] : [],
     status: 'Active',
   });
   saveCourseList([course, ...courses]);
@@ -164,6 +171,9 @@ export async function updateCourse(id, payload) {
       Array.isArray(payload.branch_ids) && payload.branch_ids.length > 0
         ? payload.branch_ids.map(Number)
         : existing.branch_ids,
+    assignedTrainers: Array.isArray(payload.assignedTrainers)
+      ? [...payload.assignedTrainers]
+      : existing.assignedTrainers || [],
     status: payload.status ?? existing.status,
   });
 

@@ -607,6 +607,11 @@ const COMM_TABLES = {
     nameKey: 'requestedBy',
     actions: [{ label: 'Mark answered', patch: { status: 'Answered' }, when: (r) => r.status === 'Pending', tone: 'ok' }]
   }),
+  'Admin Queries': table('Query', {
+    canAdd: false,
+    fields: [V('subject', 'Subject'), V('category', 'Topic'), V('submittedOn', 'Date'), V('status', 'Status')],
+    seed: [],
+  }),
   'Communication History': table('Communication', {
     derive: (get) => [
       ...get('communication', 'Student Notifications').map((n) => ({ date: n.sentOn, type: 'Student notification', to: n.audience, title: n.title, status: n.status })),

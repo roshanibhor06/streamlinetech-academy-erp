@@ -51,8 +51,11 @@ function IndustryWorkspace({
   onNavigate,
   toast,
   onDismissToast,
+  loggedInUser,
   corporateInvoices,
   placementDrives,
+  onPayCorporateInvoice,
+  onAddPlacementDrive,
 }) {
   const { loading } = useIndustry();
   const [interviewPrefill, setInterviewPrefill] = useState(null);
@@ -106,6 +109,9 @@ function IndustryWorkspace({
         <CompanyUpdatesPage
           corporateInvoices={corporateInvoices}
           placementDrives={placementDrives}
+          loggedInUser={loggedInUser}
+          onPayCorporateInvoice={onPayCorporateInvoice}
+          onAddPlacementDrive={onAddPlacementDrive}
         />
       );
       break;
@@ -130,6 +136,8 @@ export default function IndustryModule({
   loggedInUser,
   corporateInvoices = [],
   placementDrives = [],
+  onPayCorporateInvoice,
+  onAddPlacementDrive,
 }) {
   const [toast, setToast] = useState(null);
   const handleNavigate = onSelectModule || onNavigate;
@@ -155,8 +163,11 @@ export default function IndustryModule({
         onNavigate={handleNavigate}
         toast={toast}
         onDismissToast={() => setToast(null)}
+        loggedInUser={loggedInUser}
         corporateInvoices={corporateInvoices}
         placementDrives={placementDrives}
+        onPayCorporateInvoice={onPayCorporateInvoice}
+        onAddPlacementDrive={onAddPlacementDrive}
       />
     </IndustryProvider>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, BookCheck, FolderKanban, GraduationCap, Users } from 'lucide-react';
+import { BarChart3, BookCheck, CalendarClock, FolderKanban, GraduationCap, Users } from 'lucide-react';
 import { ERP_SYNC_EVENT, loadErpSyncState } from '../../utils/erpSyncStore';
+import TaskApprovalQueue from '../../components/common/TaskApprovalQueue';
 
 const BATCH_STATS = [
   { batch: 'FS-24', course: 'Full Stack', attendance: 92, performance: 86, projects: 88 },
@@ -16,11 +17,15 @@ const SCORE_BANDS = [
   { label: 'Below 60% (Needs Mentoring)', count: 6, color: 'bg-rose-500' },
 ];
 
-export default function Dashboard() {
-  const [diaryEntries, setDiaryEntries] = useState(() => loadErpSyncState().diaryEntries);
+export default function Dashboard({ onNavigate }) {
+  const [syncState, setSyncState] = useState(() => loadErpSyncState());
+  const diaryEntries = syncState.diaryEntries || [];
+  const assignmentSubmissions = syncState.assignmentSubmissions || [];
+  const projectReviews = syncState.projectReviews || [];
+  const leaveRequests = syncState.leaveRequests || [];
 
   useEffect(() => {
-    const sync = () => setDiaryEntries(loadErpSyncState().diaryEntries);
+    const sync = () => setSyncState(loadErpSyncState());
     window.addEventListener(ERP_SYNC_EVENT, sync);
     window.addEventListener('storage', sync);
     return () => {
@@ -32,6 +37,9 @@ export default function Dashboard() {
   const verifiedDiaries = diaryEntries.filter((d) => d.status === 'Verified').length;
   const pendingDiaries = diaryEntries.filter((d) => d.status === 'Pending').length;
   const rejectedDiaries = diaryEntries.filter((d) => d.status === 'Rejected').length;
+  const pendingAssignments = assignmentSubmissions.filter((s) => s.status === 'Sent for Verification').length;
+  const pendingProjects = projectReviews.filter((p) => p.status === 'In Review').length;
+  const pendingLeaves = leaveRequests.filter((l) => l.status === 'Pending').length;
   const diaryPct = diaryEntries.length
     ? Math.round((verifiedDiaries / diaryEntries.length) * 100)
     : 0;
@@ -141,6 +149,65 @@ export default function Dashboard() {
             })}
           </div>
         </div>
+      </div>
+
+      {/* Today's Teaching Schedule & Pending Review Queues */}
+      <div className="grid gap-5 lg:grid-cols-2">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-[#142B4A]">
+              <CalendarClock className="h-4 w-4 text-[#3478C8]" />
+              Today&apos;s Teaching &amp; Workload Summary
+            </h3>
+            <span className="rounded-full bg-[#F3F6FB] px-2.5 py-0.5 text-[11px] font-semibold text-[#3478C8]">
+              {pendingAssignments + pendingProjects + pendingLeaves + pendingDiaries} action items
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 text-xs">
+            <button
+              type="button"
+              onClick={() => onNavigate?.('trainer-assignments')}
+              className="rounded-xl border border-slate-100 bg-[#F3F6FB] p-3 text-left hover:border-[#3478C8] cursor-pointer"
+            >
+              <p className="text-slate-500">Assignment Evaluations</p>
+              <p className="mt-1 text-lg font-bold text-[#142B4A]">{pendingAssignments} pending</p>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate?.('trainer-projects')}
+              className="rounded-xl border border-slate-100 bg-[#F3F6FB] p-3 text-left hover:border-[#3478C8] cursor-pointer"
+            >
+              <p className="text-slate-500">Project Reviews</p>
+              <p className="mt-1 text-lg font-bold text-[#142B4A]">{pendingProjects} in review</p>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate?.('trainer-attendance')}
+              className="rounded-xl border border-slate-100 bg-[#F3F6FB] p-3 text-left hover:border-[#3478C8] cursor-pointer"
+            >
+              <p className="text-slate-500">Leave Requests</p>
+              <p className="mt-1 text-lg font-bold text-[#142B4A]">{pendingLeaves} pending</p>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate?.('trainer-internships')}
+              className="rounded-xl border border-slate-100 bg-[#F3F6FB] p-3 text-left hover:border-[#3478C8] cursor-pointer"
+            >
+              <p className="text-slate-500">Diary Verifications</p>
+              <p className="mt-1 text-lg font-bold text-[#142B4A]">{pendingDiaries} pending</p>
+            </button>
+          </div>
+          <div className="rounded-xl border border-slate-100 px-3 py-2 text-xs text-slate-600">
+            <strong className="text-[#142B4A]">Batch Sessions:</strong> FS-24 (10:00 AM Lab) · DA-12 (02:00 PM SQL Clinic) · UX-07 (04:30 PM Portfolio Review)
+          </div>
+        </div>
+
+        <TaskApprovalQueue
+          role="Trainer / Mentor"
+          title="Evaluation & Review Queue"
+          onNavigate={onNavigate}
+          maxItems={5}
+        />
       </div>
 
       {/* Graphical Charts Row */}

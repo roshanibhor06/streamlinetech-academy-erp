@@ -23,7 +23,7 @@ const AVATAR_SVG = (initials) =>
     `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#3478C8"/><text x="100" y="128" font-size="76" font-family="Arial, sans-serif" font-weight="700" text-anchor="middle" fill="#ffffff">${initials}</text></svg>`,
   )}`;
 
-const INITIAL_ADMISSIONS = [
+export const INITIAL_ADMISSIONS = [
   {
     id: 'APP-1048',
     studentId: 'STL-2026-0143',

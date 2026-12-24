@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import {
   fetchIndustryBundle,
   saveInterviewApi,
@@ -9,6 +9,12 @@ import {
   updateApplicationStageApi,
   updateCompanyProfileApi,
 } from "../services/industryService";
+import {
+  ERP_SYNC_EVENT,
+  loadSyncedIndustryWorkspace,
+  pushErpNotification,
+  saveSyncedIndustryWorkspace,
+} from "../../../utils/erpSyncStore";
 
 const IndustryContext = createContext(null);
 
@@ -45,29 +51,81 @@ export function IndustryProvider({
 
   const [compareIds, setCompareIds] = useState(["STU-2026-0142", "STU-2026-0134"]);
   const [viewingCandidateId, setViewingCandidateId] = useState(null);
+  const isLocalWriteRef = useRef(false);
+
+  const persistWorkspace = (patch) => {
+    isLocalWriteRef.current = true;
+    saveSyncedIndustryWorkspace(patch);
+    setTimeout(() => {
+      isLocalWriteRef.current = false;
+    }, 0);
+  };
 
   useEffect(() => {
     let active = true;
     fetchIndustryBundle().then((bundle) => {
       if (!active) return;
-      setProfile({
-        ...bundle.profile,
-        name: loggedInUser?.name || bundle.profile.name,
-        contactEmail: loggedInUser?.email || bundle.profile.contactEmail,
-      });
-      setOpportunities(bundle.opportunities);
+      const synced = loadSyncedIndustryWorkspace();
+      const mergedProfile = {
+        ...(synced?.profile || bundle.profile),
+        name: loggedInUser?.name || synced?.profile?.name || bundle.profile.name,
+        contactEmail:
+          loggedInUser?.email ||
+          synced?.profile?.contactEmail ||
+          bundle.profile.contactEmail,
+      };
+      const initOpps = synced?.opportunities || bundle.opportunities;
+      const initApps = synced?.applications || bundle.applications;
+      const initInts = synced?.interviews || bundle.interviews;
+      const initOffers = synced?.offers || bundle.offers;
+      const initPlacements = synced?.placements || bundle.placements;
+      const initSkills = synced?.skillRequirements || bundle.skillRequirements;
+      const initMessages = synced?.messages || bundle.messages;
+
+      setProfile(mergedProfile);
+      setOpportunities(initOpps);
       setCandidates(bundle.candidates);
-      setApplications(bundle.applications);
-      setInterviews(bundle.interviews);
-      setOffers(bundle.offers);
-      setPlacements(bundle.placements);
-      setSkillRequirements(bundle.skillRequirements);
+      setApplications(initApps);
+      setInterviews(initInts);
+      setOffers(initOffers);
+      setPlacements(initPlacements);
+      setSkillRequirements(initSkills);
       setNotifications(bundle.notifications);
-      setMessages(bundle.messages);
+      setMessages(initMessages);
+      if (!synced) {
+        persistWorkspace({
+          profile: mergedProfile,
+          opportunities: initOpps,
+          applications: initApps,
+          interviews: initInts,
+          offers: initOffers,
+          placements: initPlacements,
+          skillRequirements: initSkills,
+          messages: initMessages,
+        });
+      }
       setLoading(false);
     });
+
+    const onSync = () => {
+      if (isLocalWriteRef.current) return;
+      const synced = loadSyncedIndustryWorkspace();
+      if (!synced) return;
+      if (synced.profile) setProfile(synced.profile);
+      if (Array.isArray(synced.opportunities)) setOpportunities(synced.opportunities);
+      if (Array.isArray(synced.applications)) setApplications(synced.applications);
+      if (Array.isArray(synced.interviews)) setInterviews(synced.interviews);
+      if (Array.isArray(synced.offers)) setOffers(synced.offers);
+      if (Array.isArray(synced.placements)) setPlacements(synced.placements);
+      if (Array.isArray(synced.skillRequirements)) setSkillRequirements(synced.skillRequirements);
+      if (Array.isArray(synced.messages)) setMessages(synced.messages);
+    };
+    window.addEventListener(ERP_SYNC_EVENT, onSync);
+    window.addEventListener("storage", onSync);
     return () => {
       active = false;
+      window.removeEventListener(ERP_SYNC_EVENT, onSync);
+      window.removeEventListener("storage", onSync);
     };
   }, [loggedInUser?.name, loggedInUser?.email]);
 
@@ -93,6 +151,7 @@ export function IndustryProvider({
   const updateProfile = async (nextProfile) => {
     await updateCompanyProfileApi(nextProfile);
     setProfile(nextProfile);
+    persistWorkspace({ profile: nextProfile });
     notify("Company profile updated.");
   };
 
@@ -108,9 +167,20 @@ export function IndustryProvider({
       : payload;
 
     await saveOpportunityApi(record, isNew);
-    setOpportunities((prev) =>
-      isNew ? [record, ...prev] : prev.map((o) => (o.id === record.id ? record : o)),
-    );
+    const nextOpps = isNew
+      ? [record, ...opportunities]
+      : opportunities.map((o) => (o.id === record.id ? record : o));
+    setOpportunities(nextOpps);
+    persistWorkspace({ opportunities: nextOpps });
+    if (record.status === "Active") {
+      pushErpNotification({
+        roles: ["Student"],
+        branch: record.location || "Pune",
+        type: "industry",
+        title: isNew ? `New Opening: ${record.title}` : `Opening Updated: ${record.title}`,
+        message: `${profile?.name || "Partner Company"} posted ${record.kind}: ${record.title}. Apply from Jobs & Internships.`,
+      });
+    }
     notify(
       isNew
         ? `Opportunity "${record.title}" created (${record.status}).`
@@ -123,12 +193,16 @@ export function IndustryProvider({
     if (!existing) return;
     const updated = { ...existing, status };
     await saveOpportunityApi(updated, false);
-    setOpportunities((prev) => prev.map((o) => (o.id === id ? updated : o)));
+    const nextOpps = opportunities.map((o) => (o.id === id ? updated : o));
+    setOpportunities(nextOpps);
+    persistWorkspace({ opportunities: nextOpps });
     notify(`"${existing.title}" marked as ${status}.`);
   };
 
   const deleteOpportunity = (id) => {
-    setOpportunities((prev) => prev.filter((o) => o.id !== id));
+    const nextOpps = opportunities.filter((o) => o.id !== id);
+    setOpportunities(nextOpps);
+    persistWorkspace({ opportunities: nextOpps });
     notify("Opportunity removed.");
   };
 
@@ -143,23 +217,23 @@ export function IndustryProvider({
 
     await updateApplicationStageApi(appId, { stage: nextStage, remark: entry.note });
 
-    let linkedCandidateId = null;
-    let linkedOppId = null;
+    const targetApp = applications.find((a) => a.id === appId);
+    const linkedCandidateId = targetApp?.candidateId || null;
+    const linkedOppId = targetApp?.opportunityId || null;
 
-    setApplications((prev) =>
-      prev.map((app) => {
-        if (app.id !== appId) return app;
-        linkedCandidateId = app.candidateId;
-        linkedOppId = app.opportunityId;
-        return {
-          ...app,
-          stage: nextStage,
-          remarks: remark?.trim() || app.remarks,
-          history: [...app.history, entry],
-        };
-      }),
+    const nextApps = applications.map((app) =>
+      app.id !== appId
+        ? app
+        : {
+            ...app,
+            stage: nextStage,
+            remarks: remark?.trim() || app.remarks,
+            history: [...app.history, entry],
+          },
     );
+    setApplications(nextApps);
 
+    let nextPlacements = placements;
     if (linkedCandidateId) {
       if (nextStage === "Joined") {
         setCandidates((prev) =>
@@ -180,37 +254,48 @@ export function IndustryProvider({
       if (nextStage === "Joined") {
         const cand = candidates.find((c) => c.id === linkedCandidateId);
         const opp = opportunities.find((o) => o.id === linkedOppId);
-        setPlacements((prev) => {
-          const exists = prev.some((p) => p.candidateId === linkedCandidateId);
-          if (exists) {
-            return prev.map((p) =>
+        const exists = placements.some((p) => p.candidateId === linkedCandidateId);
+        nextPlacements = exists
+          ? placements.map((p) =>
               p.candidateId === linkedCandidateId
                 ? { ...p, joiningStatus: "Joined", lastCheckIn: todayIso() }
                 : p,
-            );
-          }
-          return [
-            {
-              id: `PLC-${601 + prev.length}`,
-              candidateId: linkedCandidateId,
-              roleTitle: opp?.title || "Trainee Role",
-              company: profile?.name || "TechNova Solutions Pvt. Ltd.",
-              branch: cand?.branch || "Pune Main",
-              workLocation: `${opp?.location || "Pune Main"} (${opp?.workMode || "Hybrid"})`,
-              packageLabel: opp?.compensation || "TBD",
-              joiningDate: todayIso(),
-              joiningStatus: "Joined",
-              internshipProgress: 10,
-              mentorName: profile?.contactPerson || "Assigned Mentor",
-              lastCheckIn: todayIso(),
-              remarks: "Joined via Streamline Tech Industry Portal.",
-            },
-            ...prev,
-          ];
-        });
+            )
+          : [
+              {
+                id: `PLC-${601 + placements.length}`,
+                candidateId: linkedCandidateId,
+                roleTitle: opp?.title || "Trainee Role",
+                company: profile?.name || "TechNova Solutions Pvt. Ltd.",
+                branch: cand?.branch || "Pune Main",
+                workLocation: `${opp?.location || "Pune Main"} (${opp?.workMode || "Hybrid"})`,
+                packageLabel: opp?.compensation || "TBD",
+                joiningDate: todayIso(),
+                joiningStatus: "Joined",
+                internshipProgress: 10,
+                mentorName: profile?.contactPerson || "Assigned Mentor",
+                lastCheckIn: todayIso(),
+                remarks: "Joined via Streamline Tech Industry Portal.",
+              },
+              ...placements,
+            ];
+        setPlacements(nextPlacements);
       }
+
+      const cand = candidates.find((c) => c.id === linkedCandidateId);
+      const opp = opportunities.find((o) => o.id === linkedOppId);
+      pushErpNotification({
+        roles: ["Student"],
+        branch: cand?.branch || "Pune",
+        type: "industry",
+        title: `Application Update: ${nextStage}`,
+        message: `${profile?.name || "Company"} updated your application for ${opp?.title || "Open Role"} to ${nextStage}.`,
+        recipientCodes: [linkedCandidateId, linkedCandidateId.replace(/^STU-/i, "STL-")],
+        recipientNames: cand?.name ? [cand.name] : [],
+      });
     }
 
+    persistWorkspace({ applications: nextApps, placements: nextPlacements });
     notify(`Application ${appId} updated to ${nextStage}.`);
   };
 
@@ -252,7 +337,9 @@ export function IndustryProvider({
       ],
     };
 
-    setApplications((prev) => [newApp, ...prev]);
+    const nextApps = [newApp, ...applications];
+    setApplications(nextApps);
+    persistWorkspace({ applications: nextApps });
     setCandidates((prev) =>
       prev.map((c) =>
         c.id === candidateId && c.placementStatus === "Available"
@@ -260,6 +347,15 @@ export function IndustryProvider({
           : c,
       ),
     );
+    pushErpNotification({
+      roles: ["Student"],
+      branch: cand?.branch || "Pune",
+      type: "industry",
+      title: `Shortlisted for ${opp?.title || "Open Role"}`,
+      message: `${profile?.name || "Partner Company"} shortlisted your profile.`,
+      recipientCodes: [candidateId, candidateId.replace(/^STU-/i, "STL-")],
+      recipientNames: cand?.name ? [cand.name] : [],
+    });
     pushNotification(
       "Candidate",
       `Shortlisted ${cand?.name || candidateId}`,
@@ -310,7 +406,9 @@ export function IndustryProvider({
       ],
     };
 
-    setApplications((prev) => [newApp, ...prev]);
+    const nextApps = [newApp, ...applications];
+    setApplications(nextApps);
+    persistWorkspace({ applications: nextApps });
     if (nextStage === "Selected" || nextStage === "Shortlisted") {
       setCandidates((prev) =>
         prev.map((c) =>
@@ -320,6 +418,15 @@ export function IndustryProvider({
         ),
       );
     }
+    pushErpNotification({
+      roles: ["Student"],
+      branch: cand?.branch || "Pune",
+      type: "industry",
+      title: `Application Status: ${nextStage}`,
+      message: `${profile?.name || "Partner Company"} marked your profile as ${nextStage} for ${opp?.title || "Open Role"}.`,
+      recipientCodes: [candidateId, candidateId.replace(/^STU-/i, "STL-")],
+      recipientNames: cand?.name ? [cand.name] : [],
+    });
     notify(`${cand?.name || "Candidate"} marked as ${nextStage}.`);
   };
 
@@ -332,7 +439,8 @@ export function IndustryProvider({
       feedback: "",
     };
     await saveInterviewApi(newInt, true);
-    setInterviews((prev) => [newInt, ...prev]);
+    const nextInts = [newInt, ...interviews];
+    setInterviews(nextInts);
 
     const linkedApp = applications.find(
       (a) =>
@@ -340,41 +448,61 @@ export function IndustryProvider({
         (a.candidateId === payload.candidateId && a.opportunityId === payload.opportunityId),
     );
     if (linkedApp) {
+      persistWorkspace({ interviews: nextInts });
       await updateApplicationStage(
         linkedApp.id,
         "Interview Scheduled",
-        `Scheduled ${payload.round} on ${payload.date} at ${payload.time}`,
+        `Scheduled ${payload.round || "Technical"} on ${payload.date} at ${payload.time}`,
       );
     } else {
-      const cand = candidates.find((c) => c.id === payload.candidateId);
+      const normCid = (val = "") =>
+      String(val || "").trim().toUpperCase().replace(/^(STL|STU)-/, "");
+    const cand = candidates.find(
+      (c) => c.id === payload.candidateId || normCid(c.id) === normCid(payload.candidateId),
+    );
       const actor = profile?.contactPerson || "Industry HR";
-      setApplications((prev) => [
+      const nextApps = [
         {
-          id: `APP-${301 + prev.length}`,
+          id: `APP-${301 + applications.length}`,
           candidateId: payload.candidateId,
           opportunityId: payload.opportunityId,
           appliedOn: todayIso(),
           stage: "Interview Scheduled",
           matchScore: cand?.academicScore || 85,
-          remarks: `${payload.round} scheduled`,
+          remarks: `${payload.round || "Interview"} scheduled`,
           history: [
             {
               date: todayIso(),
               stage: "Interview Scheduled",
-              note: `${payload.round} scheduled on ${payload.date} at ${payload.time}`,
+              note: `${payload.round || "Interview"} scheduled on ${payload.date} at ${payload.time}`,
               actor,
             },
           ],
         },
-        ...prev,
-      ]);
+        ...applications,
+      ];
+      setApplications(nextApps);
+      persistWorkspace({ interviews: nextInts, applications: nextApps });
     }
 
-    const cand = candidates.find((c) => c.id === payload.candidateId);
+    const normCid = (val = "") =>
+      String(val || "").trim().toUpperCase().replace(/^(STL|STU)-/, "");
+    const cand = candidates.find(
+      (c) => c.id === payload.candidateId || normCid(c.id) === normCid(payload.candidateId),
+    );
+    pushErpNotification({
+      roles: ["Student"],
+      branch: cand?.branch || "Pune",
+      type: "industry",
+      title: `Interview Scheduled: ${payload.date} at ${payload.time}`,
+      message: `${profile?.name || "Partner Company"} scheduled an interview (${payload.mode}). Check Jobs & Internships.`,
+      recipientCodes: [payload.candidateId, String(payload.candidateId).replace(/^STU-/i, "STL-")],
+      recipientNames: cand?.name ? [cand.name] : [],
+    });
     pushNotification(
       "Interview",
       `Interview scheduled with ${cand?.name || payload.candidateId}`,
-      `${payload.round} on ${payload.date} at ${payload.time} (${payload.mode}).`,
+      `${payload.round || "Interview"} on ${payload.date} at ${payload.time} (${payload.mode}).`,
       "industry-interviews",
     );
     notify("Interview scheduled successfully.");
@@ -385,7 +513,9 @@ export function IndustryProvider({
     if (!existing) return;
     const next = { ...existing, ...updates };
     await saveInterviewApi(next, false);
-    setInterviews((prev) => prev.map((i) => (i.id === id ? next : i)));
+    const nextInts = interviews.map((i) => (i.id === id ? next : i));
+    setInterviews(nextInts);
+    persistWorkspace({ interviews: nextInts });
 
     if (outcomeStage && existing.applicationId) {
       await updateApplicationStage(
@@ -406,7 +536,8 @@ export function IndustryProvider({
       status: "Released",
     };
     await saveOfferApi(newOffer, true);
-    setOffers((prev) => [newOffer, ...prev]);
+    const nextOffers = [newOffer, ...offers];
+    setOffers(nextOffers);
 
     if (payload.applicationId) {
       await updateApplicationStage(
@@ -416,29 +547,43 @@ export function IndustryProvider({
       );
     }
 
-    const cand = candidates.find((c) => c.id === payload.candidateId);
-    setPlacements((prev) => {
-      if (prev.some((p) => p.candidateId === payload.candidateId)) return prev;
-      return [
-        {
-          id: `PLC-${601 + prev.length}`,
-          candidateId: payload.candidateId,
-          roleTitle: payload.roleTitle,
-          company: profile?.name || "TechNova Solutions Pvt. Ltd.",
-          branch: cand?.branch || "Pune Main",
-          workLocation: payload.location,
-          packageLabel: payload.compensation,
-          joiningDate: payload.joiningDate,
-          joiningStatus: "Pending Joining",
-          internshipProgress: 0,
-          mentorName: profile?.contactPerson || "Assigned Mentor",
-          lastCheckIn: todayIso(),
-          remarks: "Offer released; awaiting joining confirmation.",
-        },
-        ...prev,
-      ];
-    });
+    const normCid = (val = "") =>
+      String(val || "").trim().toUpperCase().replace(/^(STL|STU)-/, "");
+    const cand = candidates.find(
+      (c) => c.id === payload.candidateId || normCid(c.id) === normCid(payload.candidateId),
+    );
+    const nextPlacements = placements.some((p) => p.candidateId === payload.candidateId)
+      ? placements
+      : [
+          {
+            id: `PLC-${601 + placements.length}`,
+            candidateId: payload.candidateId,
+            roleTitle: payload.roleTitle,
+            company: profile?.name || "TechNova Solutions Pvt. Ltd.",
+            branch: cand?.branch || "Pune Main",
+            workLocation: payload.location,
+            packageLabel: payload.compensation,
+            joiningDate: payload.joiningDate,
+            joiningStatus: "Pending Joining",
+            internshipProgress: 0,
+            mentorName: profile?.contactPerson || "Assigned Mentor",
+            lastCheckIn: todayIso(),
+            remarks: "Offer released; awaiting joining confirmation.",
+          },
+          ...placements,
+        ];
+    setPlacements(nextPlacements);
+    persistWorkspace({ offers: nextOffers, placements: nextPlacements });
 
+    pushErpNotification({
+      roles: ["Student"],
+      branch: cand?.branch || "Pune",
+      type: "industry",
+      title: `Offer Letter Released: ${payload.roleTitle}`,
+      message: `${profile?.name || "Partner Company"} issued an offer (${payload.compensation}). Review it in Offer Letters.`,
+      recipientCodes: [payload.candidateId, String(payload.candidateId).replace(/^STU-/i, "STL-")],
+      recipientNames: cand?.name ? [cand.name] : [],
+    });
     pushNotification(
       "Candidate",
       `Offer released to ${cand?.name || payload.candidateId}`,
@@ -453,7 +598,9 @@ export function IndustryProvider({
     if (!existing) return;
     const next = { ...existing, status };
     await saveOfferApi(next, false);
-    setOffers((prev) => prev.map((o) => (o.id === offerId ? next : o)));
+    const nextOffers = offers.map((o) => (o.id === offerId ? next : o));
+    setOffers(nextOffers);
+    persistWorkspace({ offers: nextOffers });
 
     if (status === "Accepted" && existing.applicationId) {
       await updateApplicationStage(
@@ -473,11 +620,11 @@ export function IndustryProvider({
   };
 
   const updatePlacement = (id, updates) => {
-    setPlacements((prev) =>
-      prev.map((p) =>
-        p.id === id ? { ...p, ...updates, lastCheckIn: todayIso() } : p,
-      ),
+    const nextPlacements = placements.map((p) =>
+      p.id === id ? { ...p, ...updates, lastCheckIn: todayIso() } : p,
     );
+    setPlacements(nextPlacements);
+    persistWorkspace({ placements: nextPlacements });
     notify("Placement & onboarding progress updated.");
   };
 
@@ -493,9 +640,11 @@ export function IndustryProvider({
       : payload;
 
     await saveSkillRequirementApi(record, isNew);
-    setSkillRequirements((prev) =>
-      isNew ? [record, ...prev] : prev.map((s) => (s.id === record.id ? record : s)),
-    );
+    const nextSkills = isNew
+      ? [record, ...skillRequirements]
+      : skillRequirements.map((s) => (s.id === record.id ? record : s));
+    setSkillRequirements(nextSkills);
+    persistWorkspace({ skillRequirements: nextSkills });
     notify(
       isNew
         ? `Skill requirement "${record.skill}" shared with the academy.`
@@ -504,7 +653,9 @@ export function IndustryProvider({
   };
 
   const deleteSkillRequirement = (id) => {
-    setSkillRequirements((prev) => prev.filter((s) => s.id !== id));
+    const nextSkills = skillRequirements.filter((s) => s.id !== id);
+    setSkillRequirements(nextSkills);
+    persistWorkspace({ skillRequirements: nextSkills });
     notify("Skill requirement removed.");
   };
 
@@ -530,7 +681,9 @@ export function IndustryProvider({
       direction: "outbound",
     };
     await sendAcademyMessageApi(newMsg);
-    setMessages((prev) => [newMsg, ...prev]);
+    const nextMsgs = [newMsg, ...messages];
+    setMessages(nextMsgs);
+    persistWorkspace({ messages: nextMsgs });
     notify("Message sent to Academy Placement Cell.");
   };
 

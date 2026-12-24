@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import QRCode from 'qrcode';
-import { Bell, CheckCheck, Menu, ShieldCheck } from 'lucide-react';
+import { Bell, Calendar, CheckCheck, Menu, Search, ShieldCheck } from 'lucide-react';
 import Modal from '../common/Modal';
 import {
   getOrCreateTotpSecret,
@@ -13,6 +13,10 @@ import {
   markAllErpNotificationsRead,
   markErpNotificationRead,
 } from '../../utils/erpSyncStore';
+import {
+  buildGlobalSearchResults,
+  buildUnifiedCalendarEvents,
+} from '../../utils/erpAggregators';
 
 export default function Topbar({
   pageTitle,
@@ -21,15 +25,25 @@ export default function Topbar({
   onUpdateTwoFactor,
   onOpenMobileSidebar,
   rightSlot = null,
+  onNotificationClick = null,
+  onNavigateTarget = null,
 }) {
+  const isAccountant = currentRole === 'Accountant';
   const [show2FAModal, setShow2FAModal] = useState(false);
   const [qrUrl, setQrUrl] = useState('');
   const [totpSecret, setTotpSecret] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
+  const [notifCategory, setNotifCategory] = useState('All');
+  const [showAllNotifHistory, setShowAllNotifHistory] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [calOpen, setCalOpen] = useState(false);
   const [notifications, setNotifications] = useState(() =>
     getNotificationsForRole(currentRole),
   );
   const bellRef = useRef(null);
+  const searchRef = useRef(null);
+  const calRef = useRef(null);
 
   useEffect(() => {
     const refresh = () => setNotifications(getNotificationsForRole(currentRole));
@@ -43,17 +57,49 @@ export default function Topbar({
   }, [currentRole]);
 
   useEffect(() => {
-    if (!notifOpen) return undefined;
+    if (!notifOpen && !searchOpen && !calOpen) return undefined;
     const onDocClick = (e) => {
       if (bellRef.current && !bellRef.current.contains(e.target)) {
         setNotifOpen(false);
       }
+      if (searchRef.current && !searchRef.current.contains(e.target)) {
+        setSearchOpen(false);
+      }
+      if (calRef.current && !calRef.current.contains(e.target)) {
+        setCalOpen(false);
+      }
     };
     document.addEventListener('mousedown', onDocClick);
     return () => document.removeEventListener('mousedown', onDocClick);
-  }, [notifOpen]);
+  }, [notifOpen, searchOpen, calOpen]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+
+  const filteredNotifications = useMemo(() => {
+    if (isAccountant) return notifications;
+    return notifications.filter((n) => {
+      if (notifCategory === 'All') return true;
+      if (notifCategory === 'Unread') return !n.read;
+      return String(n.category || 'Approvals').toLowerCase() === notifCategory.toLowerCase();
+    });
+  }, [isAccountant, notifications, notifCategory]);
+
+  const searchResults = useMemo(() => {
+    if (isAccountant || !searchQuery.trim()) return [];
+    return buildGlobalSearchResults({
+      query: searchQuery,
+      role: currentRole,
+      branch: loggedInUser?.branch || 'All Branches',
+    });
+  }, [isAccountant, searchQuery, currentRole, loggedInUser?.branch]);
+
+  const calendarEvents = useMemo(() => {
+    if (isAccountant || !calOpen) return [];
+    return buildUnifiedCalendarEvents({
+      role: currentRole,
+      studentName: loggedInUser?.name || '',
+    });
+  }, [isAccountant, calOpen, currentRole, loggedInUser?.name]);
 
   const twoFactorEnabled = loggedInUser?.twoFactorEnabled !== false;
   const twoFactorMethod = loggedInUser?.twoFactorMethod || 'Authenticator App';
@@ -98,6 +144,107 @@ export default function Topbar({
         <div className="flex flex-wrap items-center gap-2.5">
           {rightSlot}
 
+          {/* Role-Scoped Global Search & Unified Calendar (Hidden from Accountant) */}
+          {!isAccountant && onNavigateTarget && (
+            <>
+              <div className="relative hidden md:block" ref={searchRef}>
+                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onFocus={() => setSearchOpen(true)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setSearchOpen(true);
+                  }}
+                  placeholder="Quick search..."
+                  aria-label="Global search"
+                  className="w-44 lg:w-56 rounded-xl border border-slate-200 bg-[#F3F6FB] pl-8 pr-2.5 py-1.5 text-xs text-[#142B4A] outline-none focus:border-[#3478C8] focus:bg-white"
+                />
+                {searchOpen && searchQuery.trim() && (
+                  <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-slate-200 bg-white shadow-xl z-50 overflow-hidden">
+                    <div className="border-b border-slate-100 px-3 py-2 text-[11px] font-bold text-slate-500">
+                      Matching Records ({searchResults.length})
+                    </div>
+                    <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                      {searchResults.length === 0 ? (
+                        <p className="px-4 py-4 text-xs text-slate-500">No matching items for your role.</p>
+                      ) : (
+                        searchResults.map((res) => (
+                          <button
+                            key={res.id}
+                            type="button"
+                            onClick={() => {
+                              onNavigateTarget(res.target);
+                              setSearchOpen(false);
+                              setSearchQuery('');
+                            }}
+                            className="w-full px-3.5 py-2.5 text-left hover:bg-[#F3F6FB] cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-[#142B4A] truncate">{res.title}</span>
+                              <span className="rounded-full bg-[#F3F6FB] px-2 py-0.5 text-[10px] font-semibold text-[#3478C8]">
+                                {res.category}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-slate-500 truncate">{res.subtitle}</p>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="relative" ref={calRef}>
+                <button
+                  type="button"
+                  onClick={() => setCalOpen((prev) => !prev)}
+                  aria-label="Upcoming schedule & deadlines"
+                  title="Upcoming Schedule & Deadlines"
+                  className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-[#F3F6FB] p-2 text-[#142B4A] hover:bg-[#8EC5F5]/25 transition-colors cursor-pointer"
+                >
+                  <Calendar className="h-4 w-4" />
+                </button>
+                {calOpen && (
+                  <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-slate-200 bg-white shadow-xl z-50 overflow-hidden">
+                    <div className="border-b border-slate-100 px-4 py-3">
+                      <p className="text-xs font-bold text-[#142B4A]">Upcoming Deadlines &amp; Schedule</p>
+                      <p className="text-[11px] text-slate-500">Assignments, interviews &amp; available exam dates</p>
+                    </div>
+                    <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                      {calendarEvents.length === 0 ? (
+                        <p className="px-4 py-5 text-center text-xs text-slate-500">No upcoming events scheduled.</p>
+                      ) : (
+                        calendarEvents.map((ev) => (
+                          <button
+                            key={ev.id}
+                            type="button"
+                            onClick={() => {
+                              onNavigateTarget(ev.target);
+                              setCalOpen(false);
+                            }}
+                            className="w-full px-4 py-2.5 text-left hover:bg-[#F3F6FB] cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-[#142B4A]">{ev.title}</span>
+                              <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-[#3478C8]">
+                                {ev.date}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-slate-500">
+                              {ev.type} • {ev.detail}
+                            </p>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
           {/* Common Role-Based Notification Bell */}
           <div className="relative" ref={bellRef}>
             <button
@@ -137,17 +284,44 @@ export default function Topbar({
                   )}
                 </div>
 
+                {!isAccountant && (
+                  <div className="flex flex-wrap gap-1 border-b border-slate-100 bg-[#F3F6FB]/70 px-3 py-2">
+                    {['All', 'Unread', 'Academics', 'Career', 'Messages'].map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setNotifCategory(cat)}
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold cursor-pointer ${
+                          notifCategory === cat
+                            ? 'bg-[#142B4A] text-white'
+                            : 'bg-white text-slate-600 hover:bg-slate-100'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
-                  {notifications.length === 0 ? (
+                  {filteredNotifications.length === 0 ? (
                     <p className="px-4 py-6 text-center text-xs text-slate-500">
                       You are all caught up — no new updates.
                     </p>
                   ) : (
-                    notifications.slice(0, 12).map((n) => (
+                    filteredNotifications
+                      .slice(0, !isAccountant && showAllNotifHistory ? 50 : 12)
+                      .map((n) => (
                       <button
                         key={n.id}
                         type="button"
-                        onClick={() => markErpNotificationRead(n.id)}
+                        onClick={() => {
+                          markErpNotificationRead(n.id);
+                          if (!isAccountant && onNotificationClick) {
+                            onNotificationClick(n);
+                            setNotifOpen(false);
+                          }
+                        }}
                         className={`w-full px-4 py-3 text-left transition-colors hover:bg-[#F3F6FB] ${
                           n.read ? 'bg-white' : 'bg-[#8EC5F5]/12'
                         }`}
@@ -165,12 +339,26 @@ export default function Topbar({
                         </p>
                         <div className="mt-1 flex items-center gap-2 text-[10px] text-slate-400">
                           <span>{n.time}</span>
+                          {!isAccountant && n.category && <span>• {n.category}</span>}
                           {n.branch && <span>• {n.branch}</span>}
                         </div>
                       </button>
                     ))
                   )}
                 </div>
+                {!isAccountant && filteredNotifications.length > 12 && (
+                  <div className="border-t border-slate-100 bg-slate-50 px-4 py-2 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllNotifHistory((v) => !v)}
+                      className="text-[11px] font-semibold text-[#3478C8] hover:underline cursor-pointer"
+                    >
+                      {showAllNotifHistory
+                        ? 'Show recent updates only'
+                        : `View full history (${filteredNotifications.length})`}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>

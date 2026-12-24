@@ -14,7 +14,21 @@ import { pillClass } from '../config.js';
 import { fmt, inRange } from '../utils/dates.js';
 import { downloadCSV } from '../utils/csv.js';
 import { tabIcon } from '../utils/tabIcons.js';
-import { forwardTransferRequestToSuperAdmin, loadErpSyncState, publishSyncedAnnouncement, pushErpNotification, submitCourseRequest, submitTransferRequest, syncAutoForwardTransferRequests, syncLowAttendanceWarnings } from '../../../utils/erpSyncStore.js';
+import {
+  deleteCourseSyllabusTopic,
+  forwardTransferRequestToSuperAdmin,
+  getCourseCompletionStats,
+  getSyncedCourseSyllabus,
+  loadErpSyncState,
+  publishSyncedAnnouncement,
+  pushErpNotification,
+  saveCourseSyllabusTopic,
+  submitCourseRequest,
+  submitSyncedStudentQuery,
+  submitTransferRequest,
+  syncAutoForwardTransferRequests,
+  syncLowAttendanceWarnings,
+} from '../../../utils/erpSyncStore.js';
 import { COURSES_SEED } from '../../super-admin/data/academicsMock';
 
 const readSuperAdminCourses = () => {
@@ -100,6 +114,7 @@ function ModuleView({ cfg }) {
   const isBatchCardView = cfg.id === 'courses' && feature === 'Batch Management';
   const isCourseCardView = cfg.id === 'courses' && feature === 'Course Management';
   const isTransferRequestView = cfg.id === 'students' && feature === 'Transfer Requests';
+  const isAdminQueriesView = cfg.id === 'communication' && feature === 'Admin Queries';
   const isStudentProfileCardView = cfg.id === 'students' && feature === 'Student Profile Management';
 
   const [search, setSearch] = useState(urlQ);
@@ -132,7 +147,26 @@ function ModuleView({ cfg }) {
   const [courseSyllabus, setCourseSyllabus] = useState([]);
   const [transferRequests, setTransferRequests] = useState(() => loadErpSyncState().transferRequests || []);
   const [syllabusEditor, setSyllabusEditor] = useState(null);
-  const [syllabusForm, setSyllabusForm] = useState({ module: '', hours: '' });
+  const [syllabusForm, setSyllabusForm] = useState({
+    module: '',
+    hours: '',
+    subTopics: [{ id: '', title: '', completed: false }],
+  });
+  const [syncedSyllabi, setSyncedSyllabi] = useState(
+    () => loadErpSyncState().courseSyllabi || [],
+  );
+  const [boQueries, setBoQueries] = useState(
+    () =>
+      (loadErpSyncState().studentQueries || []).filter(
+        (q) => q.requesterRole === 'Branch Owner',
+      ),
+  );
+  const [boQueryOpen, setBoQueryOpen] = useState(false);
+  const [boQueryForm, setBoQueryForm] = useState({
+    category: 'Profile Update',
+    subject: '',
+    message: '',
+  });
 
   useEffect(() => { setSearch(urlQ); setPage(1); }, [urlQ]);
 
@@ -155,9 +189,21 @@ function ModuleView({ cfg }) {
   }, [isTransferRequestView]);
 
   useEffect(() => {
-    const syncCourses = () => setSuperAdminCourses(readSuperAdminCourses().map(normalizeSuperAdminCourse));
+    const syncCourses = () => {
+      setSuperAdminCourses(readSuperAdminCourses().map(normalizeSuperAdminCourse));
+      setSyncedSyllabi(loadErpSyncState().courseSyllabi || []);
+      setBoQueries(
+        (loadErpSyncState().studentQueries || []).filter(
+          (q) => q.requesterRole === 'Branch Owner',
+        ),
+      );
+    };
+    window.addEventListener('erp-sync-updated', syncCourses);
     window.addEventListener('storage', syncCourses);
-    return () => window.removeEventListener('storage', syncCourses);
+    return () => {
+      window.removeEventListener('erp-sync-updated', syncCourses);
+      window.removeEventListener('storage', syncCourses);
+    };
   }, []);
 
   useEffect(() => {
@@ -213,10 +259,8 @@ function ModuleView({ cfg }) {
       setCourseSyllabus([]);
       return;
     }
-    setCourseSyllabus(
-      (api.peek('courses', 'Syllabus Management') || []).filter((item) => item.course === course.name),
-    );
-  }, [selectedCourseId, reload, superAdminCourses]);
+    setCourseSyllabus(getSyncedCourseSyllabus(course.name));
+  }, [selectedCourseId, reload, superAdminCourses, syncedSyllabi]);
 
   const courseScopedRows = useMemo(() => {
     let all = rows || [];
@@ -271,6 +315,33 @@ function ModuleView({ cfg }) {
       );
       all = assignedSuperCourses;
     }
+    if (cfg.id === 'courses' && feature === 'Course Completion') {
+      const branchName = String(profile?.branch || 'Pune').replace(/\s+Main$/i, '').trim();
+      const branchIds = { pune: 1, nashik: 2, bangalore: 3 };
+      const branchId = branchIds[branchName.toLowerCase()];
+      const assignedSuperCourses = superAdminCourses.filter((course) =>
+        (course.branch_ids || []).some((id) => Number(id) === branchId),
+      );
+      const allStudentsList = api.peek('students', 'Registration & Records') || [];
+      const allBatchesList = api.peek('courses', 'Batch Management') || [];
+      all = assignedSuperCourses.map((c) => {
+        const stats = getCourseCompletionStats(c.name, syncedSyllabi);
+        const enrolled = allStudentsList.filter((s) => s.course === c.name && s.status !== 'Dropped');
+        return {
+          id: c.id,
+          code: c.code,
+          name: c.name,
+          batches: allBatchesList.filter((b) => b.course === c.name).length,
+          enrolled: c.students || enrolled.length,
+          completed: stats.completedTopics,
+          completion: stats.percent,
+          status: stats.status,
+        };
+      });
+    }
+    if (cfg.id === 'communication' && feature === 'Admin Queries') {
+      all = boQueries;
+    }
     if (!selectedCourse) return all;
 
     const allStudents = api.peek('students', 'Registration & Records') || [];
@@ -300,7 +371,7 @@ function ModuleView({ cfg }) {
       }
       return true;
     });
-  }, [rows, selectedCourse, cfg.id, feature, profile?.branch, superAdminCourses]);
+  }, [rows, selectedCourse, cfg.id, feature, profile?.branch, superAdminCourses, syncedSyllabi, boQueries]);
 
   const { list, view, pages, totals } = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -447,7 +518,6 @@ function ModuleView({ cfg }) {
   );
   const allCourses = assignedSuperCourses;
   const allBatches = api.peek('courses', 'Batch Management') || [];
-  const syllabusTable = MODULES.courses.tables['Syllabus Management'];
   const studentTable = MODULES.students.tables['Registration & Records'];
 
   const openStudentProfileEditor = (section) => {
@@ -649,14 +719,45 @@ function ModuleView({ cfg }) {
   const openSyllabusEditor = (topic = null) => {
     setSyllabusEditor(topic ? { mode: 'edit', id: topic.id } : { mode: 'add' });
     setSyllabusForm(topic
-      ? { module: topic.module || '', hours: String(topic.hours || '') }
-      : { module: '', hours: '' });
+      ? {
+          module: topic.module || '',
+          hours: String(topic.hours || ''),
+          subTopics:
+            Array.isArray(topic.subTopics) && topic.subTopics.length > 0
+              ? topic.subTopics.map((st) => ({ ...st }))
+              : [{ id: '', title: '', completed: false }],
+        }
+      : { module: '', hours: '', subTopics: [{ id: '', title: '', completed: false }] });
+  };
+
+  const addSubTopicField = () => {
+    setSyllabusForm((current) => ({
+      ...current,
+      subTopics: [...(current.subTopics || []), { id: '', title: '', completed: false }],
+    }));
+  };
+
+  const updateSubTopicField = (index, title) => {
+    setSyllabusForm((current) => ({
+      ...current,
+      subTopics: (current.subTopics || []).map((item, idx) =>
+        idx === index ? { ...item, title } : item,
+      ),
+    }));
+  };
+
+  const removeSubTopicField = (index) => {
+    setSyllabusForm((current) => {
+      const next = (current.subTopics || []).filter((_, idx) => idx !== index);
+      return {
+        ...current,
+        subTopics: next.length ? next : [{ id: '', title: '', completed: false }],
+      };
+    });
   };
 
   const refreshCourseSyllabus = (courseName) => {
-    setCourseSyllabus(
-      (api.peek('courses', 'Syllabus Management') || []).filter((item) => item.course === courseName),
-    );
+    setCourseSyllabus(getSyncedCourseSyllabus(courseName));
   };
 
   const saveSyllabus = async (event) => {
@@ -668,15 +769,20 @@ function ModuleView({ cfg }) {
       return;
     }
     try {
-      await api.save('courses', 'Syllabus Management', syllabusTable, {
+      saveCourseSyllabusTopic({
         ...(syllabusEditor.mode === 'edit' ? { id: syllabusEditor.id } : {}),
-        course: course.name,
+        courseName: course.name,
         module: syllabusForm.module.trim(),
         hours: Number(syllabusForm.hours),
+        subTopics: syllabusForm.subTopics,
       });
       setSyllabusEditor(null);
       refreshCourseSyllabus(course.name);
-      toast(syllabusEditor.mode === 'edit' ? 'Syllabus topic updated' : 'Syllabus topic added');
+      toast(
+        syllabusEditor.mode === 'edit'
+          ? 'Syllabus topic & sub-topics updated (synced with Trainer & Student)'
+          : 'Syllabus topic & sub-topics added (synced with Trainer & Student)',
+      );
     } catch (err) {
       toast('Could not save syllabus: ' + err.message);
     }
@@ -686,7 +792,7 @@ function ModuleView({ cfg }) {
     const course = allCourses.find((item) => item.id === selectedCourseId);
     if (!course) return;
     try {
-      await api.remove('courses', 'Syllabus Management', syllabusTable, topic.id);
+      deleteCourseSyllabusTopic(topic.id);
       refreshCourseSyllabus(course.name);
       toast('Syllabus topic deleted');
     } catch (err) {
@@ -699,7 +805,16 @@ function ModuleView({ cfg }) {
       <div className="head">
         <div><h1>{cfg.name}</h1><p className="sub">{cfg.sub}</p></div>
         <div className="head-actions">
-          {table.canAdd !== false && canWrite && (
+          {isAdminQueriesView ? (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setBoQueryOpen((v) => !v)}
+            >
+              <Icon name="plus" size={18} />
+              {boQueryOpen ? 'Close Query Form' : 'Add Query'}
+            </button>
+          ) : table.canAdd !== false && canWrite && (
             <button
               className="btn"
               onClick={() => {
@@ -782,7 +897,153 @@ function ModuleView({ cfg }) {
               <button className="btn ghost" onClick={exportCsv} title="Download the filtered rows as CSV">Export CSV</button>
             </div>
 
-            {isTransferRequestView ? (() => {
+            {isAdminQueriesView ? (() => {
+              const qText = search.trim().toLowerCase();
+              const visibleBoQueries = boQueries.filter((item) => {
+                if (status && item.status !== status) return false;
+                if (!qText) return true;
+                return (
+                  (item.subject || '').toLowerCase().includes(qText) ||
+                  (item.message || '').toLowerCase().includes(qText) ||
+                  (item.category || '').toLowerCase().includes(qText)
+                );
+              });
+
+              const handleSubmitBoQuery = (e) => {
+                e.preventDefault();
+                if (!boQueryForm.subject.trim() || !boQueryForm.message.trim()) {
+                  toast('Please enter a subject and your question.');
+                  return;
+                }
+                submitSyncedStudentQuery({
+                  requesterRole: 'Branch Owner',
+                  requesterEmail: profile?.email || '',
+                  studentId: profile?.email || 'BO-01',
+                  studentName: profile?.name || 'Branch Owner',
+                  branch: branchNameForCourses,
+                  category: boQueryForm.category,
+                  subject: boQueryForm.subject.trim(),
+                  message: boQueryForm.message.trim(),
+                });
+                setBoQueries(
+                  (loadErpSyncState().studentQueries || []).filter(
+                    (q) => q.requesterRole === 'Branch Owner',
+                  ),
+                );
+                setBoQueryForm({ category: 'Profile Update', subject: '', message: '' });
+                setBoQueryOpen(false);
+                toast('Query sent to Super Admin. Replies will appear here.');
+              };
+
+              return (
+                <div className="p-4 space-y-4">
+                  {boQueryOpen && (
+                    <form
+                      onSubmit={handleSubmitBoQuery}
+                      className="rounded-2xl border border-[#8EC5F5] bg-[#F3F8FD] p-4 space-y-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-sm font-bold text-[#142B4A]">Send a Query to Super Admin</h3>
+                        <button
+                          type="button"
+                          className="act-btn"
+                          onClick={() => setBoQueryOpen(false)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <label className="text-xs font-semibold text-[#142B4A]">Topic
+                          <select
+                            value={boQueryForm.category}
+                            onChange={(e) => setBoQueryForm((f) => ({ ...f, category: e.target.value }))}
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                          >
+                            <option value="Profile Update">Profile Update</option>
+                            <option value="Branch Access">Branch Access</option>
+                            <option value="Academic">Academic</option>
+                            <option value="Administrative">Administrative</option>
+                            <option value="Technical Support">Technical Support</option>
+                          </select>
+                        </label>
+                        <label className="sm:col-span-2 text-xs font-semibold text-[#142B4A]">Subject *
+                          <input
+                            type="text"
+                            value={boQueryForm.subject}
+                            onChange={(e) => setBoQueryForm((f) => ({ ...f, subject: e.target.value }))}
+                            placeholder="e.g., Update branch owner contact phone or email"
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                            required
+                          />
+                        </label>
+                      </div>
+                      <label className="block text-xs font-semibold text-[#142B4A]">Your question *
+                        <textarea
+                          rows={3}
+                          value={boQueryForm.message}
+                          onChange={(e) => setBoQueryForm((f) => ({ ...f, message: e.target.value }))}
+                          placeholder="Write your query clearly..."
+                          className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                          required
+                        />
+                      </label>
+                      <div className="flex justify-end gap-2">
+                        <button type="submit" className="btn">Send Query</button>
+                      </div>
+                    </form>
+                  )}
+
+                  {visibleBoQueries.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+                      <p className="text-sm font-semibold text-[#142B4A]">No queries submitted yet</p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Need a profile change or help from Super Admin? Click Add Query to send a request.
+                      </p>
+                      {!boQueryOpen && (
+                        <button
+                          type="button"
+                          className="btn"
+                          style={{ marginTop: 12 }}
+                          onClick={() => setBoQueryOpen(true)}
+                        >
+                          Add Query
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {visibleBoQueries.map((item) => (
+                        <div
+                          key={item.id}
+                          className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                              <h4 className="text-sm font-bold text-[#142B4A]">{item.subject}</h4>
+                              <p className="text-xs text-slate-500">
+                                {item.category} · {item.submittedOn}
+                              </p>
+                            </div>
+                            <span className={`pill ${pillClass(item.status)}`}>{item.status}</span>
+                          </div>
+                          <p className="text-sm text-slate-700">{item.message}</p>
+                          {item.response ? (
+                            <div className="rounded-xl bg-[#F3F6FB] p-3 text-xs">
+                              <p className="font-semibold text-[#3478C8]">
+                                {item.respondedBy || 'Super Admin'}
+                              </p>
+                              <p className="mt-0.5 text-[#142B4A]">{item.response}</p>
+                            </div>
+                          ) : (
+                            <p className="text-xs text-slate-400">Waiting for reply from Super Admin.</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })() : isTransferRequestView ? (() => {
               const branchName = String(profile?.branch || 'Pune').replace(/\s+Main$/i, '').trim();
               const q = search.trim().toLowerCase();
               const visibleTransfers = transferRequests.filter((request) =>
@@ -969,10 +1230,29 @@ function ModuleView({ cfg }) {
                             {(course.branch_ids || []).map((id) => ({ 1: 'Pune', 2: 'Nashik', 3: 'Bangalore' }[id])).filter(Boolean).join(', ') || 'All Branches'}
                           </span>
                         </div>
+                        {(() => {
+                          const stats = getCourseCompletionStats(course.name);
+                          return (
+                            <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50/80 p-2.5">
+                              <div className="flex items-center justify-between text-[11px] font-semibold text-[#142B4A]">
+                                <span>Syllabus Completion</span>
+                                <span className="text-[#3478C8]">
+                                  {stats.completedTopics}/{stats.totalTopics} topics · {stats.percent}%
+                                </span>
+                              </div>
+                              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                                <div
+                                  className={`h-full rounded-full transition-all ${stats.percent >= 100 ? 'bg-emerald-500' : 'bg-[#3478C8]'}`}
+                                  style={{ width: `${stats.percent}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </div>
                       <div className="mt-4 flex items-center border-t border-slate-100 pt-3">
                         <button type="button" className="text-xs font-semibold text-[#3478C8]" onClick={(event) => { event.stopPropagation(); setSelectedCourseId(course.id); }}>
-                          View details &amp; syllabus →
+                          Design syllabus &amp; view details →
                         </button>
                       </div>
                     </article>
@@ -1203,40 +1483,121 @@ function ModuleView({ cfg }) {
                 </section>
 
                 <section>
+                  {(() => {
+                    const stats = getCourseCompletionStats(course.name);
+                    return (
+                      <div className="mb-4 rounded-xl border border-slate-200 bg-[#F3F6FB] p-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#142B4A]">
+                          <span>Course Syllabus Progress (updated by Trainer)</span>
+                          <span className="text-[#3478C8]">
+                            {stats.completedTopics} / {stats.totalTopics} topics completed ({stats.percent}%)
+                          </span>
+                        </div>
+                        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                          <div
+                            className={`h-full rounded-full transition-all ${stats.percent >= 100 ? 'bg-emerald-500' : 'bg-[#3478C8]'}`}
+                            style={{ width: `${stats.percent}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   <div className="flex items-center justify-between gap-3">
-                    <h4 className="text-sm font-bold text-[#142B4A]">Course Syllabus Management</h4>
-                    {canWrite && <button type="button" className="btn" onClick={() => openSyllabusEditor()}>Add topic</button>}
+                    <h4 className="text-sm font-bold text-[#142B4A]">Course Syllabus Designer</h4>
+                    {canWrite && <button type="button" className="btn" onClick={() => openSyllabusEditor()}>+ Add topic</button>}
                   </div>
-                  <div className="mt-3 space-y-2">
-                    {courseSyllabus.length ? courseSyllabus.map((topic) => (
+                  <div className="mt-3 space-y-2.5">
+                    {courseSyllabus.length ? courseSyllabus.map((topic, idx) => (
                       <div key={topic.id} className="rounded-xl border border-slate-200 p-4">
                         <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <b className="text-sm text-[#142B4A]">{topic.module}</b>
-                            <p className="mt-2 text-xs text-slate-500">{topic.hours} hrs</p>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <b className="text-sm text-[#142B4A]">
+                                {idx + 1}. {topic.module}
+                              </b>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                  topic.completed
+                                    ? 'bg-emerald-100 text-emerald-700'
+                                    : 'bg-slate-100 text-slate-600'
+                                }`}
+                              >
+                                {topic.completed ? 'Completed' : 'Pending'}
+                              </span>
+                              <span className="text-xs text-slate-500">{topic.hours} hrs</span>
+                            </div>
+
+                            {Array.isArray(topic.subTopics) && topic.subTopics.length > 0 && (
+                              <ul className="mt-2 space-y-1 pl-3 text-xs text-slate-600">
+                                {topic.subTopics.map((st) => (
+                                  <li key={st.id} className="flex items-center gap-1.5">
+                                    <span
+                                      className={`inline-block h-1.5 w-1.5 rounded-full ${
+                                        st.completed || topic.completed ? 'bg-emerald-500' : 'bg-[#3478C8]'
+                                      }`}
+                                    />
+                                    <span className={st.completed || topic.completed ? 'text-emerald-700 font-medium' : ''}>
+                                      {st.title}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
                           </div>
                           {canWrite && (
-                            <div className="flex gap-2">
+                            <div className="flex shrink-0 gap-2">
                               <button type="button" className="act-btn" onClick={() => openSyllabusEditor(topic)}>Edit</button>
                               <button type="button" className="act-btn danger" onClick={() => deleteSyllabus(topic)}>Delete</button>
                             </div>
                           )}
                         </div>
                       </div>
-                    )) : <p className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500">No syllabus topics added.</p>}
+                    )) : <p className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500">No syllabus topics added yet. Click &ldquo;+ Add topic&rdquo; to design the syllabus.</p>}
                   </div>
 
                   {syllabusEditor && (
-                    <form onSubmit={saveSyllabus} className="mt-4 grid gap-3 rounded-xl border border-[#8EC5F5] bg-[#F3F8FD] p-4 sm:grid-cols-2">
-                      <label className="sm:col-span-2 text-xs font-semibold text-[#142B4A]">Topic name
-                        <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={syllabusForm.module} onChange={(event) => setSyllabusForm((current) => ({ ...current, module: event.target.value }))} required />
-                      </label>
-                      <label className="text-xs font-semibold text-[#142B4A]">Hours
-                        <input type="number" min="1" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={syllabusForm.hours} onChange={(event) => setSyllabusForm((current) => ({ ...current, hours: event.target.value }))} required />
-                      </label>
-                      <div className="sm:col-span-2 flex justify-end gap-2">
+                    <form onSubmit={saveSyllabus} className="mt-4 space-y-3 rounded-xl border border-[#8EC5F5] bg-[#F3F8FD] p-4">
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <label className="sm:col-span-2 text-xs font-semibold text-[#142B4A]">Topic name *
+                          <input className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" value={syllabusForm.module} onChange={(event) => setSyllabusForm((current) => ({ ...current, module: event.target.value }))} placeholder="e.g. Module 1: Hooks & Context" required />
+                        </label>
+                        <label className="text-xs font-semibold text-[#142B4A]">Hours *
+                          <input type="number" min="1" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" value={syllabusForm.hours} onChange={(event) => setSyllabusForm((current) => ({ ...current, hours: event.target.value }))} placeholder="e.g. 12" required />
+                        </label>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-[#142B4A]">Sub-topics inside this topic</span>
+                          <button type="button" onClick={addSubTopicField} className="text-xs font-semibold text-[#3478C8] hover:underline">
+                            + Add sub-topic
+                          </button>
+                        </div>
+                        {(syllabusForm.subTopics || []).map((st, idx) => (
+                          <div key={idx} className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={st.title}
+                              onChange={(event) => updateSubTopicField(idx, event.target.value)}
+                              placeholder={`Sub-topic ${idx + 1}`}
+                              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => removeSubTopicField(idx)}
+                              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                              title="Remove sub-topic"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="flex justify-end gap-2 pt-1">
                         <button type="button" className="act-btn" onClick={() => setSyllabusEditor(null)}>Cancel</button>
-                        <button type="submit" className="btn">{syllabusEditor.mode === 'edit' ? 'Save changes' : 'Add topic'}</button>
+                        <button type="submit" className="btn">{syllabusEditor.mode === 'edit' ? 'Save topic & sub-topics' : 'Add topic'}</button>
                       </div>
                     </form>
                   )}
