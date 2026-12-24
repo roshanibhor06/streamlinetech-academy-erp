@@ -193,8 +193,7 @@ function cleanHtml(val) {
   );
 }
 
-// Opens a clean print-to-PDF fee receipt window for verified payments.
-export function downloadFeeReceiptPDF(receipt, student) {
+function buildReceiptHtml(receipt, student, autoPrint = true) {
   const formattedAmount = `₹${Number(receipt.amount || 0).toLocaleString("en-IN")}`;
   const formattedDate = receipt.date
     ? new Date(receipt.date).toLocaleDateString("en-IN", {
@@ -204,13 +203,7 @@ export function downloadFeeReceiptPDF(receipt, student) {
       })
     : "-";
 
-  const win = window.open("", "_blank", "width=860,height=720");
-  if (!win) {
-    alert("Please allow pop-ups to download the receipt as PDF.");
-    return;
-  }
-
-  win.document.write(`<!doctype html><html><head><title>Fee Receipt - ${cleanHtml(receipt.receiptNo)}</title>
+  return `<!doctype html><html><head><title>Fee Receipt - ${cleanHtml(receipt.receiptNo)}</title>
     <style>
       body { font-family: Inter, Arial, sans-serif; color: #142b4a; padding: 36px; background: #ffffff; }
       .box { max-width: 720px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 10px; padding: 28px; }
@@ -231,7 +224,7 @@ export function downloadFeeReceiptPDF(receipt, student) {
       <div class="top">
         <div>
           <div class="brand">Streamline Tech Academy</div>
-          <div class="sub">Official Fee Payment Receipt</div>
+          <div class="sub">Official Digital Fee Payment Receipt</div>
         </div>
         <div style="text-align:right">
           <div class="badge">VERIFIED · PAID</div>
@@ -240,14 +233,14 @@ export function downloadFeeReceiptPDF(receipt, student) {
       </div>
 
       <div class="grid">
-        <div><div class="lbl">Student Name</div><div class="val">${cleanHtml(student?.fullName)}</div></div>
-        <div><div class="lbl">Student ID</div><div class="val">${cleanHtml(student?.id)}</div></div>
-        <div><div class="lbl">Batch</div><div class="val">${cleanHtml(receipt.batchCode || student?.batch)}</div></div>
+        <div><div class="lbl">Student Name</div><div class="val">${cleanHtml(student?.fullName || receipt.studentName)}</div></div>
+        <div><div class="lbl">Student ID</div><div class="val">${cleanHtml(student?.id || receipt.studentId)}</div></div>
+        <div><div class="lbl">Batch / Branch</div><div class="val">${cleanHtml(receipt.batchCode || student?.batch || receipt.branch || "Pune")}</div></div>
         <div><div class="lbl">Course</div><div class="val">${cleanHtml(receipt.courseName)}</div></div>
         <div><div class="lbl">Payment Date</div><div class="val">${cleanHtml(formattedDate)}</div></div>
         <div><div class="lbl">Payment Method</div><div class="val">${cleanHtml(receipt.method)}</div></div>
         <div><div class="lbl">Transaction Reference</div><div class="val">${cleanHtml(receipt.transactionId)}</div></div>
-        <div><div class="lbl">Confirmed By</div><div class="val">${cleanHtml(receipt.verifiedBy || "Accountant")}</div></div>
+        <div><div class="lbl">Issued / Verified By</div><div class="val">${cleanHtml(receipt.verifiedBy || "Accountant")}</div></div>
       </div>
 
       <table>
@@ -259,11 +252,29 @@ export function downloadFeeReceiptPDF(receipt, student) {
       </table>
 
       <div class="foot">
-        <span>${receipt.isDemo ? "Demonstration sample receipt generated for frontend preview." : "Verified Academy Fee Receipt."}</span>
-        <span>Choose "Save as PDF" in the print dialog to save.</span>
+        <span>${receipt.isDemo ? "Demonstration sample receipt." : "Official Accountant-Verified Digital Fee Receipt."}</span>
+        <span>${autoPrint ? 'Choose "Save as PDF" in the print dialog to save.' : "Streamline Tech Academy ERP"}</span>
       </div>
     </div>
-    <script>window.onload = function () { window.print(); };</script>
-    </body></html>`);
+    ${autoPrint ? "<script>window.onload = function () { window.print(); };</script>" : ""}
+    </body></html>`;
+}
+
+// Downloads the digital receipt directly as a printable HTML file (works without popup permission).
+export function downloadDigitalReceiptFile(receipt, student) {
+  const html = buildReceiptHtml(receipt, student, false);
+  const blob = new Blob([html], { type: "text/html;charset=utf-8;" });
+  const safeNo = String(receipt.receiptNo || "receipt").replace(/[^a-zA-Z0-9_-]/g, "_");
+  downloadBlob(blob, `${safeNo}-digital-fee-receipt.html`);
+}
+
+// Opens a clean print-to-PDF fee receipt window for verified payments.
+export function downloadFeeReceiptPDF(receipt, student) {
+  const win = window.open("", "_blank", "width=860,height=720");
+  if (!win) {
+    downloadDigitalReceiptFile(receipt, student);
+    return;
+  }
+  win.document.write(buildReceiptHtml(receipt, student, true));
   win.document.close();
 }

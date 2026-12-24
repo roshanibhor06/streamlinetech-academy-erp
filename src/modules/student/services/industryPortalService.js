@@ -171,7 +171,7 @@ export async function getStudentIndustryPortalData(student = currentStudent) {
             offerType: "Internship",
             compensation: "₹18,000 / month",
             joiningDate: "2027-01-05",
-            location: "Pune Main (Hybrid)",
+            location: "Pune (Hybrid)",
             releasedOn: "2026-12-17",
             status: "Released",
             notes:

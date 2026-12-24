@@ -650,7 +650,7 @@ export const INITIAL_APPROVALS = [
     requestedBy: 'Rajeshwari Patil (Sr. Accountant)',
     amount: 145600,
     date: '2026-12-01',
-    details: 'Includes EMP-103 (Pune), EMP-104 (Mumbai), EMP-106 (Bangalore)',
+    details: 'Includes EMP-103 (Pune), EMP-104 (Nashik), EMP-106 (Bangalore)',
     status: 'Pending',
   },
   {
@@ -786,7 +786,7 @@ export const INITIAL_USERS = [
     password: 'password123',
     role: 'Accountant',
     branch: 'All Branches',
-    assignedBranches: ['Pune', 'Nashik'],
+    assignedBranches: ['Pune', 'Nashik', 'Bangalore'],
     provider: 'Email',
     twoFactorEnabled: true,
     twoFactorMethod: 'Email OTP',

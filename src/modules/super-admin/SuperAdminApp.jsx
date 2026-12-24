@@ -21,7 +21,7 @@ import { getBranches } from './api/superAdminApi';
 import Footer from '../../components/layout/Footer';
 import { SUPER_ADMIN_NAV } from './superAdminNav';
 
-export default function SuperAdminApp({ user, onLogout, onUpdateTwoFactor }) {
+export default function SuperAdminApp({ user, financeData, onLogout, onUpdateTwoFactor }) {
   const [activeModule, setActiveModule] = useState('dashboard');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [branches, setBranches] = useState([]);
@@ -150,6 +150,8 @@ export default function SuperAdminApp({ user, onLogout, onUpdateTwoFactor }) {
               key={`${activeModule}-${selectedBranchKey}`}
               branchId={selectedBranchId}
               branchName={selectedBranchName}
+              financeData={financeData}
+              onNavigate={setActiveModule}
             />
           ) : activeModule === 'industry' ? (
             <IndustryPlacementsPage

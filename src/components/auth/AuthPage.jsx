@@ -81,7 +81,7 @@ export default function AuthPage({
   // Register Form State
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
-  const [regBranch, setRegBranch] = useState('Pune Main');
+  const [regBranch, setRegBranch] = useState('Pune');
   const [regRole, setRegRole] = useState('Student');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
@@ -376,7 +376,7 @@ export default function AuthPage({
               savedRole === 'Accountant' ||
               savedRole === 'Industry / Company'
                 ? 'All Branches'
-                : 'Pune Main',
+                : 'Pune',
             provider: 'Google',
             twoFactorEnabled: existingUser?.twoFactorEnabled ?? true,
             twoFactorMethod: existingUser?.twoFactorMethod || 'Authenticator App',

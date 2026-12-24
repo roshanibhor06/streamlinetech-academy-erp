@@ -28,7 +28,7 @@ export default function PlacementTrackingPage({
   const [showDriveModal, setShowDriveModal] = useState(false);
   const [driveForm, setDriveForm] = useState({
     roleTitle: "",
-    branch: "Pune Main",
+    branch: "Pune",
     driveDate: "2026-12-22",
     ctcPackage: "6.0 LPA",
   });
@@ -102,7 +102,7 @@ export default function PlacementTrackingPage({
     });
     setDriveForm({
       roleTitle: "",
-      branch: "Pune Main",
+      branch: "Pune",
       driveDate: "2026-12-22",
       ctcPackage: "6.0 LPA",
     });
@@ -393,8 +393,8 @@ export default function PlacementTrackingPage({
                 }
                 className="w-full rounded-xl border border-slate-200 bg-[#F3F6FB] px-3 py-2 text-xs font-semibold text-[#142B4A]"
               >
-                <option value="Pune Main">Pune Main</option>
-                <option value="Mumbai">Mumbai</option>
+                <option value="Pune">Pune</option>
+                <option value="Nashik">Nashik</option>
                 <option value="Bangalore">Bangalore</option>
               </select>
             </div>

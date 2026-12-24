@@ -7,7 +7,7 @@ export default function Footer() {
         <p>
           © 2026 <span className="text-[#8EC5F5] font-semibold">Streamline Tech Erp</span>
         </p>
-        <p>Pune Main • Mumbai • Bangalore</p>
+        <p>Pune • Nashik • Bangalore</p>
       </div>
     </footer>
   );

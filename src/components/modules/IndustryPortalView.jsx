@@ -24,7 +24,7 @@ export default function IndustryPortalView({
   const [showDriveModal, setShowDriveModal] = useState(false);
 
   const [roleTitle, setRoleTitle] = useState('');
-  const [driveBranch, setDriveBranch] = useState('Pune Main');
+  const [driveBranch, setDriveBranch] = useState('Pune');
   const [driveDate, setDriveDate] = useState('2026-12-20');
   const [ctcPackage, setCtcPackage] = useState('6.0 LPA');
 

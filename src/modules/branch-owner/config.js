@@ -1,5 +1,5 @@
 // Fallback user. The real name/branch come from the login (see BranchOwnerApp.jsx).
-export const PROFILE = { name: 'Branch Owner', role: 'Branch Owner', branch: 'Pune Main' };
+export const PROFILE = { name: 'Branch Owner', role: 'Branch Owner', branch: 'Pune' };
 
 // Branch code used in generated IDs (ST-PUN-2026-0001). The backend takes this from the logged-in user's branch.
 export const BRANCH_CODE = 'PUN';
