@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Award, BookOpen, CalendarCheck, GraduationCap, Search, TrendingUp, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { STUDENTS_SEED } from '../data/academicsMock';
+import Student360Profile from '../../../components/common/Student360Profile';
 
 const BRANCH_NAMES = {
   1: 'Pune',
@@ -164,152 +165,45 @@ export default function StudentIntelligencePage({ branchId, branchName }) {
         })}
       </div>
 
-      {/* Detailed Student Analytics Modal */}
+      {/* Detailed Student 360° Analytics Modal */}
       {selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#142B4A]/45 p-4">
-          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl space-y-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#142B4A]/45 p-4" role="dialog" aria-modal="true">
+          <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl space-y-5">
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#142B4A] text-base font-bold text-white">
-                  {selected.name
-                    .split(' ')
-                    .map((p) => p[0])
-                    .join('')
-                    .slice(0, 2)}
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-[#142B4A]">{selected.name}</h3>
-                  <p className="text-xs text-slate-500">
-                    {selected.studentCode} · {selected.email} · {selected.branchName} Branch
-                  </p>
-                </div>
+              <div>
+                <h3 className="text-lg font-bold text-[#142B4A]">
+                  Student 360° Intelligence Profile
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Live unified student view across attendance, assignments, projects, coding arena, internships &amp; placements.
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelected(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-[#142B4A]"
+                aria-label="Close modal"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            {/* Course & Batch + Indicators */}
-            <div className="grid gap-3 sm:grid-cols-4">
-              <div className="rounded-xl bg-[#F3F6FB] p-3">
-                <p className="flex items-center gap-1 text-[11px] text-slate-500">
-                  <BookOpen className="h-3.5 w-3.5 text-[#3478C8]" />
-                  Course &amp; Batch
-                </p>
-                <p className="mt-1 text-xs font-bold text-[#142B4A]">{selected.course}</p>
-                <p className="text-[11px] text-slate-500">{selected.batch}</p>
-              </div>
-              <div className="rounded-xl bg-[#F3F6FB] p-3">
-                <p className="flex items-center gap-1 text-[11px] text-slate-500">
-                  <CalendarCheck className="h-3.5 w-3.5 text-emerald-600" />
-                  Attendance
-                </p>
-                <p className="mt-1 text-xl font-bold text-[#142B4A]">{selected.attendance}%</p>
-                <p className="text-[11px] text-slate-500">
-                  {selected.attendance >= 75 ? 'Good standing' : 'Needs follow-up'}
-                </p>
-              </div>
-              <div className="rounded-xl bg-[#F3F6FB] p-3">
-                <p className="flex items-center gap-1 text-[11px] text-slate-500">
-                  <GraduationCap className="h-3.5 w-3.5 text-[#3478C8]" />
-                  Academic Score
-                </p>
-                <p className="mt-1 text-xl font-bold text-[#3478C8]">
-                  {selected.academicScore}%
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  {selected.assignmentsCompleted}/{selected.assignmentsTotal} assignments
-                </p>
-              </div>
-              <div className="rounded-xl bg-[#F3F6FB] p-3">
-                <p className="flex items-center gap-1 text-[11px] text-slate-500">
-                  <Award className="h-3.5 w-3.5 text-amber-600" />
-                  Projects &amp; Arena
-                </p>
-                <p className="mt-1 text-xl font-bold text-[#142B4A]">
-                  {selected.projectsDone} Projects
-                </p>
-                <p className="text-[11px] text-slate-500">{selected.arenaPoints} Arena pts</p>
-              </div>
-            </div>
-
-            {/* 6-Month Attendance & Academic Charts */}
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
-                <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#142B4A]">
-                  <TrendingUp className="h-3.5 w-3.5 text-[#3478C8]" />
-                  6-Month Attendance Trend
-                </h4>
-                <div className="flex h-36 items-end justify-between gap-2 pt-2">
-                  {MONTHS.map((m, idx) => {
-                    const val = selected.attendanceTrend[idx];
-                    return (
-                      <div key={m} className="flex flex-1 flex-col items-center gap-1">
-                        <span className="text-[10px] font-semibold text-slate-500">{val}%</span>
-                        <div className="flex h-24 w-full items-end rounded-lg bg-[#F3F6FB] p-1">
-                          <div
-                            className="w-full rounded-md bg-[#3478C8]"
-                            style={{ height: `${val}%` }}
-                          />
-                        </div>
-                        <span className="text-[11px] font-medium text-slate-600">{m}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
-                <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#142B4A]">
-                  <TrendingUp className="h-3.5 w-3.5 text-emerald-600" />
-                  6-Month Performance Trend
-                </h4>
-                <div className="flex h-36 items-end justify-between gap-2 pt-2">
-                  {MONTHS.map((m, idx) => {
-                    const val = selected.performanceTrend[idx];
-                    return (
-                      <div key={m} className="flex flex-1 flex-col items-center gap-1">
-                        <span className="text-[10px] font-semibold text-slate-500">{val}%</span>
-                        <div className="flex h-24 w-full items-end rounded-lg bg-[#F3F6FB] p-1">
-                          <div
-                            className="w-full rounded-md bg-[#142B4A]"
-                            style={{ height: `${val}%` }}
-                          />
-                        </div>
-                        <span className="text-[11px] font-medium text-slate-600">{m}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            {/* Subject & Module Performance Indicators */}
-            <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wide text-[#142B4A]">
-                Performance Indicators
-              </h4>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {selected.subjectBreakdown.map((item) => (
-                  <div key={item.label} className="space-y-1">
-                    <div className="flex justify-between text-xs">
-                      <span className="font-semibold text-[#142B4A]">{item.label}</span>
-                      <span className="font-bold text-[#3478C8]">{item.score}%</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-[#F3F6FB]">
-                      <div
-                        className="h-2 rounded-full bg-emerald-500"
-                        style={{ width: `${item.score}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <Student360Profile
+              studentId={selected.studentCode}
+              studentName={selected.name}
+              studentEmail={selected.email}
+              fallbackStudent={{
+                id: selected.studentCode,
+                name: selected.name,
+                email: selected.email,
+                branch: selected.branchName,
+                course: selected.course,
+                batch: selected.batch,
+                attendancePct: selected.attendance,
+                status: selected.status,
+              }}
+              viewerRole="Super Admin"
+            />
           </div>
         </div>
       )}

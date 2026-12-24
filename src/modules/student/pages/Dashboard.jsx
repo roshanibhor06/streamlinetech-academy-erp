@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import StatCard from "../components/common/StatCard";
 import ProgressBar from "../components/common/ProgressBar";
@@ -8,12 +8,16 @@ import EmptyState from "../components/common/EmptyState";
 import ProgressRing from "../components/charts/ProgressRing";
 import DonutChart from "../components/charts/DonutChart";
 import LineChart from "../components/charts/LineChart";
+import TaskApprovalQueue from "../../../components/common/TaskApprovalQueue";
+import Student360Profile from "../../../components/common/Student360Profile";
 
 import { getDashboard } from "../services/dashboardService";
 import { getPerformanceTrend } from "../services/performanceService";
 import { useStudent } from "../context/StudentContext";
 import { calculateProfileCompletion } from "../utils/calculations";
 import { daysUntil, formatDate } from "../utils/formatters";
+import { buildStudent360Data } from "../../../utils/erpAggregators";
+import { ERP_SYNC_EVENT } from "../../../utils/erpSyncStore";
 
 function greeting() {
   const hour = new Date().getHours();
@@ -51,8 +55,21 @@ export default function Dashboard() {
   const [data, setData] = useState(null);
   const [trend, setTrend] = useState([]);
   const [error, setError] = useState("");
+  const [syncTick, setSyncTick] = useState(0);
+  const [show360Modal, setShow360Modal] = useState(false);
 
+  const navigate = useNavigate();
   const { student, education } = useStudent();
+
+  useEffect(() => {
+    const refresh = () => setSyncTick((t) => t + 1);
+    window.addEventListener(ERP_SYNC_EVENT, refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener(ERP_SYNC_EVENT, refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -101,13 +118,32 @@ export default function Dashboard() {
 
   const profile = calculateProfileCompletion(student, education);
 
+  const live360 = buildStudent360Data({
+    studentId: student.id,
+    studentName: student.fullName,
+    studentEmail: student.email,
+    fallbackStudent: student,
+  });
+  void syncTick;
+
+  const liveAttendancePct = live360.attendance.percentage || attendance.percentage;
+  const liveSyllabusPct = live360.syllabus.pct || academicProgress;
+  const liveRecentActivities = live360.timeline.length
+    ? live360.timeline.slice(0, 5).map((ev) => ({
+        id: ev.id,
+        icon: ev.category === "Assignment" ? "bi-clipboard-check" : ev.category === "Attendance" ? "bi-calendar-check" : ev.category === "Offer" || ev.category === "Placement" ? "bi-briefcase" : "bi-check-circle",
+        text: ev.title,
+        time: ev.date || "Recent",
+      }))
+    : recentActivities;
+
   const overdueCount = pendingAssignments.filter(
     (a) => a.status === "Overdue",
   ).length;
   const attendanceColor =
-    attendance.percentage >= 85
+    liveAttendancePct >= 85
       ? "success"
-      : attendance.percentage >= 75
+      : liveAttendancePct >= 75
         ? "warning"
         : "danger";
 
@@ -152,6 +188,14 @@ export default function Dashboard() {
               <div className="missing">
                 Your admission record is complete.{" "}
                 <Link to="/profile">View profile</Link>
+                {" · "}
+                <button
+                  type="button"
+                  onClick={() => setShow360Modal(true)}
+                  className="btn btn-link btn-sm p-0 align-baseline fw-semibold"
+                >
+                  Open 360° View
+                </button>
               </div>
             )}
           </div>
@@ -173,8 +217,8 @@ export default function Dashboard() {
           <StatCard
             icon="bi-calendar-check"
             label="Attendance"
-            value={`${attendance.percentage}%`}
-            sub={`${attendance.attended} of ${attendance.total} days`}
+            value={`${liveAttendancePct}%`}
+            sub={liveAttendancePct < 75 ? "Below 75% warning threshold" : `${attendance.attended} of ${attendance.total} days`}
             color={attendanceColor}
           />
         </div>
@@ -283,7 +327,7 @@ export default function Dashboard() {
             <div className="card-header">Recent updates</div>
             <div className="card-body">
               <ul className="dash-list">
-                {recentActivities.map((a) => (
+                {liveRecentActivities.map((a) => (
                   <li key={a.id}>
                     <div className="round-icon">
                       <i className={`bi ${a.icon}`} />
@@ -307,9 +351,9 @@ export default function Dashboard() {
         <div className="col-lg-8">
           <div className="card h-100">
             <div className="card-header d-flex justify-content-between align-items-center">
-              <span>Academic progress</span>
+              <span>Learning Roadmap &amp; Academic Progress</span>
               <span className="small text-muted">
-                Overall {academicProgress}% · Average score {averageScore}%
+                Syllabus {liveSyllabusPct}% ({live360.syllabus.completedTopics}/{live360.syllabus.totalTopics} topics) · Avg {averageScore}%
               </span>
             </div>
             <div className="card-body">
@@ -349,13 +393,64 @@ export default function Dashboard() {
             <div className="card-body d-flex flex-column align-items-center justify-content-center">
               <DonutChart
                 data={attendanceDonut}
-                centerValue={`${attendance.percentage}%`}
+                centerValue={`${liveAttendancePct}%`}
                 centerLabel="attended"
               />
             </div>
           </div>
         </div>
       </div>
+
+      {/* Common Today's Tasks & Placement/Review Tracker */}
+      <div className="mt-4">
+        <TaskApprovalQueue
+          role="Student"
+          studentId={student.id}
+          studentName={student.fullName}
+          title="My Tasks, Submissions & Approval Tracker"
+          onNavigate={(target) => {
+            if (target === "student-attendance") navigate("/attendance");
+            else if (target === "student-assignments") navigate("/assignments");
+            else if (target === "student-projects") navigate("/projects");
+            else if (target === "student-communication") navigate("/communication");
+          }}
+        />
+      </div>
+
+      {show360Modal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-[#142B4A]">My Student 360° Profile</h3>
+                <p className="text-xs text-slate-500">Unified academic, project, skill, diary, placement &amp; fee overview.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShow360Modal(false)}
+                className="btn btn-sm btn-outline-secondary"
+              >
+                Close
+              </button>
+            </div>
+            <Student360Profile
+              studentId={student.id}
+              studentName={student.fullName}
+              studentEmail={student.email}
+              fallbackStudent={student}
+              viewerRole="Student"
+              onRequestProfileEdit={() => {
+                setShow360Modal(false);
+                navigate("/communication");
+              }}
+            />
+          </div>
+        </div>
+      )}
     </>
   );
 }

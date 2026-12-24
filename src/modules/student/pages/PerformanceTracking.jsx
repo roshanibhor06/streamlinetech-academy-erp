@@ -16,6 +16,7 @@ import {
   getProgressTimeline,
 } from "../services/performanceService";
 import { computeArenaSkillSync } from "../services/codingChallengeService";
+import { buildStudent360Data } from "../../../utils/erpAggregators";
 import { ERP_SYNC_EVENT } from "../../../utils/erpSyncStore";
 import { useStudent } from "../context/StudentContext";
 import { average } from "../utils/performanceHelpers";
@@ -47,10 +48,44 @@ export default function PerformanceTracking() {
     let active = true;
     const refreshArenaSkills = () => {
       const synced = computeArenaSkillSync(student?.id);
+      const live360 = buildStudent360Data({
+        studentId: student?.id,
+        studentName: student?.fullName,
+        studentEmail: student?.email,
+        fallbackStudent: student,
+      });
       if (!active) return;
       setTech(synced.technicalSkills);
       setSoft(synced.softSkills);
       setArenaSummary(synced.summary);
+      if (live360.timeline.length) {
+        let savedCustom = [];
+        try {
+          const raw = window.localStorage.getItem(`skillbridge.student.customTimeline.${student?.id || "default"}`);
+          const parsed = raw ? JSON.parse(raw) : [];
+          savedCustom = Array.isArray(parsed) ? parsed : [];
+        } catch {
+          savedCustom = [];
+        }
+        const syncedRows = live360.timeline.map((ev) => ({
+          id: ev.id,
+          date: ev.date || new Date().toISOString().slice(0, 10),
+          title: ev.title,
+          detail: ev.detail || `${ev.category} (${ev.status})`,
+          icon:
+            ev.category === "Assignment"
+              ? "bi-clipboard-check"
+              : ev.category === "Project"
+                ? "bi-diagram-3"
+                : ev.category === "Attendance" || ev.category === "Leave"
+                  ? "bi-calendar-check"
+                  : ev.category === "Offer" || ev.category === "Placement"
+                    ? "bi-briefcase"
+                    : "bi-award",
+          custom: false,
+        }));
+        setEvents([...savedCustom, ...syncedRows]);
+      }
     };
 
     Promise.all([
@@ -180,7 +215,12 @@ export default function PerformanceTracking() {
         />
       )}
       {tab === "timeline" && (
-        <TimelineTab events={events} setEvents={setEvents} notify={setToast} />
+        <TimelineTab
+          events={events}
+          setEvents={setEvents}
+          studentId={student?.id}
+          notify={setToast}
+        />
       )}
 
       <Toast message={toast} onClose={() => setToast("")} />

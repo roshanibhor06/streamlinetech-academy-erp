@@ -25,11 +25,11 @@ export const TRAINERS_SEED = [
 ];
 
 export const COURSES_SEED = [
-  { id: 1, name: 'React Fundamentals', duration_weeks: 12, fee: 18500, students: 420, batches: 12, branch_ids: [1, 2, 3], status: 'Active' },
-  { id: 2, name: 'UI/UX Design', duration_weeks: 10, fee: 16000, students: 310, batches: 9, branch_ids: [1, 2], status: 'Active' },
-  { id: 3, name: 'Full Stack Java', duration_weeks: 24, fee: 42000, students: 280, batches: 8, branch_ids: [1, 2], status: 'Active' },
-  { id: 4, name: 'Data Analytics', duration_weeks: 16, fee: 28000, students: 360, batches: 10, branch_ids: [2, 3], status: 'Active' },
-  { id: 5, name: 'Python Programming', duration_weeks: 12, fee: 19500, students: 390, batches: 11, branch_ids: [1, 3], status: 'Active' },
-  { id: 6, name: 'Digital Marketing', duration_weeks: 8, fee: 12000, students: 190, batches: 6, branch_ids: [1, 3], status: 'Active' },
-  { id: 7, name: 'Cloud Basics', duration_weeks: 6, fee: 9000, students: 0, batches: 0, branch_ids: [1], status: 'Inactive' },
+  { id: 1, name: 'React Fundamentals', duration_weeks: 12, fee: 18500, students: 420, batches: 12, branch_ids: [1, 2, 3], assignedTrainers: ['Siddharth Gokhale', 'Priya Joshi'], status: 'Active' },
+  { id: 2, name: 'UI/UX Design', duration_weeks: 10, fee: 16000, students: 310, batches: 9, branch_ids: [1, 2], assignedTrainers: ['Vikram Rane'], status: 'Active' },
+  { id: 3, name: 'Full Stack Java', duration_weeks: 24, fee: 42000, students: 280, batches: 8, branch_ids: [1, 2], assignedTrainers: ['Siddharth Gokhale'], status: 'Active' },
+  { id: 4, name: 'Data Analytics', duration_weeks: 16, fee: 28000, students: 360, batches: 10, branch_ids: [2, 3], assignedTrainers: ['Amit Kale', 'Sneha Pawar'], status: 'Active' },
+  { id: 5, name: 'Python Programming', duration_weeks: 12, fee: 19500, students: 390, batches: 11, branch_ids: [1, 3], assignedTrainers: ['Siddharth Gokhale', 'Amit Kale'], status: 'Active' },
+  { id: 6, name: 'Digital Marketing', duration_weeks: 8, fee: 12000, students: 190, batches: 6, branch_ids: [1, 3], assignedTrainers: ['Kavya Nair'], status: 'Active' },
+  { id: 7, name: 'Cloud Basics', duration_weeks: 6, fee: 9000, students: 0, batches: 0, branch_ids: [1], assignedTrainers: ['Amit Kale'], status: 'Inactive' },
 ];

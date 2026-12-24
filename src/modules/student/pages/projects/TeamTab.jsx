@@ -26,6 +26,7 @@ export default function TeamTab({
   tasks,
   setMembers,
   setProjects,
+  onSyncTeam,
   notify,
   locked,
 }) {
@@ -52,14 +53,17 @@ export default function TeamTab({
     setModal({ show: true, member: m });
   };
 
-  const setRole = (memberId, role) =>
-    setProjects((prev) =>
-      prev.map((p) =>
+  const setRole = (memberId, role) => {
+    setProjects((prev) => {
+      const next = prev.map((p) =>
         p.id === project.id
           ? { ...p, roles: { ...p.roles, [memberId]: role } }
           : p,
-      ),
-    );
+      );
+      if (onSyncTeam) onSyncTeam({ projects: next });
+      return next;
+    });
+  };
 
   const submit = () => {
     const editing = modal.member;
@@ -102,6 +106,7 @@ export default function TeamTab({
     } else {
       const sid = form.studentId.trim();
       let member = members.find((m) => m.studentId === sid);
+      let nextMembers = members;
       if (!member) {
         member = {
           id: `m${Date.now()}`,
@@ -109,10 +114,11 @@ export default function TeamTab({
           studentId: sid,
           role: form.role,
         };
-        setMembers((prev) => [...prev, member]);
+        nextMembers = [...members, member];
+        setMembers(nextMembers);
       }
-      setProjects((prev) =>
-        prev.map((p) =>
+      setProjects((prev) => {
+        const next = prev.map((p) =>
           p.id === project.id
             ? {
                 ...p,
@@ -120,8 +126,10 @@ export default function TeamTab({
                 roles: { ...p.roles, [member.id]: form.role },
               }
             : p,
-        ),
-      );
+        );
+        if (onSyncTeam) onSyncTeam({ members: nextMembers, projects: next });
+        return next;
+      });
       notify(`${member.name} added to the team`);
     }
     close();
@@ -140,8 +148,8 @@ export default function TeamTab({
   };
 
   const confirmRemove = () => {
-    setProjects((prev) =>
-      prev.map((p) => {
+    setProjects((prev) => {
+      const next = prev.map((p) => {
         if (p.id !== project.id) return p;
         const roles = { ...p.roles };
         delete roles[toRemove.id];
@@ -150,8 +158,10 @@ export default function TeamTab({
           teamIds: p.teamIds.filter((id) => id !== toRemove.id),
           roles,
         };
-      }),
-    );
+      });
+      if (onSyncTeam) onSyncTeam({ projects: next });
+      return next;
+    });
     notify(`${toRemove.name} removed from the team`);
     setToRemove(null);
   };

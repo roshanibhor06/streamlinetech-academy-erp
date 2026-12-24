@@ -61,6 +61,7 @@ import TrainerLessons from "./trainer/pages/Lessons";
 import TrainerAssignments from "./trainer/pages/Assignments";
 import TrainerProjects from "./trainer/pages/TrainerProjects";
 import TrainerInternships from "./trainer/pages/TrainerInternships";
+import TrainerCommunication from "./trainer/pages/TrainerCommunication";
 import TrainerExtraPage, {
   isTrainerExtraId,
 } from "./trainer/TrainerExtraPages";
@@ -1496,6 +1497,72 @@ export default function App() {
           loggedInUser={loggedInUser}
           onUpdateTwoFactor={handleUpdateTwoFactor}
           onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+          onNavigateTarget={
+            currentRole === "Accountant"
+              ? undefined
+              : (target) => {
+                  const t = String(target || "");
+                  if (currentRole === "Branch Owner" && t.startsWith("/")) {
+                    const clean = t.split("?")[0].slice(1);
+                    setActiveModule(clean ? `bo-${clean}` : "bo-dashboard");
+                  } else {
+                    setActiveModule(t);
+                  }
+                }
+          }
+          onNotificationClick={
+            currentRole === "Accountant"
+              ? undefined
+              : (n) => {
+                  const type = String(n?.type || "").toLowerCase();
+                  if (currentRole === "Student") {
+                    if (type === "assignment") setActiveModule("student-assignments");
+                    else if (type === "attendance" || type === "low-attendance") setActiveModule("student-attendance");
+                    else if (type === "project") setActiveModule("student-projects");
+                    else if (type === "internship") setActiveModule("student-internship");
+                    else if (type === "syllabus" || type === "course") setActiveModule("student-courses");
+                    else if (
+                      type === "industry" ||
+                      type === "application" ||
+                      type === "interview" ||
+                      type === "offer"
+                    ) {
+                      setActiveModule("student-industry-internship");
+                    } else if (type === "profile") setActiveModule("student-profile");
+                    else if (type === "query" || type === "announcement") setActiveModule("student-communication");
+                  } else if (currentRole === "Trainer / Mentor") {
+                    if (type === "assignment") setActiveModule("trainer-assignments");
+                    else if (type === "attendance") setActiveModule("trainer-attendance");
+                    else if (type === "project") setActiveModule("trainer-projects");
+                    else if (type === "internship") setActiveModule("trainer-internships");
+                    else if (type === "syllabus" || type === "course") setActiveModule("trainer-lessons");
+                    else if (type === "query" || type === "profile" || type === "announcement") {
+                      setActiveModule("trainer-communication");
+                    }
+                  } else if (currentRole === "Industry / Company") {
+                    if (type === "application" || type === "interview" || type === "offer") {
+                      setActiveModule("industry-hiring");
+                    } else {
+                      setActiveModule("industry-company");
+                    }
+                  } else if (currentRole === "Branch Owner") {
+                    if (type === "syllabus" || type === "course") setActiveModule("bo-courses");
+                    else if (type === "transfer") setActiveModule("bo-students");
+                    else if (
+                      type === "attendance" ||
+                      type === "low-attendance" ||
+                      type === "internship" ||
+                      type === "project"
+                    ) {
+                      setActiveModule("bo-academic");
+                    } else if (type === "query" || type === "announcement") {
+                      setActiveModule("bo-communication");
+                    } else if (type === "industry" || type === "offer") {
+                      setActiveModule("bo-reports");
+                    }
+                  }
+                }
+          }
         />
 
         {/* Read-Only Banner for Branch Owner */}
@@ -1556,19 +1623,21 @@ export default function App() {
             />
           ) : currentRole === "Trainer / Mentor" ? (
             activeModule === "trainer-dashboard" ? (
-              <TrainerDashboard />
+              <TrainerDashboard onNavigate={setActiveModule} />
             ) : activeModule === "trainer-students" ? (
               <TrainerStudents />
             ) : activeModule === "trainer-attendance" ? (
               <TrainerAttendance />
             ) : activeModule === "trainer-lessons" ? (
-              <TrainerLessons />
+              <TrainerLessons loggedInUser={loggedInUser} />
             ) : activeModule === "trainer-assignments" ? (
               <TrainerAssignments />
             ) : activeModule === "trainer-projects" ? (
               <TrainerProjects />
             ) : activeModule === "trainer-internships" ? (
               <TrainerInternships />
+            ) : activeModule === "trainer-communication" ? (
+              <TrainerCommunication loggedInUser={loggedInUser} />
             ) : isTrainerExtraId(activeModule) ? (
               <TrainerExtraPage id={activeModule} />
             ) : (

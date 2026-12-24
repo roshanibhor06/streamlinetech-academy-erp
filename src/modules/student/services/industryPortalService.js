@@ -6,8 +6,14 @@ import {
   initialApplications,
   initialInterviews,
   initialOffers,
+  initialPlacements,
 } from "../../industry/data/industry.mock";
 import { currentStudent } from "../data/student.mock";
+import {
+  loadSyncedIndustryWorkspace,
+  pushErpNotification,
+  saveSyncedIndustryWorkspace,
+} from "../../../utils/erpSyncStore";
 
 const STORAGE_PREFIX = "streamlinetech.student.industryPortal";
 
@@ -62,14 +68,21 @@ export function getExistingStudentResume(student = currentStudent) {
 export async function getStudentIndustryPortalData(student = currentStudent) {
   const studentId = student?.id || currentStudent.id;
 
-  const [company, opportunities, applications, interviews, offers] =
+  const synced = loadSyncedIndustryWorkspace();
+  const [companyRaw, opportunitiesRaw, applicationsRaw, interviewsRaw, offersRaw] =
     await Promise.all([
-      getData("/industry/company", initialCompanyProfile),
-      getData("/industry/opportunities", initialOpportunities),
-      getData(`/students/${studentId}/industry/applications`, initialApplications),
-      getData(`/students/${studentId}/industry/interviews`, initialInterviews),
-      getData(`/students/${studentId}/industry/offers`, initialOffers),
+      getData("/industry/company", synced?.profile || initialCompanyProfile),
+      getData("/industry/opportunities", synced?.opportunities || initialOpportunities),
+      getData(`/students/${studentId}/industry/applications`, synced?.applications || initialApplications),
+      getData(`/students/${studentId}/industry/interviews`, synced?.interviews || initialInterviews),
+      getData(`/students/${studentId}/industry/offers`, synced?.offers || initialOffers),
     ]);
+
+  const company = synced?.profile || companyRaw;
+  const opportunities = synced?.opportunities || opportunitiesRaw;
+  const applications = synced?.applications || applicationsRaw;
+  const interviews = synced?.interviews || interviewsRaw;
+  const offers = synced?.offers || offersRaw;
 
   const savedApps = readStorage(`${STORAGE_PREFIX}.apps.${studentId}`, []);
   const savedOfferStatuses = readStorage(
@@ -103,9 +116,13 @@ export async function getStudentIndustryPortalData(student = currentStudent) {
     : [];
 
   // Scope strictly to the logged-in student's own applications
-  const combinedApps = [...savedApps, ...applications].filter((app) =>
-    isOwnCandidateRecord(app.candidateId, student),
-  );
+  const combinedMap = new Map();
+  for (const app of [...applications, ...savedApps]) {
+    if (isOwnCandidateRecord(app.candidateId, student)) {
+      combinedMap.set(app.id, app);
+    }
+  }
+  const combinedApps = Array.from(combinedMap.values());
 
   const ownInterviews = interviews.filter((i) =>
     isOwnCandidateRecord(i.candidateId, student),
@@ -227,6 +244,26 @@ export async function submitStudentApplication({
 
   const savedApps = readStorage(`${STORAGE_PREFIX}.apps.${student.id}`, []);
   writeStorage(`${STORAGE_PREFIX}.apps.${student.id}`, [newApp, ...savedApps]);
+
+  const synced = loadSyncedIndustryWorkspace() || {
+    profile: initialCompanyProfile,
+    opportunities: initialOpportunities,
+    applications: initialApplications,
+    interviews: initialInterviews,
+    offers: initialOffers,
+    placements: initialPlacements,
+  };
+  saveSyncedIndustryWorkspace({
+    ...synced,
+    applications: [newApp, ...(synced.applications || [])],
+  });
+  pushErpNotification({
+    roles: ["Industry / Company"],
+    branch: opportunity.location || "Pune",
+    type: "application",
+    title: `New Application: ${opportunity.title}`,
+    message: `${student.fullName} applied for ${opportunity.title}. Review in Applications.`,
+  });
   return newApp;
 }
 
@@ -247,6 +284,36 @@ export async function respondToOfferLetter({
   );
   saved[offerId] = decision;
   writeStorage(`${STORAGE_PREFIX}.offerStatus.${studentId}`, saved);
+
+  const synced = loadSyncedIndustryWorkspace();
+  if (synced) {
+    const nextOffers = (synced.offers || []).map((o) =>
+      o.id === offerId ? { ...o, status: decision } : o,
+    );
+    const targetOffer = (synced.offers || []).find((o) => o.id === offerId);
+    const nextStage = decision === "Accepted" ? "Joined" : "Rejected";
+    const nextApps = targetOffer
+      ? (synced.applications || []).map((a) =>
+          a.id === targetOffer.applicationId ||
+          (a.candidateId === targetOffer.candidateId &&
+            a.opportunityId === targetOffer.opportunityId)
+            ? { ...a, stage: nextStage }
+            : a,
+        )
+      : synced.applications;
+    saveSyncedIndustryWorkspace({
+      ...synced,
+      offers: nextOffers,
+      applications: nextApps,
+    });
+    pushErpNotification({
+      roles: ["Industry / Company", "Super Admin", "Branch Owner"],
+      branch: "Pune",
+      type: "offer",
+      title: `Offer ${decision}: ${targetOffer?.roleTitle || offerId}`,
+      message: `Candidate ${decision.toLowerCase()} offer ${offerId}.`,
+    });
+  }
   return decision;
 }
 

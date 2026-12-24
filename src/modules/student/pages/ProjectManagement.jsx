@@ -39,6 +39,11 @@ import {
   teamOf,
   todayISO,
 } from "../utils/projectHelpers";
+import {
+  ERP_SYNC_EVENT,
+  loadErpSyncState,
+  submitSyncedProjectForReview,
+} from "../../../utils/erpSyncStore";
 
 const TABS = [
   { id: "projects", label: "Projects", icon: "bi-folder2" },
@@ -71,6 +76,36 @@ export default function ProjectManagement() {
   const [selectedId, setSelectedId] = useState("");
   const [toast, setToast] = useState("");
 
+  const applySyncedProjectReviews = (list) => {
+    const reviews = loadErpSyncState().projectReviews || [];
+    if (!reviews.length) return list;
+    return list.map((p) => {
+      const match = reviews.find(
+        (r) =>
+          (r.projectId && r.projectId === p.id) ||
+          (r.title && r.title.toLowerCase() === String(p.title || "").toLowerCase()),
+      );
+      if (!match) return p;
+      const reviewStatus =
+        match.status === "Verified"
+          ? "Approved"
+          : match.status === "Needs Revision"
+            ? "Changes Requested"
+            : "Under Review";
+      return {
+        ...p,
+        verified: match.status === "Verified" || p.verified,
+        status: match.status === "Verified" ? "Completed" : p.status,
+        review: {
+          ...p.review,
+          status: reviewStatus,
+          feedback: match.feedback ?? p.review?.feedback ?? "",
+          reviewedOn: match.reviewedOn || p.review?.reviewedOn || null,
+        },
+      };
+    });
+  };
+
   useEffect(() => {
     let active = true;
     const saved = getSavedProjectSnapshot(student?.id);
@@ -84,7 +119,9 @@ export default function ProjectManagement() {
     ])
       .then(([p, m, t, c, pr, d]) => {
         if (!active) return;
-        const resolvedProjects = saved?.projects?.length ? saved.projects : p;
+        const resolvedProjects = applySyncedProjectReviews(
+          saved?.projects?.length ? saved.projects : p,
+        );
         setProjects(resolvedProjects);
         setMembers(saved?.members?.length ? saved.members : m);
         setTasks(saved?.tasks?.length ? saved.tasks : t);
@@ -95,8 +132,16 @@ export default function ProjectManagement() {
         setLoaded(true);
       })
       .catch((err) => active && setError(err.message));
+
+    const refreshReviews = () => {
+      setProjects((prev) => applySyncedProjectReviews(prev));
+    };
+    window.addEventListener(ERP_SYNC_EVENT, refreshReviews);
+    window.addEventListener("storage", refreshReviews);
     return () => {
       active = false;
+      window.removeEventListener(ERP_SYNC_EVENT, refreshReviews);
+      window.removeEventListener("storage", refreshReviews);
     };
   }, [student?.id]);
 
@@ -224,6 +269,7 @@ export default function ProjectManagement() {
   const handleSubmitProject = (id) =>
     attempt(async () => {
       const submittedOn = todayISO();
+      const target = projects.find((p) => p.id === id);
       await updateProject(id, { submittedOn });
       const nextProjects = projects.map((p) =>
         p.id === id
@@ -241,6 +287,15 @@ export default function ProjectManagement() {
       );
       setProjects(nextProjects);
       syncProjects({ projects: nextProjects });
+      if (target) {
+        submitSyncedProjectForReview({
+          projectId: target.id,
+          title: target.title,
+          studentName: student?.fullName || "Rohan Deshmukh",
+          batch: student?.batch || "Full Stack Batch FS-24",
+          repoUrl: target.repoUrl || "",
+        });
+      }
     }, "Project submitted for trainer review");
 
   /* ---------- render ---------- */
@@ -313,6 +368,7 @@ export default function ProjectManagement() {
           tasks={tasks}
           setMembers={setMembers}
           setProjects={setProjects}
+          onSyncTeam={(overrides) => syncProjects(overrides)}
           notify={setToast}
           locked={locked}
         />
