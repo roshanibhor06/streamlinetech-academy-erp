@@ -8,6 +8,7 @@ import FormField from "../components/common/FormField";
 import FormModal from "../components/common/FormModal";
 import Info from "../components/common/InfoItem";
 import Toast from "../components/common/Toast";
+import UpiQrCard from "../../../components/common/UpiQrCard";
 
 import { useStudent } from "../context/StudentContext";
 import {
@@ -54,6 +55,7 @@ export default function FeesPayments() {
 
   const [payingInstallment, setPayingInstallment] = useState(null);
   const [payMethod, setPayMethod] = useState("UPI");
+  const [upiRef, setUpiRef] = useState("");
   const [submittingPay, setSubmittingPay] = useState(false);
   const [viewingReceipt, setViewingReceipt] = useState(null);
 
@@ -102,6 +104,7 @@ export default function FeesPayments() {
         studentId,
         installment: payingInstallment,
         method: payMethod,
+        upiRef: upiRef.trim(),
         outcome,
         currentPayments: feeData.payments,
         currentNotifications: feeData.notifications,
@@ -512,6 +515,7 @@ export default function FeesPayments() {
                       className="btn btn-primary btn-sm"
                       onClick={() => {
                         setPayMethod("UPI");
+                        setUpiRef("");
                         setPayingInstallment(row);
                       }}
                     >
@@ -636,6 +640,26 @@ export default function FeesPayments() {
                 ))}
               </select>
             </FormField>
+
+            {payMethod === "UPI" && (
+              <div className="mt-3 space-y-3">
+                <UpiQrCard
+                  amount={payingInstallment.amount}
+                  studentId={studentId}
+                  studentName={student?.fullName}
+                  compact
+                />
+                <FormField label="UPI Transaction / UTR Reference No." name="upiRef">
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={upiRef}
+                    onChange={(e) => setUpiRef(e.target.value)}
+                    placeholder="Enter 12-digit UTR / UPI Ref ID after paying via QR"
+                  />
+                </FormField>
+              </div>
+            )}
 
             <div className="small text-muted mt-3 mb-3">
               {feeData.gatewayConfigured

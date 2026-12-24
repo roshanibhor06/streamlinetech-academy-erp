@@ -11,6 +11,7 @@ import { COURSE_FEE_STRUCTURES } from '../../data/mockData';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import StatusBadge from '../common/StatusBadge';
 import Modal from '../common/Modal';
+import UpiQrCard from '../common/UpiQrCard';
 
 export default function StudentFeeModule({
   students,
@@ -32,6 +33,7 @@ export default function StudentFeeModule({
   const [paymentMode, setPaymentMode] = useState('UPI');
   const [paymentAmount, setPaymentAmount] = useState('');
   const [concessionAmount, setConcessionAmount] = useState('0');
+  const [upiRef, setUpiRef] = useState('');
   const [paymentNote, setPaymentNote] = useState('');
 
   const filteredStudents = students.filter((student) => {
@@ -59,6 +61,7 @@ export default function StudentFeeModule({
     setPaymentMode('UPI');
     setPaymentAmount(String(pendingBalance > 0 ? Math.min(pendingBalance, 25000) : 5000));
     setConcessionAmount('0');
+    setUpiRef('');
     setPaymentNote('');
   };
 
@@ -75,6 +78,7 @@ export default function StudentFeeModule({
       concession,
       paymentType,
       mode: paymentMode,
+      refId: upiRef.trim(),
       note: paymentNote,
     });
     setPaymentStudent(null);
@@ -364,7 +368,7 @@ export default function StudentFeeModule({
               )}`
             : ''
         }
-        maxWidth="max-w-lg"
+        maxWidth="max-w-xl"
       >
         {paymentStudent && (
           <form onSubmit={handlePaymentSubmit} className="space-y-4">
@@ -405,8 +409,8 @@ export default function StudentFeeModule({
                   onChange={(e) => setPaymentMode(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-[#F3F6FB] px-3 py-2 text-sm text-[#142B4A]"
                 >
-                  <option value="UPI">UPI</option>
-                  <option value="Online">Online Gateway</option>
+                  <option value="UPI">UPI / QR Code</option>
+                  <option value="Online">Online Gateway / QR</option>
                   <option value="Bank Transfer">Bank Transfer (NEFT/IMPS)</option>
                   <option value="Cash">Cash</option>
                 </select>
@@ -425,6 +429,29 @@ export default function StudentFeeModule({
                 />
               </div>
             </div>
+
+            {paymentType !== 'Refund' && (paymentMode === 'UPI' || paymentMode === 'Online') && (
+              <UpiQrCard
+                amount={paymentAmount}
+                studentId={paymentStudent.id}
+                studentName={paymentStudent.name}
+              />
+            )}
+
+            {paymentType !== 'Refund' && (paymentMode === 'UPI' || paymentMode === 'Online') && (
+              <div>
+                <label className="block text-xs font-semibold text-[#142B4A] mb-1">
+                  UPI Transaction / UTR Reference No.
+                </label>
+                <input
+                  type="text"
+                  value={upiRef}
+                  onChange={(e) => setUpiRef(e.target.value)}
+                  placeholder="Enter 12-digit UPI UTR after student scans & pays"
+                  className="w-full rounded-xl border border-slate-200 bg-[#F3F6FB] px-3 py-2 text-sm text-[#142B4A]"
+                />
+              </div>
+            )}
 
             {paymentType !== 'Refund' && (
               <div>

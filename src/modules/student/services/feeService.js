@@ -174,12 +174,15 @@ export async function processInstallmentPayment({
   studentId = currentStudent.id,
   installment,
   method,
+  upiRef = "",
   outcome = "pending_verification",
   currentPayments = [],
   currentNotifications = [],
 }) {
   const nowIso = new Date().toISOString().slice(0, 10);
-  const txnId = `TXN-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
+  const txnId =
+    (upiRef && upiRef.trim()) ||
+    `TXN-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
 
   if (PAYMENT_GATEWAY_URL) {
     const res = await fetch(`${PAYMENT_GATEWAY_URL}/initiate`, {

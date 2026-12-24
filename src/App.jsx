@@ -433,6 +433,7 @@ export default function App() {
     concession,
     paymentType,
     mode,
+    refId,
     note,
   }) => {
     const isRefund = paymentType === "Refund";
@@ -495,7 +496,9 @@ export default function App() {
         branch: targetStudent.branch,
         amount,
         mode,
-        refId: `${mode.toUpperCase().replace(/\s+/g, "")}-${Date.now().toString().slice(-6)}`,
+        refId:
+          refId ||
+          `${mode.toUpperCase().replace(/\s+/g, "")}-${Date.now().toString().slice(-6)}`,
         status: "Completed",
       };
       setTransactions((prev) => [newTx, ...prev]);
