@@ -4,9 +4,9 @@ import time
 from email.message import EmailMessage
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, EmailStr
-from backend.auth import create_access_token, get_current_user, load_user_context, verify_password
+from backend.auth import create_access_token, get_current_user, hash_password, load_user_context, verify_password
 from backend.config import settings
-from backend.db import fetch_one
+from backend.db import db_transaction, fetch_one
 from backend.services.whatsapp_service import is_whatsapp_configured
 
 router = APIRouter(prefix="/api", tags=["auth"])
@@ -18,6 +18,15 @@ _OTP_STORE: dict[str, dict] = {}
 class LoginPayload(BaseModel):
     email: EmailStr
     password: str
+
+
+class RegisterPayload(BaseModel):
+    name: str
+    email: EmailStr
+    password: str
+    role: str = "Student"
+    branch: str = "Pune"
+    phone: str = "+91 98000 00000"
 
 
 class EmailOtpSendPayload(BaseModel):
@@ -60,6 +69,82 @@ def login(payload: LoginPayload):
         "token": token,
         "user": ctx,
     }
+
+
+@router.post("/auth/register")
+def register(payload: RegisterPayload):
+    email = payload.email.strip().lower()
+    if len(payload.password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters.")
+    existing = fetch_one("SELECT id FROM users WHERE LOWER(email) = %s", (email,))
+    if existing:
+        raise HTTPException(status_code=409, detail="An account with this email already exists.")
+
+    allowed_roles = {
+        "Super Admin",
+        "Accountant",
+        "Branch Owner",
+        "Trainer",
+        "Trainer / Mentor",
+        "Student",
+        "Company",
+        "Industry / Company",
+        "CA",
+    }
+    role = payload.role.strip()
+    if role not in allowed_roles:
+        raise HTTPException(status_code=400, detail=f"Unsupported role '{role}'.")
+
+    b_row = fetch_one("SELECT id, name FROM branches WHERE LOWER(name) = LOWER(%s) LIMIT 1", (payload.branch.strip(),))
+    if not b_row:
+        b_row = fetch_one("SELECT id, name FROM branches ORDER BY id LIMIT 1")
+    branch_id = int(b_row["id"]) if b_row else None
+
+    user_code = f"USR-{int(time.time() * 1000) % 1000000}"
+    pw_hash = hash_password(payload.password)
+    primary_bid = None if role in ("Super Admin", "Company", "Industry / Company", "CA") else branch_id
+
+    with db_transaction() as (_conn, cur):
+        cur.execute(
+            """
+            INSERT INTO users (user_code, name, email, password_hash, role, primary_branch_id, auth_provider, two_factor_enabled)
+            VALUES (%s, %s, %s, %s, %s, %s, 'Email', 0)
+            """,
+            (user_code, payload.name.strip(), email, pw_hash, role, primary_bid),
+        )
+        new_uid = cur.lastrowid
+
+        if primary_bid:
+            cur.execute("INSERT IGNORE INTO user_branches (user_id, branch_id) VALUES (%s, %s)", (new_uid, primary_bid))
+
+        if role == "Student" and branch_id:
+            cur.execute("SELECT id, total_fee FROM courses ORDER BY id LIMIT 1")
+            crs = cur.fetchone()
+            if crs:
+                scode = f"STU-{int(time.time() * 1000) % 1000000}"
+                cur.execute(
+                    """
+                    INSERT INTO students (student_code, user_id, name, email, phone, branch_id, course_id, total_fee, concession, paid_amount, fee_status, enrollment_date)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 0, 0, 'Pending', CURDATE())
+                    """,
+                    (scode, new_uid, payload.name.strip(), email, payload.phone.strip(), branch_id, crs["id"], crs["total_fee"]),
+                )
+        elif role in ("Trainer", "Trainer / Mentor") and branch_id:
+            ecode = f"EMP-{int(time.time() * 1000) % 100000}"
+            cur.execute(
+                "INSERT INTO employees (emp_code, user_id, name, designation, branch_id) VALUES (%s, %s, %s, 'Trainer', %s)",
+                (ecode, new_uid, payload.name.strip(), branch_id),
+            )
+        elif role in ("Company", "Industry / Company"):
+            ccode = f"CMP-{int(time.time() * 1000) % 100000}"
+            cur.execute(
+                "INSERT INTO companies (company_code, user_id, name, hr_email, hr_phone, status) VALUES (%s, %s, %s, %s, %s, 'Active')",
+                (ccode, new_uid, payload.name.strip(), email, payload.phone.strip()),
+            )
+
+    ctx = load_user_context(int(new_uid))
+    token = create_access_token({"id": new_uid, "email": email, "role": role})
+    return {"ok": True, "token": token, "user": ctx}
 
 
 @router.get("/auth/me")

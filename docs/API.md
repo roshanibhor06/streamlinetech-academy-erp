@@ -132,3 +132,83 @@ The Branch Owner module's Notifications page renders these rows alongside its lo
 ### `PATCH /api/notifications/{notification_id}/read`
 Marks a notification as read for the owning user or role target. The Branch Owner Notifications page calls this on click / "Mark all read" whenever an auth token is present; failures are ignored so the local read-state still applies.
 
+---
+
+## 8. Registration, File Uploads & Document Exports
+
+### `POST /api/auth/register`
+Registers a new MySQL user (`Student`, `Trainer`, `Company`, `Branch Owner`, `Accountant`, `Super Admin`, `CA`), assigns branch mappings in `user_branches`, and provisions matching `students`, `employees`, or `companies` profile rows automatically.
+
+### `POST /api/uploads` & `GET /api/uploads/{stored_name}`
+Uploads supporting bills, receipts, assignments, or student documents (`PDF`, `PNG`, `JPG`, `DOCX`, max 10 MB) to `backend/uploads/`, stores metadata in `uploaded_files`, and serves uploaded files.
+
+### `GET /api/finance/export/{report_type}?format=xlsx|pdf|csv&branch_id=<id>`
+Generates real OOXML `.xlsx`, `%PDF-1.4` PDF, or CSV exports for `financial`, `fee-overdue`, `payroll`, `expenses`, and `transactions` scoped strictly by branch.
+
+### `GET /api/finance/receipts/{receipt_no}/pdf`
+Streams a formatted PDF payment receipt (Students may download their own receipts only; Accountants/Super Admins/Branch Owners are branch-scoped).
+
+### Additional Finance Endpoints
+- `GET /api/finance/courses` & `POST /api/finance/courses`
+- `POST /api/finance/expenses/{expense_id}/mark-paid`
+- `PATCH /api/finance/transactions/{txn_id}/verify`
+- `POST /api/finance/callbacks/{callback_id}/resolve`
+
+---
+
+## 9. Student Portal (`/api/students/*`, `/api/dashboard`, `/api/assignments*`, `/api/internship*`, ...)
+
+*Role: `Student` (strictly scoped to own `student_id`).*
+- `GET /api/students/me`, `GET /api/students/me/batches`, `GET /api/dashboard`
+- `GET /api/students/{ref}/fees/summary`, `GET /api/students/{ref}/fees/installments`, `POST /api/students/{ref}/fees/pay` (UPI QR + duplicate UTR check + auto ledger sync)
+- `GET /api/courses/enrolled`, `GET /api/courses/syllabus`, `GET /api/timetable`, `GET /api/trainers`
+- `GET /api/attendance`, `GET /api/attendance/leaves`, `POST /api/attendance/leaves`, `DELETE /api/attendance/leaves/{leave_id}`
+- `GET /api/assignments`, `POST /api/assignments/{id}/submit`, `GET /api/tests`, `GET /api/marks`
+- `GET /api/projects`, `POST /api/projects`, `POST /api/projects/{id}/tasks`, `PATCH /api/projects/tasks/{task_id}`
+- `GET /api/internship/diary`, `POST /api/internship/diary`, `DELETE /api/internship/diary/{entry_id}`
+- `GET /api/challenges`, `POST /api/challenges/{id}/submit`
+- `GET /api/announcements`, `GET /api/queries`, `POST /api/queries`, `GET /api/certificates`, `POST /api/notifications/read-all`
+- `GET /api/students/{ref}/industry/opportunities`, `GET /api/students/{ref}/industry/applications`, `POST /api/students/{ref}/industry/apply`
+
+---
+
+## 10. Trainer / Mentor Portal (`/api/trainer/*`)
+
+*Roles: `Trainer`, `Trainer / Mentor`, `Super Admin`, `Branch Owner`.*
+- `GET /api/trainer/dashboard`, `GET /api/trainer/students`, `GET /api/trainer/batches`, `POST /api/trainer/batches`
+- `GET /api/trainer/attendance`, `POST /api/trainer/attendance`
+- `GET /api/trainer/lessons`, `POST /api/trainer/lessons`
+- `GET /api/trainer/assignments`, `POST /api/trainer/assignments`, `POST /api/trainer/assignments/submissions/{submission_id}/grade`
+- `GET /api/trainer/projects`, `PATCH /api/trainer/projects/{project_id}/review`
+- `GET /api/trainer/internships/diary`, `PATCH /api/trainer/internships/diary/{entry_id}/review`, `POST /api/trainer/internships/share-college`
+- `GET /api/trainer/claims`, `POST /api/trainer/claims` (creates `Trainer Claim` approval request)
+
+---
+
+## 11. Industry / Company Partner Portal (`/api/industry/*`)
+
+*Roles: `Company`, `Industry / Company`, `Super Admin`, `Accountant`.*
+- `GET /api/industry/company`, `PUT /api/industry/company`
+- `GET /api/industry/opportunities`, `POST /api/industry/opportunities`
+- `GET /api/industry/candidates`
+- `GET /api/industry/applications`, `PATCH /api/industry/applications/{application_id}/status`
+- `GET /api/industry/interviews`, `POST /api/industry/interviews`
+- `GET /api/industry/offers`, `POST /api/industry/offers`
+- `GET /api/industry/invoices`, `POST /api/industry/invoices/{invoice_id}/pay` (records `Fee` ledger entry)
+
+---
+
+## 12. Branch Owner Operations (`/api/v1/*`) & Super Admin Portal (`/api/super-admin/*`)
+
+### Branch Owner `/api/v1/*` (Branch-Scoped)
+- `GET /api/v1/dashboard`
+- `GET/POST/PUT/DELETE` across `students`, `courses`, `batches`, `syllabus`, `trainers`, `trainer-allocations`, `student-documents`, `student-transfers`, `attendance`, `assignments`, `assessments` (`performance`), `projects`, `classrooms`, `labs`, `equipment`, `resource-allocations`, `timetable` (`trainer-schedule`), `events`, `audits`, `announcements`, `grievances` (`support-queries`).
+
+### Super Admin `/api/super-admin/*`
+- `GET /api/super-admin/dashboard`
+- `GET/POST/PUT /api/super-admin/users`, `PATCH /api/super-admin/users/{id}/status`
+- `GET/POST/PUT /api/super-admin/branches`, `GET /api/super-admin/courses`, `GET /api/super-admin/admissions`, `GET /api/super-admin/academics`, `GET /api/super-admin/placements`
+- `GET/POST /api/super-admin/announcements`, `GET /api/super-admin/queries`
+- `POST /api/super-admin/approvals/{id}/decide` (supports `New CA Details`, `Branch Access Request`, `Branch Expense`, `Trainer Claim`, `Leave`, `Student Transfer`)
+
+

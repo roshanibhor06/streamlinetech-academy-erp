@@ -10,20 +10,27 @@ import backend.auth as auth_mod
 import backend.db as db_mod
 import backend.routes.auth_routes as auth_routes
 import backend.routes.branch_access_routes as ba_routes
+import backend.routes.branch_owner_routes as bo_routes
 import backend.routes.branches_routes as branches_routes
 import backend.routes.ca_routes as ca_routes
 import backend.routes.finance_routes as finance_routes
+import backend.routes.industry_routes as industry_routes
+import backend.routes.student_portal_routes as sp_routes
+import backend.routes.students_routes as students_routes
 import backend.routes.super_admin_routes as sa_routes
+import backend.routes.trainer_routes as trainer_routes
+import backend.routes.upload_export_routes as ue_routes
 import backend.services.reminder_scheduler as reminder_scheduler
 from backend.main import app
 
 
 def _translate_sql(sql: str) -> str:
     s = sql.replace("%s", "?")
+    s = re.sub(r"INSERT\s+IGNORE\s+INTO", "INSERT OR IGNORE INTO", s, flags=re.IGNORECASE)
     s = re.sub(r"GREATEST\(([^,]+),\s*([^)]+)\)", r"MAX(\1, \2)", s, flags=re.IGNORECASE)
     s = re.sub(r"NOW\(\)", "CURRENT_TIMESTAMP", s, flags=re.IGNORECASE)
     s = re.sub(r"CURDATE\(\)", "DATE('now')", s, flags=re.IGNORECASE)
-    s = re.sub(r"DATE_FORMAT\(([^,]+),\s*'%Y-%m'\)", r"strftime('%Y-%m', \1)", s, flags=re.IGNORECASE)
+    s = re.sub(r"DATE_FORMAT\(([^,]+),\s*'%%?Y-%%?m'\)", r"strftime('%Y-%m', \1)", s, flags=re.IGNORECASE)
     if "ON DUPLICATE KEY UPDATE" in s:
         s = re.sub(
             r"INSERT INTO branch_access_grants .*?ON DUPLICATE KEY UPDATE.*",
@@ -79,6 +86,7 @@ def _init_sqlite_db():
           city TEXT NOT NULL,
           manager_name TEXT,
           phone TEXT,
+          email TEXT,
           address TEXT,
           is_active INTEGER NOT NULL DEFAULT 1
         );
@@ -93,7 +101,8 @@ def _init_sqlite_db():
           auth_provider TEXT DEFAULT 'Email',
           two_factor_enabled INTEGER DEFAULT 0,
           two_factor_method TEXT DEFAULT 'Email OTP',
-          is_active INTEGER DEFAULT 1
+          is_active INTEGER DEFAULT 1,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
         CREATE TABLE user_branches (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -108,7 +117,9 @@ def _init_sqlite_db():
           duration TEXT NOT NULL,
           tuition_fee REAL DEFAULT 0,
           lab_fee REAL DEFAULT 0,
-          exam_fee REAL DEFAULT 0
+          exam_fee REAL DEFAULT 0,
+          total_fee REAL GENERATED ALWAYS AS (tuition_fee + lab_fee + exam_fee) STORED,
+          is_active INTEGER NOT NULL DEFAULT 1
         );
         CREATE TABLE students (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -188,7 +199,9 @@ def _init_sqlite_db():
           phone TEXT NOT NULL,
           preferred_time TEXT NOT NULL,
           reason TEXT NOT NULL,
-          status TEXT DEFAULT 'Open'
+          status TEXT DEFAULT 'Open',
+          resolved_by INTEGER,
+          resolved_at TEXT
         );
         CREATE TABLE employees (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -197,7 +210,8 @@ def _init_sqlite_db():
           name TEXT NOT NULL,
           designation TEXT NOT NULL,
           branch_id INTEGER NOT NULL,
-          bank_account_masked TEXT
+          bank_account_masked TEXT,
+          is_active INTEGER NOT NULL DEFAULT 1
         );
         CREATE TABLE payroll_runs (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -339,6 +353,479 @@ def _init_sqlite_db():
           is_read INTEGER DEFAULT 0,
           created_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE TABLE batches (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          batch_code TEXT UNIQUE NOT NULL,
+          branch_id INTEGER NOT NULL,
+          course_id INTEGER NOT NULL,
+          name TEXT NOT NULL,
+          trainer_id INTEGER,
+          capacity INTEGER DEFAULT 30,
+          schedule_time TEXT,
+          start_date TEXT,
+          end_date TEXT,
+          status TEXT DEFAULT 'Running',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE syllabus_modules (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          module_code TEXT UNIQUE NOT NULL,
+          branch_id INTEGER,
+          course_id INTEGER NOT NULL,
+          title TEXT NOT NULL,
+          topics TEXT,
+          hours REAL DEFAULT 4.0,
+          completion_pct INTEGER DEFAULT 0,
+          status TEXT DEFAULT 'Pending',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE lessons (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          lesson_code TEXT UNIQUE NOT NULL,
+          branch_id INTEGER NOT NULL,
+          batch_id INTEGER NOT NULL,
+          trainer_id INTEGER,
+          title TEXT NOT NULL,
+          lesson_date TEXT,
+          duration_mins INTEGER DEFAULT 90,
+          resource_url TEXT,
+          notes TEXT,
+          status TEXT DEFAULT 'Planned',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE student_documents (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          doc_code TEXT UNIQUE NOT NULL,
+          branch_id INTEGER NOT NULL,
+          student_id INTEGER NOT NULL,
+          document_type TEXT NOT NULL,
+          file_name TEXT NOT NULL,
+          file_path TEXT,
+          uploaded_on TEXT NOT NULL,
+          status TEXT DEFAULT 'Pending',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE student_transfers (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          reference TEXT UNIQUE NOT NULL,
+          branch_id INTEGER NOT NULL,
+          student_id INTEGER NOT NULL,
+          to_branch TEXT NOT NULL,
+          reason TEXT,
+          requested_on TEXT NOT NULL,
+          status TEXT DEFAULT 'Pending',
+          reviewed_by INTEGER,
+          review_remark TEXT,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE trainer_allocations (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          branch_id INTEGER NOT NULL,
+          trainer_id INTEGER NOT NULL,
+          batch_id INTEGER NOT NULL,
+          hours_per_week INTEGER DEFAULT 12,
+          from_date TEXT,
+          to_date TEXT,
+          status TEXT DEFAULT 'Active',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE attendance_records (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          branch_id INTEGER NOT NULL,
+          batch_id INTEGER,
+          student_id INTEGER NOT NULL,
+          class_date TEXT NOT NULL,
+          status TEXT DEFAULT 'Present',
+          marked_by INTEGER,
+          remarks TEXT,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE leave_requests (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          leave_code TEXT UNIQUE NOT NULL,
+          user_id INTEGER,
+          student_id INTEGER,
+          branch_id INTEGER NOT NULL,
+          role_type TEXT DEFAULT 'Student',
+          leave_type TEXT DEFAULT 'Medical',
+          from_date TEXT NOT NULL,
+          to_date TEXT NOT NULL,
+          reason TEXT NOT NULL,
+          status TEXT DEFAULT 'Pending',
+          reviewed_by INTEGER,
+          remarks TEXT,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE assignments (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          reference TEXT UNIQUE NOT NULL,
+          branch_id INTEGER NOT NULL,
+          batch_id INTEGER,
+          trainer_id INTEGER,
+          title TEXT NOT NULL,
+          description TEXT,
+          assigned_on TEXT NOT NULL,
+          due_date TEXT NOT NULL,
+          max_marks INTEGER DEFAULT 100,
+          status TEXT DEFAULT 'Active',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE assignment_submissions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          assignment_id INTEGER NOT NULL,
+          student_id INTEGER NOT NULL,
+          submission_url TEXT,
+          notes TEXT,
+          file_path TEXT,
+          marks_obtained INTEGER,
+          feedback TEXT,
+          graded_by INTEGER,
+          status TEXT DEFAULT 'Submitted',
+          submitted_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE assessments (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          reference TEXT UNIQUE NOT NULL,
+          branch_id INTEGER NOT NULL,
+          batch_id INTEGER,
+          title TEXT NOT NULL,
+          assessment_type TEXT DEFAULT 'Online Test',
+          assessment_date TEXT NOT NULL,
+          max_score INTEGER DEFAULT 100,
+          status TEXT DEFAULT 'Scheduled',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE assessment_results (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          assessment_id INTEGER NOT NULL,
+          student_id INTEGER NOT NULL,
+          score_obtained REAL DEFAULT 0,
+          remarks TEXT,
+          evaluated_by INTEGER,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE projects (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          reference TEXT UNIQUE NOT NULL,
+          branch_id INTEGER NOT NULL,
+          batch_id INTEGER,
+          student_id INTEGER,
+          title TEXT NOT NULL,
+          description TEXT,
+          repo_url TEXT,
+          due_date TEXT,
+          mentor_comment TEXT,
+          status TEXT DEFAULT 'In Progress',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE project_tasks (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          project_id INTEGER NOT NULL,
+          student_id INTEGER,
+          title TEXT NOT NULL,
+          milestone TEXT,
+          pr_url TEXT,
+          due_date TEXT,
+          status TEXT DEFAULT 'Todo',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE student_challenges (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          challenge_code TEXT UNIQUE NOT NULL,
+          challenge_type TEXT DEFAULT 'coding',
+          title TEXT NOT NULL,
+          category TEXT DEFAULT 'Full Stack',
+          difficulty TEXT DEFAULT 'Medium',
+          description TEXT,
+          max_score INTEGER DEFAULT 100,
+          is_active INTEGER DEFAULT 1,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE student_challenge_submissions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          challenge_id INTEGER NOT NULL,
+          student_id INTEGER NOT NULL,
+          language TEXT,
+          solution_text TEXT,
+          score INTEGER DEFAULT 0,
+          status TEXT DEFAULT 'Submitted',
+          submitted_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE certificates (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          certificate_code TEXT UNIQUE NOT NULL,
+          student_id INTEGER NOT NULL,
+          course_id INTEGER NOT NULL,
+          branch_id INTEGER NOT NULL,
+          title TEXT NOT NULL,
+          issued_on TEXT NOT NULL,
+          file_path TEXT,
+          status TEXT DEFAULT 'Issued',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE trainer_claims (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          claim_code TEXT UNIQUE NOT NULL,
+          trainer_id INTEGER,
+          user_id INTEGER,
+          branch_id INTEGER NOT NULL,
+          batch_name TEXT,
+          title TEXT NOT NULL,
+          claim_date TEXT NOT NULL,
+          amount REAL NOT NULL,
+          status TEXT DEFAULT 'Pending',
+          reviewed_by INTEGER,
+          remarks TEXT,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE classrooms (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          branch_id INTEGER NOT NULL,
+          code TEXT NOT NULL,
+          name TEXT NOT NULL,
+          floor TEXT,
+          capacity INTEGER DEFAULT 30,
+          projector TEXT DEFAULT 'Yes',
+          status TEXT DEFAULT 'Available',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE labs (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          branch_id INTEGER NOT NULL,
+          code TEXT NOT NULL,
+          name TEXT NOT NULL,
+          systems_count INTEGER DEFAULT 30,
+          faulty_count INTEGER DEFAULT 0,
+          software TEXT,
+          status TEXT DEFAULT 'Available',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE equipment (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          branch_id INTEGER NOT NULL,
+          code TEXT NOT NULL,
+          name TEXT NOT NULL,
+          equipment_type TEXT NOT NULL,
+          quantity INTEGER DEFAULT 1,
+          location TEXT,
+          purchased_on TEXT,
+          status TEXT DEFAULT 'Working',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE resource_allocations (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          branch_id INTEGER NOT NULL,
+          resource_type TEXT NOT NULL,
+          resource_name TEXT NOT NULL,
+          batch_id INTEGER,
+          allocation_date TEXT NOT NULL,
+          from_time TEXT NOT NULL,
+          to_time TEXT NOT NULL,
+          status TEXT DEFAULT 'Allocated',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE timetable_slots (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          branch_id INTEGER NOT NULL,
+          class_date TEXT NOT NULL,
+          from_time TEXT NOT NULL,
+          to_time TEXT NOT NULL,
+          batch_id INTEGER,
+          trainer_id INTEGER,
+          room_name TEXT,
+          subject TEXT NOT NULL,
+          status TEXT DEFAULT 'Scheduled',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE branch_events (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          branch_id INTEGER NOT NULL,
+          title TEXT NOT NULL,
+          event_date TEXT NOT NULL,
+          start_time TEXT,
+          venue TEXT,
+          status TEXT DEFAULT 'Upcoming',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE branch_audits (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          branch_id INTEGER NOT NULL,
+          reference TEXT UNIQUE NOT NULL,
+          audit_type TEXT NOT NULL,
+          inspector TEXT NOT NULL,
+          audit_date TEXT NOT NULL,
+          next_due TEXT,
+          findings TEXT,
+          status TEXT DEFAULT 'Cleared',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE companies (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          company_code TEXT UNIQUE NOT NULL,
+          user_id INTEGER UNIQUE,
+          name TEXT NOT NULL,
+          sector TEXT,
+          city TEXT,
+          hr_name TEXT,
+          hr_email TEXT,
+          hr_phone TEXT,
+          website TEXT,
+          about TEXT,
+          status TEXT DEFAULT 'Active',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE job_opportunities (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          opp_code TEXT UNIQUE NOT NULL,
+          company_id INTEGER NOT NULL,
+          branch_id INTEGER,
+          title TEXT NOT NULL,
+          kind TEXT DEFAULT 'Full-Time',
+          work_mode TEXT DEFAULT 'Hybrid',
+          location TEXT DEFAULT 'Pune',
+          compensation TEXT NOT NULL,
+          required_skills_json TEXT,
+          openings_count INTEGER DEFAULT 1,
+          deadline TEXT,
+          status TEXT DEFAULT 'Open',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE job_applications (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          opportunity_id INTEGER NOT NULL,
+          student_id INTEGER NOT NULL,
+          resume_url TEXT,
+          cover_note TEXT,
+          trainer_endorsed INTEGER DEFAULT 0,
+          status TEXT DEFAULT 'Applied',
+          applied_at TEXT DEFAULT CURRENT_TIMESTAMP,
+          updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE interviews (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          application_id INTEGER NOT NULL,
+          student_id INTEGER NOT NULL,
+          company_id INTEGER NOT NULL,
+          round_name TEXT DEFAULT 'Technical Round',
+          scheduled_date TEXT NOT NULL,
+          scheduled_time TEXT,
+          mode TEXT DEFAULT 'Online',
+          meeting_link TEXT,
+          feedback TEXT,
+          status TEXT DEFAULT 'Scheduled',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE job_offers (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          offer_code TEXT UNIQUE NOT NULL,
+          application_id INTEGER,
+          opportunity_id INTEGER,
+          company_id INTEGER NOT NULL,
+          student_id INTEGER NOT NULL,
+          branch_id INTEGER,
+          role_title TEXT NOT NULL,
+          offer_type TEXT DEFAULT 'Full-Time',
+          compensation TEXT NOT NULL,
+          joining_date TEXT,
+          location TEXT,
+          notes TEXT,
+          status TEXT DEFAULT 'Offered',
+          released_on TEXT NOT NULL,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE corporate_invoices (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          invoice_code TEXT UNIQUE NOT NULL,
+          company_id INTEGER NOT NULL,
+          branch_id INTEGER NOT NULL,
+          program_title TEXT NOT NULL,
+          invoice_date TEXT NOT NULL,
+          due_date TEXT NOT NULL,
+          amount REAL NOT NULL,
+          payment_mode TEXT,
+          status TEXT DEFAULT 'Pending',
+          paid_at TEXT,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE internship_diaries (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          student_id INTEGER NOT NULL,
+          company_id INTEGER,
+          branch_id INTEGER NOT NULL,
+          organization TEXT DEFAULT 'Streamline Tech Labs',
+          entry_date TEXT NOT NULL,
+          title TEXT NOT NULL,
+          activity TEXT NOT NULL,
+          hours REAL DEFAULT 6.0,
+          learning TEXT,
+          evidence_path TEXT,
+          status TEXT DEFAULT 'Pending',
+          mentor_comment TEXT,
+          verified_by INTEGER,
+          verified_at TEXT,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE diary_college_shares (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          share_code TEXT UNIQUE NOT NULL,
+          student_id INTEGER NOT NULL,
+          college_name TEXT NOT NULL,
+          staff_name TEXT NOT NULL,
+          staff_email TEXT NOT NULL,
+          entry_ids_json TEXT NOT NULL,
+          notes TEXT,
+          shared_by TEXT NOT NULL,
+          shared_on TEXT NOT NULL,
+          status TEXT DEFAULT 'Sent',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE announcements (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          reference TEXT UNIQUE NOT NULL,
+          branch_id INTEGER,
+          title TEXT NOT NULL,
+          category TEXT DEFAULT 'General',
+          audience TEXT DEFAULT 'All',
+          message TEXT NOT NULL,
+          pinned INTEGER DEFAULT 0,
+          posted_by TEXT NOT NULL,
+          posted_on TEXT NOT NULL,
+          expires_on TEXT,
+          status TEXT DEFAULT 'Active',
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE support_queries (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          reference TEXT UNIQUE NOT NULL,
+          user_id INTEGER,
+          student_id INTEGER,
+          branch_id INTEGER,
+          requester_role TEXT DEFAULT 'Student',
+          category TEXT DEFAULT 'Academic',
+          priority TEXT DEFAULT 'Medium',
+          subject TEXT NOT NULL,
+          message TEXT NOT NULL,
+          channel TEXT DEFAULT 'Portal',
+          response TEXT,
+          responded_by TEXT,
+          status TEXT DEFAULT 'Open',
+          raised_on TEXT NOT NULL,
+          responded_at TEXT,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE uploaded_files (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          file_code TEXT UNIQUE NOT NULL,
+          uploaded_by INTEGER,
+          entity_type TEXT DEFAULT 'general',
+          entity_id TEXT,
+          original_name TEXT NOT NULL,
+          stored_name TEXT UNIQUE NOT NULL,
+          content_type TEXT,
+          size_bytes INTEGER DEFAULT 0,
+          storage_path TEXT NOT NULL,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
         """
     )
 
@@ -359,24 +846,31 @@ def _init_sqlite_db():
             ("USR-02", "Rajeshwari Patil", "accounts@apexacademy.edu", pw_hash, "Accountant", 1),
             ("USR-03", "Vikramaditya Rao", "owner.pune@apexacademy.edu", pw_hash, "Branch Owner", 1),
             ("USR-04", "CA Arvind Deshpande", "audit.desk@deshpandeca.in", pw_hash, "CA", None),
+            ("USR-05", "Siddharth Gokhale", "trainer@apexacademy.edu", pw_hash, "Trainer", 1),
+            ("USR-06", "Aarav Pune", "a@p.edu", pw_hash, "Student", 1),
+            ("USR-09", "TechNova HR", "hr@technova.com", pw_hash, "Company", None),
         ],
     )
     # Accountant assigned to Pune (1) & Nashik (2), NOT Bangalore (3)
-    cur.executemany("INSERT INTO user_branches (user_id, branch_id) VALUES (?, ?)", [(2, 1), (2, 2), (3, 1)])
+    cur.executemany("INSERT INTO user_branches (user_id, branch_id) VALUES (?, ?)", [(2, 1), (2, 2), (3, 1), (5, 1), (6, 1)])
     cur.execute("INSERT INTO courses (course_code, name, duration, tuition_fee) VALUES ('CRS-01', 'Full Stack', '6M', 85000)")
     cur.executemany(
-        """INSERT INTO students (student_code, name, email, phone, branch_id, course_id, total_fee, concession, paid_amount, fee_status, enrollment_date)
-           VALUES (?, ?, ?, ?, ?, 1, ?, 0, ?, ?, '2026-09-01')""",
+        """INSERT INTO students (student_code, user_id, name, email, phone, branch_id, course_id, total_fee, concession, paid_amount, fee_status, enrollment_date)
+           VALUES (?, ?, ?, ?, ?, ?, 1, ?, 0, ?, ?, '2026-09-01')""",
         [
-            ("STU-1", "Aarav Pune", "a@p.edu", "+919800000001", 1, 85000, 50000, "Partial"),
-            ("STU-2", "Sneha Nashik", "s@n.edu", "+919800000002", 2, 110000, 110000, "Paid"),
-            ("STU-3", "Rohan Bangalore", "r@b.edu", "+919800000003", 3, 75000, 40000, "Overdue"),
+            ("STU-1", 6, "Aarav Pune", "a@p.edu", "+919800000001", 1, 85000, 50000, "Partial"),
+            ("STU-2", None, "Sneha Nashik", "s@n.edu", "+919800000002", 2, 110000, 110000, "Paid"),
+            ("STU-3", None, "Rohan Bangalore", "r@b.edu", "+919800000003", 3, 75000, 40000, "Overdue"),
         ],
     )
     cur.executemany(
-        "INSERT INTO employees (emp_code, name, designation, branch_id) VALUES (?, ?, 'Trainer', ?)",
-        [("EMP-1", "Pune Trainer", 1), ("EMP-2", "Nashik Trainer", 2), ("EMP-3", "BLR Trainer", 3)],
+        "INSERT INTO employees (emp_code, user_id, name, designation, branch_id) VALUES (?, ?, ?, 'Trainer', ?)",
+        [("EMP-1", 5, "Pune Trainer", 1), ("EMP-2", None, "Nashik Trainer", 2), ("EMP-3", None, "BLR Trainer", 3)],
     )
+    cur.execute("INSERT INTO batches (batch_code, branch_id, course_id, name, trainer_id) VALUES ('BAT-1', 1, 1, 'FSP-Morning', 1)")
+    cur.execute("INSERT INTO assignments (reference, branch_id, batch_id, trainer_id, title, assigned_on, due_date, max_marks) VALUES ('ASG-1', 1, 1, 1, 'Build FastAPI API', '2026-12-01', '2026-12-30', 100)")
+    cur.execute("INSERT INTO companies (company_code, user_id, name, hr_email) VALUES ('CMP-1', 7, 'TechNova', 'hr@technova.com')")
+    cur.execute("INSERT INTO corporate_invoices (invoice_code, company_id, branch_id, program_title, invoice_date, due_date, amount, status) VALUES ('CINV-1', 1, 1, 'Hiring Cohort', '2026-12-01', '2026-12-30', 50000, 'Pending')")
     cur.executemany(
         "INSERT INTO payroll_runs (payroll_code, employee_id, branch_id, period_label, basic_salary, net_payable, status) VALUES (?, ?, ?, 'Nov 2026', ?, ?, 'Paid')",
         [("PAY-1", 1, 1, 50000, 50000), ("PAY-2", 2, 2, 40000, 40000), ("PAY-3", 3, 3, 70000, 70000)],
@@ -405,8 +899,9 @@ def _init_sqlite_db():
 
 
 @pytest.fixture()
-def client(monkeypatch):
+def client(monkeypatch, tmp_path):
     conn = _init_sqlite_db()
+    monkeypatch.setattr(ue_routes, "UPLOAD_DIR", tmp_path)
 
     def _fetch_all(sql, params=None):
         cur = SqliteCursorWrapper(conn.cursor())
@@ -434,9 +929,15 @@ def client(monkeypatch):
         auth_routes,
         branches_routes,
         ba_routes,
+        bo_routes,
         ca_routes,
         finance_routes,
+        industry_routes,
         sa_routes,
+        sp_routes,
+        students_routes,
+        trainer_routes,
+        ue_routes,
         reminder_scheduler,
     ):
         if hasattr(mod, "fetch_all"):
@@ -683,3 +1184,170 @@ def test_bulk_due_date_whatsapp_and_branch_isolation(client):
     sa_token = _login(client, "admin@apexacademy.edu")
     audits = client.get("/api/audit-logs", headers={"Authorization": f"Bearer {sa_token}"}).json()["audit_logs"]
     assert any(a["action"] == "BULK_WHATSAPP_REMINDERS" for a in audits)
+
+
+def test_registration_rbac_and_uploads_exports(client):
+    # 1. Public registration provisions User + Student profile cleanly
+    reg = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Meera Joshi",
+            "email": "meera@student.in",
+            "password": "password123",
+            "role": "Student",
+            "branch": "Pune",
+            "phone": "+919900112233",
+        },
+    )
+    assert reg.status_code == 200, reg.text
+    meera_token = reg.json()["token"]
+    assert client.get("/api/students/me", headers={"Authorization": f"Bearer {meera_token}"}).status_code == 200
+    assert client.get("/api/finance/dashboard", headers={"Authorization": f"Bearer {meera_token}"}).status_code == 403
+
+    # 2. Accountant file upload + XLSX / PDF / CSV exports & PDF receipt download
+    acc_token = _login(client, "accounts@apexacademy.edu")
+    up = client.post(
+        "/api/uploads?entity_type=expense&entity_id=EXP-01",
+        headers={"Authorization": f"Bearer {acc_token}"},
+        files={"file": ("bill.pdf", b"%PDF-1.4\n%test bill", "application/pdf")},
+    )
+    assert up.status_code == 200, up.text
+    stored_name = up.json()["stored_name"]
+    assert client.get(f"/api/uploads/{stored_name}").status_code == 200
+
+    xlsx_resp = client.get("/api/finance/export/transactions?format=xlsx", headers={"Authorization": f"Bearer {acc_token}"})
+    assert xlsx_resp.status_code == 200
+    assert xlsx_resp.content[:2] == b"PK"
+
+    pdf_resp = client.get("/api/finance/export/financial?format=pdf", headers={"Authorization": f"Bearer {acc_token}"})
+    assert pdf_resp.status_code == 200
+    assert pdf_resp.content.startswith(b"%PDF-1.4")
+
+
+def test_student_trainer_industry_workflows(client):
+    stu_token = _login(client, "a@p.edu")
+    tr_token = _login(client, "trainer@apexacademy.edu")
+    co_token = _login(client, "hr@technova.com")
+    sa_token = _login(client, "admin@apexacademy.edu")
+
+    # 1. Student QR payment + PDF receipt download + leave + assignment submission + internship diary
+    pay = client.post(
+        "/api/students/me/fees/payments",
+        headers={"Authorization": f"Bearer {stu_token}"},
+        json={"installmentId": 1, "amount": 1.0, "method": "UPI", "upiRef": "UTR9988776655"},
+    )
+    assert pay.status_code == 200, pay.text
+    receipt_no = pay.json()["receipt_no"]
+    rcp_pdf = client.get(f"/api/finance/receipts/{receipt_no}/pdf", headers={"Authorization": f"Bearer {stu_token}"})
+    assert rcp_pdf.status_code == 200
+    assert rcp_pdf.content.startswith(b"%PDF-1.4")
+
+    leave = client.post(
+        "/api/attendance/leaves",
+        headers={"Authorization": f"Bearer {stu_token}"},
+        json={"leave_type": "Medical", "from_date": "2026-12-27", "to_date": "2026-12-28", "reason": "Fever"},
+    )
+    assert leave.status_code == 200, leave.text
+
+    sub = client.post(
+        "/api/assignments/1/submit",
+        headers={"Authorization": f"Bearer {stu_token}"},
+        json={"submission_url": "https://github.com/student/api", "notes": "Completed"},
+    )
+    assert sub.status_code == 200, sub.text
+
+    diary = client.post(
+        "/api/internship/diary",
+        headers={"Authorization": f"Bearer {stu_token}"},
+        json={"entry_date": "2026-12-26", "title": "API Testing", "activity": "Wrote FastAPI tests", "hours": 6},
+    )
+    assert diary.status_code == 200, diary.text
+
+    # 2. Trainer grades assignment, verifies diary, marks attendance, submits claim -> Super Admin approves
+    grade = client.post(
+        f"/api/trainer/assignments/submissions/{sub.json()['submission_id']}/grade",
+        headers={"Authorization": f"Bearer {tr_token}"},
+        json={"marks_obtained": 95, "feedback": "Clean code"},
+    )
+    assert grade.status_code == 200, grade.text
+
+    verify_d = client.patch(
+        f"/api/trainer/internships/diary/{diary.json()['id']}/review",
+        headers={"Authorization": f"Bearer {tr_token}"},
+        json={"status": "Verified", "mentor_comment": "Verified"},
+    )
+    assert verify_d.status_code == 200, verify_d.text
+
+    claim = client.post(
+        "/api/trainer/claims",
+        headers={"Authorization": f"Bearer {tr_token}"},
+        json={"batch_name": "FSP-Morning", "title": "Lab Hardware", "amount": 2500},
+    )
+    assert claim.status_code == 200, claim.text
+
+    pending = client.get("/api/super-admin/approvals?status=Pending", headers={"Authorization": f"Bearer {sa_token}"}).json()["approvals"]
+    for apr in pending:
+        dec = client.post(
+            f"/api/super-admin/approvals/{apr['id']}/decide",
+            headers={"Authorization": f"Bearer {sa_token}"},
+            json={"decision": "Approved", "remarks": "Verified"},
+        )
+        assert dec.status_code == 200, dec.text
+
+    # 3. Industry posts job, Student applies, Industry releases offer & pays corporate invoice
+    job = client.post(
+        "/api/industry/opportunities",
+        headers={"Authorization": f"Bearer {co_token}"},
+        json={"title": "Backend Intern", "kind": "Internship", "location": "Pune", "compensation": "₹20,000/mo"},
+    )
+    assert job.status_code == 200, job.text
+    opp_id = job.json()["id"]
+
+    app_resp = client.post(
+        "/api/students/me/industry/apply",
+        headers={"Authorization": f"Bearer {stu_token}"},
+        json={"opportunity_id": opp_id, "cover_note": "Strong Python + MySQL skills"},
+    )
+    assert app_resp.status_code == 200, app_resp.text
+
+    offer = client.post(
+        "/api/industry/offers",
+        headers={"Authorization": f"Bearer {co_token}"},
+        json={"student_id": 1, "opportunity_id": opp_id, "role_title": "Backend Intern", "compensation": "₹20,000/mo"},
+    )
+    assert offer.status_code == 200, offer.text
+
+    inv_pay = client.post("/api/industry/invoices/1/pay", headers={"Authorization": f"Bearer {co_token}"})
+    assert inv_pay.status_code == 200, inv_pay.text
+    assert inv_pay.json()["status"] == "Paid"
+
+
+def test_branch_owner_and_super_admin_operations(client):
+    owner_token = _login(client, "owner.pune@apexacademy.edu")
+    sa_token = _login(client, "admin@apexacademy.edu")
+
+    # Branch Owner operations scoped cleanly
+    dash = client.get("/api/v1/dashboard", headers={"Authorization": f"Bearer {owner_token}"})
+    assert dash.status_code == 200, dash.text
+    assert dash.json()["branch_ids"] == [1]
+
+    cls = client.post(
+        "/api/v1/classrooms",
+        headers={"Authorization": f"Bearer {owner_token}"},
+        json={"name": "Hall B", "floor": "2nd Floor", "capacity": 45},
+    )
+    assert cls.status_code == 200, cls.text
+    assert client.get("/api/v1/classrooms?branch_id=2", headers={"Authorization": f"Bearer {owner_token}"}).status_code == 403
+
+    # Super Admin dashboard, user creation & branch overview
+    sa_dash = client.get("/api/super-admin/dashboard", headers={"Authorization": f"Bearer {sa_token}"})
+    assert sa_dash.status_code == 200, sa_dash.text
+    assert sa_dash.json()["overview"]["total_branches"] == 3
+
+    new_u = client.post(
+        "/api/super-admin/users",
+        headers={"Authorization": f"Bearer {sa_token}"},
+        json={"name": "Kiran BLR", "email": "kiran.blr@apexacademy.edu", "password": "password123", "role": "Trainer", "branch_id": 3},
+    )
+    assert new_u.status_code == 200, new_u.text
+    assert len(client.get("/api/super-admin/users", headers={"Authorization": f"Bearer {sa_token}"}).json()["users"]) >= 8

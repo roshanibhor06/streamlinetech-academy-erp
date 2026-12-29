@@ -24,7 +24,7 @@ const configureBranch = (user = {}) => {
 configureBranch({});
 
 const storeName = (moduleId, feature, table) => table.store || `${moduleId}:${feature}`;
-const useServer = (table) => USE_BACKEND && table.endpoint;
+const isServerBacked = (table) => USE_BACKEND && table.endpoint;
 const cache = {}; // server results, so dashboards/reports can read synchronously
 
 const lsGet = (k) => { try { return localStorage.getItem(PREFIX + k); } catch { return null; } };
@@ -126,7 +126,7 @@ export const api = {
   },
 
   async list(moduleId, feature, table) {
-    if (useServer(table)) {
+    if (isServerBacked(table)) {
       const rows = await call(`${BASE_URL}/${table.endpoint}`, 'GET');
       cache[storeName(moduleId, feature, table)] = rows;
     }
@@ -136,7 +136,7 @@ export const api = {
   // Adds when rec.id is empty, otherwise updates. Returns the saved record (with its generated ID).
   async save(moduleId, feature, table, rec) {
     if (table.readOnly || table.derive) throw new Error('This table is read-only.');
-    if (useServer(table)) {
+    if (isServerBacked(table)) {
       const saved = rec.id
         ? await call(`${BASE_URL}/${table.endpoint}/${rec.id}`, 'PUT', rec)
         : await call(`${BASE_URL}/${table.endpoint}`, 'POST', rec);
@@ -173,7 +173,7 @@ export const api = {
 
   async remove(moduleId, feature, table, id) {
     if (table.readOnly || table.derive) throw new Error('This table is read-only.');
-    if (useServer(table)) {
+    if (isServerBacked(table)) {
       await call(`${BASE_URL}/${table.endpoint}/${id}`, 'DELETE');
       const name = storeName(moduleId, feature, table);
       if (Array.isArray(cache[name])) cache[name] = cache[name].filter((row) => row.id !== id);
