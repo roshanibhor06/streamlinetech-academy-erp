@@ -10,7 +10,7 @@ const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 const PREFIX = 'erp2:';
 
 const storeName = (moduleId, feature, table) => table.store || `${moduleId}:${feature}`;
-const useServer = (table) => USE_BACKEND && table.endpoint;
+const isServerBacked = (table) => USE_BACKEND && table.endpoint;
 const cache = {}; // server results, so dashboards/reports can read synchronously
 
 const lsGet = (k) => { try { return localStorage.getItem(PREFIX + k); } catch { return null; } };
@@ -111,7 +111,7 @@ export const api = {
   },
 
   async list(moduleId, feature, table) {
-    if (useServer(table)) {
+    if (isServerBacked(table)) {
       const rows = await call(`${BASE_URL}/${table.endpoint}`, 'GET');
       cache[storeName(moduleId, feature, table)] = rows;
     }
@@ -121,7 +121,7 @@ export const api = {
   // Adds when rec.id is empty, otherwise updates. Returns the saved record (with its generated ID).
   async save(moduleId, feature, table, rec) {
     if (table.readOnly || table.derive) throw new Error('This table is read-only.');
-    if (useServer(table)) {
+    if (isServerBacked(table)) {
       return rec.id
         ? call(`${BASE_URL}/${table.endpoint}/${rec.id}`, 'PUT', rec)
         : call(`${BASE_URL}/${table.endpoint}`, 'POST', rec);
@@ -150,7 +150,7 @@ export const api = {
 
   async remove(moduleId, feature, table, id) {
     if (table.readOnly || table.derive) throw new Error('This table is read-only.');
-    if (useServer(table)) return call(`${BASE_URL}/${table.endpoint}/${id}`, 'DELETE');
+    if (isServerBacked(table)) return call(`${BASE_URL}/${table.endpoint}/${id}`, 'DELETE');
     const name = storeName(moduleId, feature, table);
     const rows = store.read(name, table);
     const gone = rows.find((r) => r.id === id);
