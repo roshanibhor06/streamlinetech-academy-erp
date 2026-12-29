@@ -268,7 +268,7 @@ export default function AuthPage({
     );
   };
 
-  const handleRegisterSubmit = (e) => {
+  const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
     setSuccessMsg('');
@@ -297,6 +297,37 @@ export default function AuthPage({
     if (alreadyExists) {
       setErrorMsg('An account with this email already exists. Please sign in instead.');
       return;
+    }
+
+    // Persist new user into Python FastAPI + MySQL backend when available
+    try {
+      const apiRes = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: regName.trim(),
+          email: normalizedEmail,
+          password: regPassword,
+          role: regRole,
+          branch:
+            regRole === 'Super Admin' || regRole === 'Accountant'
+              ? 'Pune'
+              : regBranch,
+        }),
+      });
+      if (apiRes.status === 409 || apiRes.status === 400) {
+        const errData = await apiRes.json().catch(() => ({}));
+        setErrorMsg(errData?.detail || 'Registration failed. Please check your details.');
+        return;
+      }
+      if (apiRes.ok) {
+        const regData = await apiRes.json();
+        if (regData?.token) {
+          setAuthToken(regData.token, rememberMe);
+        }
+      }
+    } catch {
+      // Backend offline — fall back to local registration store
     }
 
     const newUser = {

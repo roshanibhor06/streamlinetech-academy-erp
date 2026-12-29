@@ -11,7 +11,8 @@ def run_seed():
     run_migrations()
     existing = fetch_one("SELECT COUNT(*) AS cnt FROM branches")
     if existing and existing["cnt"] > 0:
-        return {"seeded": False, "message": "Database already seeded."}
+        unified_res = seed_unified_modules()
+        return {"seeded": False, "message": "Core already seeded.", **unified_res}
 
     pw_hash = hash_password("password123")
 
@@ -221,7 +222,234 @@ def run_seed():
             (u_map["USR-01"],),
         )
 
-    return {"seeded": True}
+    unified_res = seed_unified_modules()
+    return {"seeded": True, **unified_res}
+
+
+def seed_unified_modules():
+    existing_batches = fetch_one("SELECT COUNT(*) AS cnt FROM batches")
+    if existing_batches and existing_batches["cnt"] > 0:
+        return {"unified_seeded": False}
+
+    pw_hash = hash_password("password123")
+    with db_transaction() as (_conn, cur):
+        cur.execute("SELECT id, name FROM branches")
+        b_map = {r["name"]: r["id"] for r in cur.fetchall()}
+        cur.execute("SELECT id, name FROM courses")
+        c_map = {r["name"]: r["id"] for r in cur.fetchall()}
+        cur.execute("SELECT id, emp_code FROM employees")
+        e_map = {r["emp_code"]: r["id"] for r in cur.fetchall()}
+        cur.execute("SELECT id, student_code FROM students")
+        s_map = {r["student_code"]: r["id"] for r in cur.fetchall()}
+        cur.execute("SELECT id, user_code FROM users")
+        u_map = {r["user_code"]: r["id"] for r in cur.fetchall()}
+
+        if "USR-09" not in u_map:
+            cur.execute(
+                """
+                INSERT INTO users (user_code, name, email, password_hash, role, primary_branch_id, auth_provider, two_factor_enabled)
+                VALUES ('USR-09', 'TechNova Solutions Pvt. Ltd.', 'hr@technova.com', %s, 'Company', NULL, 'Email', 0)
+                """,
+                (pw_hash,),
+            )
+            u_map["USR-09"] = cur.lastrowid
+
+        pune_id = b_map.get("Pune")
+        nashik_id = b_map.get("Nashik")
+        blr_id = b_map.get("Bangalore")
+        fswd_id = c_map.get("Full Stack Web Development") or next(iter(c_map.values()))
+        ds_id = c_map.get("Data Science & AI") or fswd_id
+        trainer_id = e_map.get("EMP-101")
+        stu1_id = s_map.get("STU-2026-001")
+        sa_id = u_map.get("USR-01")
+        tr_user_id = u_map.get("USR-05")
+
+        cur.executemany(
+            """
+            INSERT IGNORE INTO batches (batch_code, branch_id, course_id, name, trainer_id, capacity, schedule_time, start_date, end_date, status)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            [
+                ("BAT-PNQ-201", pune_id, fswd_id, "FSP-2026-A (Morning)", trainer_id, 35, "09:00 AM - 12:00 PM", "2026-09-01", "2027-02-28", "Running"),
+                ("BAT-NSK-202", nashik_id, ds_id, "DS-2026-B (Afternoon)", e_map.get("EMP-104"), 30, "02:00 PM - 05:00 PM", "2026-09-15", "2027-05-15", "Running"),
+                ("BAT-BLR-203", blr_id, ds_id, "BLR-AI-Weekend", e_map.get("EMP-102"), 28, "10:00 AM - 04:00 PM", "2026-10-01", "2027-04-30", "Running"),
+            ],
+        )
+        cur.execute("SELECT id, batch_code FROM batches")
+        bat_map = {r["batch_code"]: r["id"] for r in cur.fetchall()}
+        bat1_id = bat_map.get("BAT-PNQ-201")
+
+        cur.executemany(
+            """
+            INSERT IGNORE INTO syllabus_modules (module_code, branch_id, course_id, title, topics, hours, completion_pct, status)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            [
+                ("SYL-01", pune_id, fswd_id, "React & Modern Frontend", "Hooks, Context, Routing, API integration", 24, 100, "Completed"),
+                ("SYL-02", pune_id, fswd_id, "Python FastAPI & MySQL", "REST APIs, JWT Auth, Transactions, Migrations", 28, 75, "In Progress"),
+                ("SYL-03", nashik_id, ds_id, "Applied ML & Python", "Pandas, Scikit-Learn, Evaluation Pipelines", 32, 60, "In Progress"),
+            ],
+        )
+
+        cur.executemany(
+            """
+            INSERT IGNORE INTO lessons (lesson_code, branch_id, batch_id, trainer_id, title, lesson_date, duration_mins, status)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            [
+                ("LES-101", pune_id, bat1_id, trainer_id, "Building REST APIs with FastAPI & MySQL", "2026-12-20", 120, "Completed"),
+                ("LES-102", pune_id, bat1_id, trainer_id, "JWT Authentication & RBAC Scoping", "2026-12-27", 90, "Planned"),
+            ],
+        )
+
+        if stu1_id:
+            cur.executemany(
+                """
+                INSERT IGNORE INTO attendance_records (branch_id, batch_id, student_id, class_date, status, marked_by, remarks)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                """,
+                [
+                    (pune_id, bat1_id, stu1_id, "2026-12-18", "Present", tr_user_id, "On time"),
+                    (pune_id, bat1_id, stu1_id, "2026-12-19", "Present", tr_user_id, "Lab completed"),
+                ],
+            )
+
+        cur.executemany(
+            """
+            INSERT IGNORE INTO assignments (reference, branch_id, batch_id, trainer_id, title, description, assigned_on, due_date, max_marks, status)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            [
+                ("ASG-101", pune_id, bat1_id, trainer_id, "REST API for Inventory", "Build CRUD endpoints using FastAPI and MySQL", "2026-12-01", "2026-12-28", 100, "Active"),
+                ("ASG-102", pune_id, bat1_id, trainer_id, "React State & Forms", "Build validated multi-step fee checkout UI", "2026-12-05", "2026-12-30", 50, "Active"),
+            ],
+        )
+
+        cur.executemany(
+            """
+            INSERT IGNORE INTO projects (reference, branch_id, batch_id, student_id, title, description, repo_url, due_date, status)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            [
+                ("PRJ-101", pune_id, bat1_id, stu1_id, "Inventory Management System", "Full-stack React + FastAPI + MySQL warehouse app", "https://github.com/streamline/inventory-erp", "2027-01-15", "In Progress"),
+            ],
+        )
+
+        cur.executemany(
+            """
+            INSERT IGNORE INTO student_challenges (challenge_code, challenge_type, title, category, difficulty, description, max_score)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """,
+            [
+                ("CH-COD-01", "coding", "Two Sum & Ledger Balance Matcher", "Algorithms", "Easy", "Match balanced debit/credit pairs in O(n) time.", 100),
+                ("CH-APT-01", "aptitude", "SQL Joins & Quantitative Reasoning", "Aptitude", "Medium", "15 timed SQL and logical reasoning problems.", 100),
+                ("CH-INT-01", "interview", "FastAPI Architecture System Design", "Interview Prep", "Hard", "Design multi-tenant RBAC and transaction audit logging.", 100),
+            ],
+        )
+
+        cur.executemany(
+            """
+            INSERT IGNORE INTO trainer_claims (claim_code, trainer_id, user_id, branch_id, batch_name, title, claim_date, amount, status)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            [
+                ("CLM-401", trainer_id, tr_user_id, pune_id, "FSP-2026-A", "Guest Workshop Travel & Lab Materials", "2026-11-26", 3200.00, "Approved"),
+                ("CLM-402", trainer_id, tr_user_id, pune_id, "FSP-2026-A", "Weekend Hackathon Mentorship Honorarium", "2026-12-01", 4500.00, "Pending"),
+            ],
+        )
+
+        cur.executemany(
+            """
+            INSERT IGNORE INTO classrooms (branch_id, code, name, floor, capacity, projector, status)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """,
+            [
+                (pune_id, "CLS-101", "Lecture Hall A", "First", 40, "Yes", "Available"),
+                (nashik_id, "CLS-201", "Seminar Room 1", "Ground", 35, "Yes", "Occupied"),
+            ],
+        )
+        cur.executemany(
+            """
+            INSERT IGNORE INTO labs (branch_id, code, name, systems_count, faulty_count, software, status)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """,
+            [
+                (pune_id, "LAB-101", "Full Stack Lab 1", 32, 1, "VS Code, Python 3.14, MySQL 8, Node.js", "Available"),
+                (blr_id, "LAB-301", "AI & Cloud Lab", 28, 0, "Python, Docker, Jupyter, MySQL", "Available"),
+            ],
+        )
+        cur.executemany(
+            """
+            INSERT IGNORE INTO equipment (branch_id, code, name, equipment_type, quantity, location, purchased_on, status)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            [
+                (pune_id, "EQ-001", "BenQ 4K Smart Projector", "AV Hardware", 4, "Lecture Hall A", "2026-04-10", "Working"),
+            ],
+        )
+
+        cur.execute(
+            """
+            INSERT IGNORE INTO companies (company_code, user_id, name, sector, city, hr_name, hr_email, hr_phone, website, about, status)
+            VALUES ('CMP-01', %s, 'TechNova Solutions Pvt. Ltd.', 'Cloud & SaaS', 'Pune', 'Anjali Kulkarni', 'hr@technova.com', '+91 20 6611 9000', 'https://technova.example.com', 'Hiring partner across Pune, Nashik, and Bangalore.', 'Active')
+            """,
+            (u_map["USR-09"],),
+        )
+        cur.execute("SELECT id FROM companies WHERE company_code = 'CMP-01'")
+        comp_row = cur.fetchone()
+        comp_id = comp_row["id"] if comp_row else None
+
+        if comp_id:
+            cur.executemany(
+                """
+                INSERT IGNORE INTO job_opportunities (opp_code, company_id, branch_id, title, kind, work_mode, location, compensation, openings_count, deadline, status)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                [
+                    ("OPP-101", comp_id, pune_id, "Full Stack Engineering Intern", "Internship", "Hybrid", "Pune", "₹22,000 / month", 6, "2027-01-20", "Open"),
+                    ("OPP-102", comp_id, blr_id, "Junior Full Stack Engineer", "Full-Time", "On-site", "Bangalore", "6.5 LPA", 4, "2027-02-01", "Open"),
+                ],
+            )
+            cur.executemany(
+                """
+                INSERT IGNORE INTO corporate_invoices (invoice_code, company_id, branch_id, program_title, invoice_date, due_date, amount, payment_mode, status)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                [
+                    ("CORP-INV-801", comp_id, pune_id, "Campus-to-Cloud Upskilling Sponsorship", "2026-11-10", "2026-11-30", 225000.00, "Bank Transfer", "Paid"),
+                    ("CORP-INV-802", comp_id, blr_id, "Data Science Apprentice Assessment Fee", "2026-11-28", "2027-01-15", 95000.00, "Bank Transfer", "Pending"),
+                ],
+            )
+            if stu1_id:
+                cur.execute(
+                    """
+                    INSERT IGNORE INTO internship_diaries (student_id, company_id, branch_id, organization, entry_date, title, activity, hours, learning, status)
+                    VALUES (%s, %s, %s, 'TechNova Solutions', '2026-12-18', 'Implemented RBAC Middleware', 'Built branch-scoped FastAPI dependency and pytest specs.', 7.50, 'ACID transactions & JWT guards', 'Pending')
+                    """,
+                    (stu1_id, comp_id, pune_id),
+                )
+
+        cur.executemany(
+            """
+            INSERT IGNORE INTO announcements (reference, branch_id, title, category, audience, message, pinned, posted_by, posted_on, status)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            [
+                ("ANN-001", pune_id, "Weekend Revision Session", "Academic", "Students", "React & MySQL revision session on Saturday at 10:00 AM.", 1, "Prof. Siddharth Gokhale", "2026-12-20", "Active"),
+                ("ANN-002", None, "Winter Placement Week", "Event", "All", "Pune, Nashik, and Bangalore placement drives begin Jan 5.", 1, "Soham Deshpande", "2026-12-22", "Active"),
+            ],
+        )
+
+        if stu1_id:
+            cur.execute(
+                """
+                INSERT IGNORE INTO support_queries (reference, user_id, student_id, branch_id, requester_role, category, priority, subject, message, status, raised_on)
+                VALUES ('QRY-101', %s, %s, %s, 'Student', 'Academic', 'Medium', 'Assignment Extension Request', 'Requesting 2 days extension for REST API assignment.', 'Open', '2026-12-21')
+                """,
+                (u_map.get("USR-04") or sa_id, stu1_id, pune_id),
+            )
+
+    return {"unified_seeded": True}
 
 
 if __name__ == "__main__":

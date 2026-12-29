@@ -98,9 +98,21 @@ def get_current_user(request: Request) -> dict:
     return user_ctx
 
 
+def normalize_role_name(role: str) -> str:
+    r = (role or "").strip()
+    if r == "Trainer / Mentor":
+        return "Trainer"
+    if r == "Industry / Company":
+        return "Company"
+    return r
+
+
 def require_roles(*allowed_roles: str):
+    normalized_allowed = {normalize_role_name(r) for r in allowed_roles}
+
     def _checker(user: dict = Depends(get_current_user)) -> dict:
-        if user["role"] not in allowed_roles:
+        user_role = normalize_role_name(user["role"])
+        if user_role not in normalized_allowed and user["role"] not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Role '{user['role']}' is not authorized for this resource.",
@@ -108,6 +120,14 @@ def require_roles(*allowed_roles: str):
         return user
 
     return _checker
+
+
+def resolve_student_record(user: dict) -> Optional[dict]:
+    row = fetch_one(
+        "SELECT * FROM students WHERE user_id = %s OR LOWER(email) = LOWER(%s) ORDER BY id ASC LIMIT 1",
+        (user["id"], user["email"]),
+    )
+    return row
 
 
 def require_approved_ca(user: dict = Depends(get_current_user)) -> dict:

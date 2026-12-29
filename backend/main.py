@@ -11,6 +11,11 @@ from backend.routes.ca_routes import router as ca_router
 from backend.routes.branch_access_routes import router as branch_access_router
 from backend.routes.super_admin_routes import router as super_admin_router
 from backend.routes.students_routes import router as students_router
+from backend.routes.branch_owner_routes import router as branch_owner_router
+from backend.routes.student_portal_routes import router as student_portal_router
+from backend.routes.trainer_routes import router as trainer_router
+from backend.routes.industry_routes import router as industry_router
+from backend.routes.upload_export_routes import router as upload_export_router
 from backend.services.reminder_scheduler import reminder_scheduler_loop
 
 
@@ -47,6 +52,11 @@ app.include_router(ca_router)
 app.include_router(branch_access_router)
 app.include_router(super_admin_router)
 app.include_router(students_router)
+app.include_router(branch_owner_router)
+app.include_router(student_portal_router)
+app.include_router(trainer_router)
+app.include_router(industry_router)
+app.include_router(upload_export_router)
 
 
 if __name__ == "__main__":

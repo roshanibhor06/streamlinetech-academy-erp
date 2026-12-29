@@ -438,7 +438,129 @@ def create_expense(
             new_values={"amount": payload.amount, "category": payload.category},
         )
 
-    return {"ok": True, "expense_code": exp_code}
+    return {"ok": True, "id": exp_id, "expense_code": exp_code}
+
+
+class CourseFeeCreate(BaseModel):
+    course_code: Optional[str] = None
+    name: str
+    duration: str = "6 Months"
+    tuition_fee: float
+    lab_fee: float = 0.0
+    exam_fee: float = 0.0
+
+
+@router.get("/finance/courses")
+def list_finance_courses(user: dict = Depends(require_roles("Super Admin", "Accountant", "Branch Owner"))):
+    rows = fetch_all("SELECT * FROM courses WHERE is_active = 1 ORDER BY id")
+    return {"ok": True, "courses": rows}
+
+
+@router.post("/finance/courses")
+def create_finance_course(
+    payload: CourseFeeCreate,
+    user: dict = Depends(require_roles("Super Admin", "Accountant")),
+):
+    code = (payload.course_code or f"CRS-{int(time.time() * 1000) % 10000}").strip()
+    with db_transaction() as (_conn, cur):
+        cur.execute(
+            """
+            INSERT INTO courses (course_code, name, duration, tuition_fee, lab_fee, exam_fee)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            """,
+            (code, payload.name.strip(), payload.duration.strip(), payload.tuition_fee, payload.lab_fee, payload.exam_fee),
+        )
+        cid = cur.lastrowid
+        write_audit_log(
+            cur,
+            actor=user,
+            action="CREATE_COURSE_FEE",
+            entity_type="courses",
+            entity_id=code,
+            new_values={"name": payload.name, "tuition_fee": payload.tuition_fee},
+        )
+    row = fetch_one("SELECT * FROM courses WHERE id = %s", (cid,))
+    return {"ok": True, "course": row}
+
+
+@router.post("/finance/expenses/{expense_id}/mark-paid")
+def mark_expense_paid(
+    expense_id: int,
+    user: dict = Depends(require_roles("Super Admin", "Accountant")),
+):
+    exp = fetch_one("SELECT * FROM branch_expenses WHERE id = %s", (expense_id,))
+    if not exp:
+        raise HTTPException(status_code=404, detail="Expense not found.")
+    resolve_finance_branch_scope(user, int(exp["branch_id"]))
+    if exp["status"] == "Rejected":
+        raise HTTPException(status_code=400, detail="Cannot pay a rejected expense.")
+    if exp["status"] == "Paid":
+        return {"ok": True, "message": "Expense already paid."}
+
+    txn_code = f"TXN-{int(time.time() * 1000) % 1000000}"
+    ref_no = f"EXP-{exp['expense_code']}"
+    with db_transaction() as (_conn, cur):
+        cur.execute("UPDATE branch_expenses SET status = 'Paid' WHERE id = %s", (expense_id,))
+        cur.execute(
+            """
+            INSERT INTO financial_transactions (txn_code, txn_date, txn_type, branch_id, party_name, amount, payment_mode, reference_no, status, created_by)
+            VALUES (%s, CURDATE(), 'Expense', %s, %s, %s, %s, %s, 'Completed', %s)
+            """,
+            (txn_code, exp["branch_id"], exp["vendor_name"], exp["amount"], exp["payment_mode"], ref_no, user["id"]),
+        )
+        write_audit_log(
+            cur,
+            actor=user,
+            action="MARK_EXPENSE_PAID",
+            entity_type="branch_expenses",
+            entity_id=exp["expense_code"],
+            branch_id=int(exp["branch_id"]),
+            new_values={"amount": float(exp["amount"]), "txn_code": txn_code},
+        )
+    return {"ok": True, "txn_code": txn_code}
+
+
+@router.patch("/finance/transactions/{txn_id}/verify")
+def verify_transaction(
+    txn_id: int,
+    user: dict = Depends(require_roles("Super Admin", "Accountant")),
+):
+    txn = fetch_one("SELECT * FROM financial_transactions WHERE id = %s", (txn_id,))
+    if not txn:
+        raise HTTPException(status_code=404, detail="Transaction not found.")
+    resolve_finance_branch_scope(user, int(txn["branch_id"]))
+    with db_transaction() as (_conn, cur):
+        cur.execute(
+            "UPDATE financial_transactions SET status = 'Completed' WHERE id = %s",
+            (txn_id,),
+        )
+        write_audit_log(
+            cur,
+            actor=user,
+            action="VERIFY_TRANSACTION",
+            entity_type="financial_transactions",
+            entity_id=txn["txn_code"],
+            branch_id=int(txn["branch_id"]),
+            new_values={"verified_by": user["id"]},
+        )
+    return {"ok": True, "txn_code": txn["txn_code"], "verified": True}
+
+
+@router.post("/finance/callbacks/{callback_id}/resolve")
+def resolve_callback(
+    callback_id: int,
+    user: dict = Depends(require_roles("Super Admin", "Accountant")),
+):
+    cb = fetch_one("SELECT * FROM student_callback_requests WHERE id = %s", (callback_id,))
+    if not cb:
+        raise HTTPException(status_code=404, detail="Callback request not found.")
+    resolve_finance_branch_scope(user, int(cb["branch_id"]))
+    with db_transaction() as (_conn, cur):
+        cur.execute(
+            "UPDATE student_callback_requests SET status = 'Resolved', resolved_by = %s, resolved_at = NOW() WHERE id = %s",
+            (user["id"], callback_id),
+        )
+    return {"ok": True, "status": "Resolved"}
 
 
 @router.get("/finance/transactions")
@@ -542,12 +664,12 @@ def get_financial_report(
     # Default: financial summary from transactions
     rows = fetch_all(
         f"""
-        SELECT DATE_FORMAT(txn_date, '%Y-%m') AS period,
+        SELECT DATE_FORMAT(txn_date, '%%Y-%%m') AS period,
                COALESCE(SUM(CASE WHEN txn_type = 'Fee' THEN amount ELSE 0 END), 0) AS fee_income,
                COALESCE(SUM(CASE WHEN txn_type IN ('Salary', 'Expense', 'Refund') THEN amount ELSE 0 END), 0) AS total_expenditure
         FROM financial_transactions
         WHERE {clause}
-        GROUP BY DATE_FORMAT(txn_date, '%Y-%m')
+        GROUP BY DATE_FORMAT(txn_date, '%%Y-%%m')
         ORDER BY period
         """,
         params,
